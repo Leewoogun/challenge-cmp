@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.challenge.ChallengeCardInfo
+import com.lwg.challenge.domain.model.challenge.ChallengeCardParticipant
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.ui.components.card.component.ChallengeCardHeader
 import com.lwg.challenge.ui.components.card.component.ChallengeCardMissionRow
@@ -70,14 +71,20 @@ private fun ChallengeCardContainerPreview() {
         ) {
             ChallengeCardContainer(
                 cardInfo = ChallengeCardInfo(
-                    opponentNickname = "준혁",
                     myMission = "헬스장 가기",
-                    opponentMission = "금주",
+                    others = listOf(
+                        ChallengeCardParticipant(
+                            nickname = "준혁",
+                            profileImageUrl = null,
+                            mission = "금주",
+                            verification = null,
+                            forfeited = false,
+                        ),
+                    ),
                     penalty = "치킨 한 마리",
                     outcome = ChallengeOutcome.WIN,
                     challengeDate = null,
                     myVerification = null,
-                    opponentVerification = null,
                 ),
                 onClick = {},
             ) {

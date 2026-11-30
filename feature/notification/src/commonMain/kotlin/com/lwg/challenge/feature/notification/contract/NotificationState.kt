@@ -92,4 +92,5 @@ private fun PushEvent.isTappableInList(referencePending: Boolean?): Boolean = wh
     is PushEvent.ChallengeRejected -> false
     // 목록에서 이동하지 않는 것이 사용자 결정이라 referencePending 에 매달지 않고 타입에서 닫는다.
     is PushEvent.ChallengeForfeited -> false
+    is PushEvent.ChallengeStarted -> false
 }

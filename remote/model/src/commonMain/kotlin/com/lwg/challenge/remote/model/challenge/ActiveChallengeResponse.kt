@@ -33,7 +33,8 @@ data class ActiveChallengeDto(
     /** 내 시점 판정 결과. `IN_PROGRESS` 면 null. */
     val myResult: ChallengeOutcomeDto? = null,
     val me: ActiveChallengeMeDto,
-    val opponent: ActiveChallengeOpponentDto,
+    /** `SIGNED` 인 나머지 전원. 1:1 은 1명. */
+    val others: List<ActiveChallengeOtherDto>,
 )
 
 @Serializable
@@ -43,10 +44,14 @@ data class ActiveChallengeMeDto(
 )
 
 @Serializable
-data class ActiveChallengeOpponentDto(
+data class ActiveChallengeOtherDto(
+    val userId: Long = 0L,
     val nickname: String = "",
+    /** 카카오 프로필 미설정 시 null. */
+    val profileImageUrl: String? = null,
     val mission: String = "",
     val verificationStatus: VerificationStatusDto = VerificationStatusDto.PENDING,
+    val forfeited: Boolean = false,
 )
 
 @Serializable

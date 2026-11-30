@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeTopBar
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.feature.challenge.create.component.ChallengeCreateLoading
@@ -29,8 +30,8 @@ import org.koin.core.parameter.parametersOf
 
 @Composable
 fun ChallengeCreateRoute(
-    opponentId: Long?,
-    viewModel: ChallengeCreateViewModel = koinViewModel { parametersOf(opponentId) },
+    preselectedFriendId: Long?,
+    viewModel: ChallengeCreateViewModel = koinViewModel { parametersOf(preselectedFriendId) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val modalEffect by viewModel.modalEffect.collectAsStateWithLifecycle()
@@ -59,13 +60,15 @@ fun ChallengeCreateRoute(
     ChallengeCreateContent(
         uiState = uiState,
         onBack = onBack,
-        onSelectFriend = viewModel::selectFriend,
+        onToggleFriend = viewModel::toggleFriend,
+        onConfirmFriends = viewModel::goToMissionInputStep,
         onClickAddFriend = { navigator.navigateTo(Route.Friends.Search) },
         onRetryLoadFriends = viewModel::retryLoadFriends,
         onMyMissionChange = viewModel::updateMyMission,
         onPenaltyChange = viewModel::updatePenalty,
         onChallengeDateChange = viewModel::selectChallengeDate,
         onOpenDeadlineCalendar = viewModel::openDeadlineCalendar,
+        onRejectRuleSelect = viewModel::selectRejectRule,
         onNext = viewModel::goToOathStep,
         onSignatureChange = viewModel::updateSignature,
         onSubmit = viewModel::submit,
@@ -83,13 +86,15 @@ fun ChallengeCreateRoute(
 private fun ChallengeCreateContent(
     uiState: ChallengeCreateUiState,
     onBack: () -> Unit,
-    onSelectFriend: (Friend) -> Unit,
+    onToggleFriend: (Friend) -> Unit,
+    onConfirmFriends: () -> Unit,
     onClickAddFriend: () -> Unit,
     onRetryLoadFriends: () -> Unit,
     onMyMissionChange: (String) -> Unit,
     onPenaltyChange: (String) -> Unit,
     onChallengeDateChange: (LocalDate) -> Unit,
     onOpenDeadlineCalendar: () -> Unit,
+    onRejectRuleSelect: (RejectRule) -> Unit,
     onNext: () -> Unit,
     onSignatureChange: (Signature) -> Unit,
     onSubmit: () -> Unit,
@@ -109,7 +114,8 @@ private fun ChallengeCreateContent(
 
             is ChallengeCreateUiState.FriendPick -> FriendPickScreen(
                 uiState = uiState,
-                onSelectFriend = onSelectFriend,
+                onToggleFriend = onToggleFriend,
+                onConfirmFriends = onConfirmFriends,
                 onClickAddFriend = onClickAddFriend,
                 onRetryLoadFriends = onRetryLoadFriends,
             )
@@ -120,6 +126,7 @@ private fun ChallengeCreateContent(
                 onPenaltyChange = onPenaltyChange,
                 onChallengeDateChange = onChallengeDateChange,
                 onOpenDeadlineCalendar = onOpenDeadlineCalendar,
+                onRejectRuleSelect = onRejectRuleSelect,
                 onNext = onNext,
             )
 

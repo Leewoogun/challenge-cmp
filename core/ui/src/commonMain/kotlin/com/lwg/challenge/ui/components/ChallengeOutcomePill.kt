@@ -36,13 +36,19 @@ const val RESULT_DRAW_TEXT = "무승부"
 /** 둘 다 못 했다. [RESULT_LOSE_TEXT] 로 뭉개면 내가 진 것과 아무도 못 한 것이 같아 보인다. */
 const val RESULT_BOTH_LOSE_TEXT = "양측 패배"
 
+/** 3명 이상의 `BOTH_LOSE`. wire 값은 같고 표시만 다르다. */
+const val RESULT_ALL_LOSE_TEXT = "전원 패배"
+
 /**
  * 판정 결과(승리/패배/무승부/양측 패배)를 아이콘 + 라벨 캡슐로 표시한다.
+ *
+ * @param label 결과별 기본 라벨을 바꿀 때만 준다 (3명 이상 [RESULT_ALL_LOSE_TEXT]).
  */
 @Composable
 fun ChallengeOutcomePill(
     outcome: ChallengeOutcome,
     modifier: Modifier = Modifier,
+    label: String? = null,
 ) {
     val visual = challengeOutcomeVisualOf(outcome)
     Surface(
@@ -63,7 +69,7 @@ fun ChallengeOutcomePill(
                 tint = visual.accent,
             )
             Text(
-                text = visual.label,
+                text = label ?: visual.label,
                 style = ChallengeTheme.typography.medium10,
                 color = visual.accent,
             )
@@ -131,6 +137,14 @@ private fun ChallengeOutcomePillDrawPreview() {
 private fun ChallengeOutcomePillBothLosePreview() {
     ChallengeOutcomePillPreviewContainer {
         ChallengeOutcomePill(outcome = ChallengeOutcome.BOTH_LOSE)
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ChallengeOutcomePillAllLosePreview() {
+    ChallengeOutcomePillPreviewContainer {
+        ChallengeOutcomePill(outcome = ChallengeOutcome.BOTH_LOSE, label = RESULT_ALL_LOSE_TEXT)
     }
 }
 

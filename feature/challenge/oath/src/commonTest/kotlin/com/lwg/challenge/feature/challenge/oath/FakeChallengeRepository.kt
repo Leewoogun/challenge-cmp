@@ -4,6 +4,7 @@ import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
+import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.repository.ChallengeRepository
 import kotlinx.coroutines.flow.Flow
@@ -95,6 +96,16 @@ class FakeChallengeRepository : ChallengeRepository {
     ) = Unit
 
     override suspend fun cancelChallenge(
+        challengeId: Long,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) = Unit
+
+    override fun getWaitingChallenges(
+        onError: (String) -> Unit,
+    ): Flow<List<WaitingChallenge>> = emptyFlow()
+
+    override suspend fun startChallenge(
         challengeId: Long,
         onSuccess: () -> Unit,
         onError: (String) -> Unit,

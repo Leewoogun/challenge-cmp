@@ -15,10 +15,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.ChallengeMember
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
+import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.UserRecord
 import com.lwg.challenge.feature.home.contract.HomeUiState
+import com.lwg.challenge.ui.components.card.component.MemberAvatar
 import kotlinx.datetime.LocalDateTime
 
 /**
@@ -29,6 +33,9 @@ internal fun LazyListScope.receivedChallengesSection(
     deadlineTextOf: (ReceivedChallenge) -> String,
     isUrgent: (ReceivedChallenge) -> Boolean,
     isActionable: (ReceivedChallenge) -> Boolean,
+    participantCountLabelOf: (ReceivedChallenge) -> String?,
+    avatarsOf: (ReceivedChallenge) -> List<MemberAvatar>,
+    responseSummaryOf: (ReceivedChallenge) -> String?,
     onAccept: (ReceivedChallenge) -> Unit,
     onReject: (ReceivedChallenge) -> Unit,
 ) {
@@ -46,6 +53,9 @@ internal fun LazyListScope.receivedChallengesSection(
             onAccept = { onAccept(challenge) },
             onReject = { onReject(challenge) },
             actionsEnabled = isActionable(challenge),
+            participantCountLabel = participantCountLabelOf(challenge),
+            memberAvatars = avatarsOf(challenge),
+            responseSummary = responseSummaryOf(challenge),
         )
     }
 }
@@ -98,6 +108,9 @@ private fun ReceivedChallengesSectionPreview() {
                 deadlineTextOf = state::deadlineTextOf,
                 isUrgent = state::isUrgent,
                 isActionable = state::isActionable,
+                participantCountLabelOf = state::participantCountLabelOf,
+                avatarsOf = state::avatarsOf,
+                responseSummaryOf = state::responseSummaryOf,
                 onAccept = {},
                 onReject = {},
             )
@@ -119,6 +132,12 @@ private fun previewState(): HomeUiState.Data {
             penalty = "치킨 사기 🍗",
             deadline = LocalDateTime.parse("2026-06-27T14:00:00"),
             createdAt = LocalDateTime.parse("2026-06-27T08:00:00"),
+            participantCount = 4,
+            rejectRule = RejectRule.CANCEL_ALL,
+            members = listOf(
+                ChallengeMember(42L, "민수", null, isChallenger = false, response = ParticipantResponse.SIGNED),
+                ChallengeMember(43L, "지연", null, isChallenger = false, response = ParticipantResponse.WAITING),
+            ),
         ),
         ReceivedChallenge(
             challengeId = 502L,
@@ -131,6 +150,9 @@ private fun previewState(): HomeUiState.Data {
             penalty = "커피 사기 ☕",
             deadline = LocalDateTime.parse("2026-06-27T09:42:00"),
             createdAt = LocalDateTime.parse("2026-06-27T07:00:00"),
+            participantCount = 2,
+            rejectRule = RejectRule.CANCEL_ALL,
+            members = emptyList(),
         ),
     )
     return HomeUiState.Data(

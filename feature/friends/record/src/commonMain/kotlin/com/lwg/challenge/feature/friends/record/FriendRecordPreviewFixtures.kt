@@ -1,6 +1,7 @@
 package com.lwg.challenge.feature.friends.record
 
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.friend.FriendChallengeStatus
 import com.lwg.challenge.domain.model.friend.FriendOngoingChallenge
 import com.lwg.challenge.domain.model.friend.FriendPastChallenge
@@ -24,6 +25,8 @@ internal fun friendOngoingPreviewItem(
     myMission: String? = "책 한 권 읽기",
     friendMission: String? = "러닝 5km",
     bet: String = "커피 사기 ☕",
+    participantCount: Int = 2,
+    myResponse: ParticipantResponse = ParticipantResponse.SIGNED,
 ): FriendOngoingChallenge = FriendOngoingChallenge(
     challengeId = challengeId,
     status = status,
@@ -32,6 +35,8 @@ internal fun friendOngoingPreviewItem(
     myMission = myMission,
     friendMission = friendMission,
     bet = bet,
+    participantCount = participantCount,
+    myResponse = myResponse,
 )
 
 internal val PreviewInProgressChallenge: FriendOngoingChallenge = friendOngoingPreviewItem()
@@ -45,6 +50,7 @@ internal val PreviewReceivedChallenge: FriendOngoingChallenge = friendOngoingPre
     myMission = null,
     friendMission = "물 2L 마시기",
     bet = "밥 사기 🍚",
+    myResponse = ParticipantResponse.WAITING,
 )
 
 /** 보낸 도전장 — 친구 미션이 아직 없다. */
@@ -57,10 +63,23 @@ internal val PreviewSentChallenge: FriendOngoingChallenge = friendOngoingPreview
     friendMission = null,
 )
 
+/** 3명 판, 신청자는 제3자이고 나는 이미 서명했다 — 다른 사람 응답을 기다린다. */
+internal val PreviewGroupWaitingChallenge: FriendOngoingChallenge = friendOngoingPreviewItem(
+    challengeId = 37L,
+    status = FriendChallengeStatus.PENDING,
+    sentByMe = false,
+    deadline = LocalDateTime(2026, 11, 19, 0, 0),
+    myMission = "물 2L 마시기",
+    friendMission = null,
+    participantCount = 3,
+    myResponse = ParticipantResponse.SIGNED,
+)
+
 internal fun friendPastPreviewItem(
     challengeId: Long,
     myResult: ChallengeOutcome,
     challengeDate: LocalDate = LocalDate(2026, 11, 12),
+    participantCount: Int = 2,
 ): FriendPastChallenge = FriendPastChallenge(
     challengeId = challengeId,
     challengeDate = challengeDate,
@@ -68,10 +87,16 @@ internal fun friendPastPreviewItem(
     friendMission = "책 30페이지",
     bet = "커피 사기 ☕",
     myResult = myResult,
+    participantCount = participantCount,
 )
 
-/** 결과 4값이 한 번씩 나온다. 서버 순서(id DESC)라 날짜가 거꾸로 놓인 행도 있다. */
+/** 3명 판(나·민수 인증, 현우 미인증) — 그룹 결과는 승이지만 민수와의 쌍 결과는 무다. */
+internal val PreviewGroupPastChallenge: FriendPastChallenge =
+    friendPastPreviewItem(24L, ChallengeOutcome.DRAW, LocalDate(2026, 11, 14), participantCount = 3)
+
+/** 결과 4값이 다 나오고 맨 앞은 3명 판이다. 서버 순서(id DESC)라 날짜가 거꾸로 놓인 행도 있다. */
 internal val PreviewPastChallenges: List<FriendPastChallenge> = listOf(
+    PreviewGroupPastChallenge,
     friendPastPreviewItem(19L, ChallengeOutcome.WIN, LocalDate(2026, 11, 12)),
     friendPastPreviewItem(17L, ChallengeOutcome.BOTH_LOSE, LocalDate(2026, 11, 14)),
     friendPastPreviewItem(15L, ChallengeOutcome.LOSE, LocalDate(2026, 11, 2)),
@@ -80,7 +105,7 @@ internal val PreviewPastChallenges: List<FriendPastChallenge> = listOf(
 )
 
 internal fun friendRecordPreviewData(
-    score: FriendScore = FriendScore(myWins = 2, friendWins = 1, draws = 1, bothLose = 1),
+    score: FriendScore = FriendScore(myWins = 2, friendWins = 1, draws = 2, bothLose = 1),
     ongoing: List<FriendOngoingChallenge> = listOf(PreviewReceivedChallenge, PreviewInProgressChallenge, PreviewSentChallenge),
     pastChallenges: List<FriendPastChallenge> = PreviewPastChallenges,
     isPageEnd: Boolean = true,

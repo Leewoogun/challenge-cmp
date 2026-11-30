@@ -2,6 +2,7 @@ package com.lwg.challenge.feature.friends.record
 
 import app.cash.turbine.test
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.friend.FriendChallengeStatus
 import com.lwg.challenge.domain.model.friend.FriendOngoingChallenge
 import com.lwg.challenge.domain.model.friend.FriendPastChallenge
@@ -73,9 +74,11 @@ class FriendRecordViewModelTest {
         challengeId: Long,
         status: FriendChallengeStatus = FriendChallengeStatus.IN_PROGRESS,
         sentByMe: Boolean = true,
-        // 기본값은 양쪽 미션이 다 있다 — 목적지가 미션 null 이 아니라 sentByMe 로 정해지는지 보려는 것이다.
+        myResponse: ParticipantResponse = ParticipantResponse.SIGNED,
+        // 기본값은 양쪽 미션이 다 있다 — 목적지가 미션 null 이 아니라 myResponse 로 정해지는지 보려는 것이다.
         myMission: String? = "책 한 권 읽기",
         friendMission: String? = "러닝 5km",
+        participantCount: Int = 2,
     ) = FriendOngoingChallenge(
         challengeId = challengeId,
         status = status,
@@ -84,15 +87,22 @@ class FriendRecordViewModelTest {
         myMission = myMission,
         friendMission = friendMission,
         bet = "커피 사기",
+        participantCount = participantCount,
+        myResponse = myResponse,
     )
 
-    private fun past(challengeId: Long, myResult: ChallengeOutcome = ChallengeOutcome.WIN) = FriendPastChallenge(
+    private fun past(
+        challengeId: Long,
+        myResult: ChallengeOutcome = ChallengeOutcome.WIN,
+        participantCount: Int = 2,
+    ) = FriendPastChallenge(
         challengeId = challengeId,
         challengeDate = LocalDate(2026, 11, 2),
         myMission = "운동 1시간",
         friendMission = "책 30페이지",
         bet = "커피 사기",
         myResult = myResult,
+        participantCount = participantCount,
     )
 
     private fun pasts(ids: List<Long>): List<FriendPastChallenge> = ids.map { past(it) }
@@ -247,11 +257,30 @@ class FriendRecordViewModelTest {
     // region 진행 중 탭 목적지
 
     @Test
-    fun `받은 도전장을 탭하면 맹세 화면으로 간다`() = runTest {
-        val received = ongoing(33L, status = FriendChallengeStatus.PENDING, sentByMe = false)
+    fun `내 응답이 WAITING 이면 맹세 화면으로 간다`() = runTest {
+        val received = ongoing(
+            33L,
+            status = FriendChallengeStatus.PENDING,
+            sentByMe = false,
+            myResponse = ParticipantResponse.WAITING,
+        )
         val state = loadData(ongoing = listOf(received))
 
         assertEquals(Route.Challenge.Oath(33L), state.routeOf(received))
+    }
+
+    @Test
+    fun `신청자가 아니어도 이미 서명한 그룹 시작 대기는 상세로 간다`() = runTest {
+        val signedInvitee = ongoing(
+            37L,
+            status = FriendChallengeStatus.PENDING,
+            sentByMe = false,
+            myResponse = ParticipantResponse.SIGNED,
+            participantCount = 3,
+        )
+        val state = loadData(ongoing = listOf(signedInvitee))
+
+        assertEquals(Route.Challenge.Detail(37L), state.routeOf(signedInvitee))
     }
 
     @Test
@@ -268,6 +297,104 @@ class FriendRecordViewModelTest {
         val state = loadData(ongoing = listOf(inProgress))
 
         assertEquals(Route.Challenge.Detail(31L), state.routeOf(inProgress))
+    }
+
+    // endregion
+
+    // region 진행 중 라벨
+
+    @Test
+    fun `IN_PROGRESS 는 응답과 신청자에 무관하게 진행 중이다`() = runTest {
+        val inProgress = ongoing(31L, status = FriendChallengeStatus.IN_PROGRESS, sentByMe = false)
+        val state = loadData(ongoing = listOf(inProgress))
+
+        assertEquals("진행 중", state.statusLabelOf(inProgress))
+    }
+
+    @Test
+    fun `PENDING 에 내 응답이 WAITING 이면 받은 도전장이다`() = runTest {
+        val received = ongoing(
+            33L,
+            status = FriendChallengeStatus.PENDING,
+            sentByMe = false,
+            myResponse = ParticipantResponse.WAITING,
+        )
+        val state = loadData(ongoing = listOf(received))
+
+        assertEquals("받은 도전장", state.statusLabelOf(received))
+    }
+
+    @Test
+    fun `PENDING 에 서명했고 내가 신청자면 보낸 도전장이다`() = runTest {
+        val sent = ongoing(
+            35L,
+            status = FriendChallengeStatus.PENDING,
+            sentByMe = true,
+            myResponse = ParticipantResponse.SIGNED,
+        )
+        val state = loadData(ongoing = listOf(sent))
+
+        assertEquals("보낸 도전장", state.statusLabelOf(sent))
+    }
+
+    @Test
+    fun `PENDING 에 서명했지만 신청자가 아니면 시작 대기다`() = runTest {
+        val signedInvitee = ongoing(
+            37L,
+            status = FriendChallengeStatus.PENDING,
+            sentByMe = false,
+            myResponse = ParticipantResponse.SIGNED,
+            participantCount = 3,
+        )
+        val state = loadData(ongoing = listOf(signedInvitee))
+
+        assertEquals("시작 대기", state.statusLabelOf(signedInvitee))
+    }
+
+    // endregion
+
+    // region 그룹 판 라벨
+
+    @Test
+    fun `2명 판인 지난 챌린지에는 인원 라벨이 없다`() = runTest {
+        val state = loadData()
+
+        assertNull(state.groupLabelOf(past(19L, participantCount = 2)))
+    }
+
+    @Test
+    fun `3명 판인 지난 챌린지에는 인원 라벨이 붙고 결과는 서버 쌍 결과 그대로다`() = runTest {
+        val group = past(24L, myResult = ChallengeOutcome.DRAW, participantCount = 3)
+        fakeFriends.enqueueRecord(record())
+        fakeFriends.enqueuePage(listOf(group), nextChallengeId = null)
+
+        val state = dataState(createViewModel())
+
+        assertEquals("3명 챌린지", state.groupLabelOf(state.pastChallenges.single()))
+        assertEquals(ChallengeOutcome.DRAW, state.pastChallenges.single().myResult)
+    }
+
+    @Test
+    fun `2명 판인 진행 중 챌린지에는 인원 칩이 없다`() = runTest {
+        val pair = ongoing(31L, participantCount = 2)
+        val state = loadData(ongoing = listOf(pair))
+
+        assertNull(state.groupLabelOf(pair))
+    }
+
+    @Test
+    fun `3명 판인 진행 중 챌린지에는 인원 칩이 붙고 라벨 문구에는 인원이 없다`() = runTest {
+        val group = ongoing(
+            37L,
+            status = FriendChallengeStatus.PENDING,
+            sentByMe = false,
+            myResponse = ParticipantResponse.SIGNED,
+            participantCount = 3,
+        )
+        val state = loadData(ongoing = listOf(group))
+
+        assertEquals("3명 챌린지", state.groupLabelOf(group))
+        assertEquals("시작 대기", state.statusLabelOf(group))
     }
 
     // endregion

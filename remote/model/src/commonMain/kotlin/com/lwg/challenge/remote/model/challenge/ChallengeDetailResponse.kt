@@ -3,14 +3,13 @@ package com.lwg.challenge.remote.model.challenge
 import com.lwg.challenge.remote.model.BaseResponse
 import com.lwg.challenge.remote.model.serializer.WireLocalDateSerializer
 import com.lwg.challenge.remote.model.serializer.WireLocalDateTimeSerializer
+import com.lwg.challenge.remote.model.verification.VerificationResultDto
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
 
 /**
  * GET /api/v1/challenges/{id}
- *
- * [ChallengeDetailData.me] / [ChallengeDetailData.opponent] 는 요청한 사람 시점이다.
  */
 @Serializable
 data class ChallengeDetailResponse(
@@ -21,10 +20,6 @@ data class ChallengeDetailResponse(
 data class ChallengeDetailData(
     val challengeId: Long = 0L,
     val status: String = "",
-    /** `COMPLETED` 전에는 명시적 null 로 온다. */
-    val myResult: ChallengeOutcomeDto? = null,
-    /** 기권한 쪽. 기권 없이 끝났거나 진행 중이면 명시적 null 로 온다. */
-    val forfeitedBy: ChallengeSideDto? = null,
     /** "yyyy-MM-dd" (예: "2026-08-03"). 포맷이 어긋나면 null. */
     @Serializable(with = WireLocalDateSerializer::class)
     val challengeDate: LocalDate? = null,
@@ -32,39 +27,41 @@ data class ChallengeDetailData(
     @Serializable(with = WireLocalDateTimeSerializer::class)
     val deadline: LocalDateTime? = null,
     val betContent: String = "",
-    val me: ContractUserInfoDto,
-    val opponent: ContractUserInfoDto,
+    val rejectRule: RejectRuleDto,
+    /** 계약서 본문에 실린 거절 규칙 문장. 본문에 문장이 없으면 null. */
+    val ruleSentence: String? = null,
+    val canStartNow: Boolean = false,
+    /** 나 → 신청자 → 초대 순. 거절자 포함 전원이다. */
+    val participants: List<ParticipantDto>,
     /** soul-oath 도입 이전에 만들어진 챌린지는 계약서가 없다. */
     val contract: ContractDto? = null,
 )
 
 @Serializable
-enum class ChallengeSideDto {
-    ME,
-    OPPONENT,
-}
-
-@Serializable
-data class ContractUserInfoDto(
+data class ParticipantDto(
+    val userId: Long = 0L,
     val nickname: String = "",
     /** 카카오 프로필 미설정 시 null. */
     val profileImageUrl: String? = null,
-    /** 아직 수락 전이라 미션이 없으면 명시적 null 로 온다. */
+    val isMe: Boolean,
+    val isChallenger: Boolean,
+    val response: ParticipantResponseDto,
+    /** `SIGNED` 가 아니면 null. */
     val mission: String? = null,
+    /** `SignatureCodec` 저장 포맷 문자열. `SIGNED` 가 아니면 null. */
+    val signature: String? = null,
+    /** "yyyy-MM-dd HH:mm:ss" (KST). `SIGNED` 가 아니면 null. */
+    @Serializable(with = WireLocalDateTimeSerializer::class)
+    val signedAt: LocalDateTime? = null,
+    val forfeited: Boolean = false,
+    /** 판정 전 null. 진행 중 그룹의 기권자는 즉시 `LOSE`. */
+    val outcome: ChallengeOutcomeDto? = null,
+    /** 인증 행이 있는 참가자만 non-null. */
+    val verification: VerificationResultDto? = null,
 )
 
 @Serializable
 data class ContractDto(
     val content: String = "",
     val isFinalized: Boolean = false,
-    /** `SignatureCodec` 저장 포맷 문자열. 미서명이면 null. */
-    val mySignature: String? = null,
-    /** "yyyy-MM-dd HH:mm:ss" (KST). 미서명이면 null. */
-    @Serializable(with = WireLocalDateTimeSerializer::class)
-    val mySignedAt: LocalDateTime? = null,
-    /** `SignatureCodec` 저장 포맷 문자열. 미서명이면 null. */
-    val opponentSignature: String? = null,
-    /** "yyyy-MM-dd HH:mm:ss" (KST). 미서명이면 null. */
-    @Serializable(with = WireLocalDateTimeSerializer::class)
-    val opponentSignedAt: LocalDateTime? = null,
 )

@@ -36,27 +36,21 @@ private const val NOT_VERIFIED_TEXT = "아직 인증하지 않았어요"
 private const val VERIFICATION_FAILED_TEXT = "인증하지 못했어요"
 private const val LOADING_TEXT = "불러오는 중..."
 private const val LOAD_FAILED_TEXT = "사진을 불러오지 못했어요"
-private const val STATUS_UNKNOWN_TEXT = "인증 현황을 불러오지 못했어요"
 private const val PHOTO_DELETED_TEXT = "탈퇴한 사용자의 사진은 삭제됐어요"
 
 /**
  * 인증 사진 영역. 상태가 바뀌어도 아래 카드가 튀지 않게 높이를 160dp 로 고정한다.
  *
- * @param status 인증 현황 조회에 실패했으면 `null`. '미인증' 이 아니라 조회 실패를 드러낸다.
- * @param isLoading 인증 현황 자체를 아직 못 받은 구간. 이미지 로딩(Coil)과는 별개다.
  * @param cacheKey 교체해도 URL 이 같아 옛 사진이 돌아오므로 필수로 받는다.
  * @param photoDeleted 탈퇴로 사진이 영구 삭제된 칸. 다시 받을 대상이 없어 재시도를 열지 않는다.
- * @param onRetry [status] 가 `null` 일 때 현황 재조회용. 넘기지 않으면 문구만 남는다.
  */
 @Composable
 internal fun VerificationPhoto(
-    status: VerificationStatus?,
+    status: VerificationStatus,
     photoUrl: String?,
     cacheKey: String?,
     modifier: Modifier = Modifier,
-    isLoading: Boolean = false,
     photoDeleted: Boolean = false,
-    onRetry: (() -> Unit)? = null,
 ) {
     Box(
         modifier = modifier
@@ -67,12 +61,6 @@ internal fun VerificationPhoto(
         contentAlignment = Alignment.Center,
     ) {
         when {
-            isLoading -> PhotoMessage(LOADING_TEXT)
-            status == null -> if (onRetry == null) {
-                PhotoMessage(STATUS_UNKNOWN_TEXT)
-            } else {
-                PhotoRetryMessage(text = STATUS_UNKNOWN_TEXT, onRetry = onRetry)
-            }
             status == VerificationStatus.PENDING -> PhotoMessage(NOT_VERIFIED_TEXT)
             photoDeleted -> PhotoMessage(PHOTO_DELETED_TEXT)
             status == VerificationStatus.FAILED && photoUrl == null ->
@@ -215,40 +203,6 @@ private fun VerificationPhotoFailedPreview() {
                 .padding(20.dp),
         ) {
             VerificationPhoto(status = VerificationStatus.FAILED, photoUrl = null, cacheKey = null)
-        }
-    }
-}
-
-@ThemePreviews
-@Composable
-private fun VerificationPhotoLoadingPreview() {
-    ChallengeTheme {
-        Box(
-            modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background.screen)
-                .padding(20.dp),
-        ) {
-            VerificationPhoto(
-                status = VerificationStatus.VERIFIED,
-                photoUrl = null,
-                cacheKey = null,
-                isLoading = true,
-            )
-        }
-    }
-}
-
-/** 인증 현황 조회 실패 — 사진 대신 현황을 못 받았다고 밝히고 전체 재조회를 연다. */
-@ThemePreviews
-@Composable
-private fun VerificationPhotoStatusUnknownPreview() {
-    ChallengeTheme {
-        Box(
-            modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background.screen)
-                .padding(20.dp),
-        ) {
-            VerificationPhoto(status = null, photoUrl = null, cacheKey = null, onRetry = {})
         }
     }
 }

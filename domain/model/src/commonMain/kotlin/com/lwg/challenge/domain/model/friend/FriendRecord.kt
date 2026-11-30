@@ -1,5 +1,6 @@
 package com.lwg.challenge.domain.model.friend
 
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import kotlinx.datetime.LocalDateTime
 
 /**
@@ -34,6 +35,8 @@ data class FriendScore(
  * @property sentByMe 내가 신청자인가. `PENDING` 의 보낸/받은 방향은 미션 null 로 역산하지 않고 이 값으로 가른다
  * @property myMission `PENDING` 이고 내가 받은 쪽이면 아직 null
  * @property friendMission `PENDING` 이고 내가 보낸 쪽이면 아직 null
+ * @property participantCount 나 포함, 거절자 제외 인원
+ * @property myResponse 탭 목적지를 가른다 — [ParticipantResponse.WAITING] 이면 맹세 화면, 그 외는 상세
  */
 data class FriendOngoingChallenge(
     val challengeId: Long,
@@ -43,6 +46,8 @@ data class FriendOngoingChallenge(
     val myMission: String?,
     val friendMission: String?,
     val bet: String,
+    val participantCount: Int,
+    val myResponse: ParticipantResponse,
 )
 
 enum class FriendChallengeStatus {

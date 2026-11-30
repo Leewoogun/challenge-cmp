@@ -61,10 +61,10 @@ sealed interface Route : NavKey {
         /**
          * 챌린지 생성. 홈 FAB·빈 상태 / 보관함 / 친구 전적 빈 상태 CTA 진입.
          *
-         * @property opponentId 미리 선택된 상대. null 이면 친구 선택부터 시작한다.
+         * @property preselectedFriendId 친구 선택 단계에서 미리 골라 둘 친구. 단계를 건너뛰지 않는다.
          */
         @Serializable
-        data class Create(val opponentId: Long? = null) : Challenge
+        data class Create(val preselectedFriendId: Long? = null) : Challenge
 
         /** 챌린지 상세(계약서 + 양측 서명). home-feed 카드 탭 시 진입. */
         @Serializable

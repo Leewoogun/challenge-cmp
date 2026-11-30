@@ -1,6 +1,7 @@
 package com.lwg.challenge.feature.challenge.create
 
 import app.cash.turbine.test
+import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
@@ -51,9 +52,9 @@ class ChallengeCreateViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel(opponentId: Long? = null): ChallengeCreateViewModel =
+    private fun createViewModel(preselectedFriendId: Long? = null): ChallengeCreateViewModel =
         ChallengeCreateViewModel(
-            opponentId = opponentId,
+            preselectedFriendId = preselectedFriendId,
             friendsRepository = fakeFriendsRepository,
             createChallengeUseCase = CreateChallengeUseCase(fakeChallengeRepository),
             now = { currentNow },
@@ -84,8 +85,13 @@ class ChallengeCreateViewModelTest {
     private fun ChallengeCreateViewModel.oath(): ChallengeCreateUiState.Oath =
         assertIs<ChallengeCreateUiState.Oath>(uiState.value)
 
-    private fun ChallengeCreateViewModel.fillMissionAndGoToOath() {
-        selectFriend(sampleFriend(9))
+    private fun ChallengeCreateViewModel.pickFriends(vararg friends: Friend) {
+        friends.forEach { toggleFriend(it) }
+        goToMissionInputStep()
+    }
+
+    private fun ChallengeCreateViewModel.fillMissionAndGoToOath(friends: List<Friend> = listOf(sampleFriend(9))) {
+        pickFriends(*friends.toTypedArray())
         updateMyMission("오늘 운동 1시간 하기")
         updatePenalty("커피 사기")
         goToOathStep()
@@ -165,14 +171,91 @@ class ChallengeCreateViewModelTest {
     }
 
     @Test
-    fun `selectFriend 는 미션 입력 단계로 넘어간다`() = runTest {
+    fun `toggleFriend 는 담기만 하고 단계를 넘기지 않는다`() = runTest {
         fakeFriendsRepository.friends = listOf(sampleFriend(7))
 
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.toggleFriend(sampleFriend(7))
 
+        assertEquals(listOf(7L), viewModel.friendPick().selectedFriendIds)
+    }
+
+    @Test
+    fun `goToMissionInputStep 은 한 명 이상 골랐을 때만 미션 입력 단계로 넘어간다`() = runTest {
+        fakeFriendsRepository.friends = listOf(sampleFriend(7))
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+
+        viewModel.goToMissionInputStep()
+        viewModel.friendPick()
+
+        viewModel.toggleFriend(sampleFriend(7))
+        viewModel.goToMissionInputStep()
         viewModel.missionInput()
+    }
+
+    @Test
+    fun `여러 명을 고르면 고른 순서를 보존하고 다시 누르면 뺀다`() = runTest {
+        fakeFriendsRepository.friends = listOf(sampleFriend(1), sampleFriend(2), sampleFriend(3))
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.toggleFriend(sampleFriend(3))
+        viewModel.toggleFriend(sampleFriend(1))
+        viewModel.toggleFriend(sampleFriend(2))
+        assertEquals(listOf(3L, 1L, 2L), viewModel.friendPick().selectedFriendIds)
+
+        viewModel.toggleFriend(sampleFriend(1))
+        assertEquals(listOf(3L, 2L), viewModel.friendPick().selectedFriendIds)
+    }
+
+    @Test
+    fun `4명이 차면 5번째 선택은 무시하고 고른 행은 뺄 수 있다`() = runTest {
+        val friends = (1L..5L).map { sampleFriend(it) }
+        fakeFriendsRepository.friends = friends
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        friends.take(4).forEach { viewModel.toggleFriend(it) }
+
+        val full = viewModel.friendPick()
+        assertTrue(full.isMaxReached)
+        assertFalse(full.isSelectable(friends[4]))
+        assertTrue(full.isSelectable(friends[0]))
+
+        viewModel.toggleFriend(friends[4])
+        assertEquals(listOf(1L, 2L, 3L, 4L), viewModel.friendPick().selectedFriendIds)
+
+        viewModel.toggleFriend(friends[1])
+        val afterRemove = viewModel.friendPick()
+        assertEquals(listOf(1L, 3L, 4L), afterRemove.selectedFriendIds)
+        assertFalse(afterRemove.isMaxReached)
+        assertTrue(afterRemove.isSelectable(friends[4]))
+    }
+
+    @Test
+    fun `CTA 는 0명이면 비활성 1명이면 닉네임 2명 이상이면 인원수로 바뀐다`() = runTest {
+        fakeFriendsRepository.friends = listOf(sampleFriend(1, "민수"), sampleFriend(2, "지연"), sampleFriend(3, "현우"))
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+
+        val none = viewModel.friendPick()
+        assertEquals("친구를 골라", none.ctaText)
+        assertFalse(none.canProceed)
+
+        viewModel.toggleFriend(sampleFriend(2, "지연"))
+        val one = viewModel.friendPick()
+        assertEquals("지연에게 걸기", one.ctaText)
+        assertTrue(one.canProceed)
+
+        viewModel.toggleFriend(sampleFriend(1, "민수"))
+        viewModel.toggleFriend(sampleFriend(3, "현우"))
+        val three = viewModel.friendPick()
+        assertEquals("3명에게 걸기", three.ctaText)
+        assertTrue(three.canProceed)
     }
 
     @Test
@@ -181,17 +264,17 @@ class ChallengeCreateViewModelTest {
 
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.pickFriends(sampleFriend(7))
         viewModel.goToPreviousStep()
 
-        assertEquals(7L, viewModel.friendPick().selectedFriendId)
+        assertEquals(listOf(7L), viewModel.friendPick().selectedFriendIds)
     }
 
     @Test
     fun `미션이 공백뿐이면 맹세 단계로 넘어갈 수 없다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.pickFriends(sampleFriend(7))
 
         viewModel.updateMyMission("   ")
         viewModel.updatePenalty("커피 사기")
@@ -203,7 +286,7 @@ class ChallengeCreateViewModelTest {
     fun `내기를 입력하지 않으면 맹세 단계로 넘어갈 수 없다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.pickFriends(sampleFriend(7))
 
         viewModel.updateMyMission("오늘 운동 1시간 하기")
 
@@ -214,7 +297,7 @@ class ChallengeCreateViewModelTest {
     fun `미션과 내기가 모두 유효하면 맹세 단계로 넘어갈 수 있다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.pickFriends(sampleFriend(7))
 
         viewModel.updateMyMission("오늘 운동 1시간 하기")
         viewModel.updatePenalty("커피 사기")
@@ -226,7 +309,7 @@ class ChallengeCreateViewModelTest {
     fun `goToOathStep 은 미션과 내기가 유효할 때만 맹세 단계로 넘어간다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.pickFriends(sampleFriend(7))
 
         viewModel.updateMyMission("오늘 운동 1시간 하기")
         viewModel.goToOathStep()
@@ -234,7 +317,7 @@ class ChallengeCreateViewModelTest {
 
         viewModel.updatePenalty("커피 사기")
         viewModel.goToOathStep()
-        assertEquals(7L, viewModel.oath().opponent.userId)
+        assertEquals(listOf(7L), viewModel.oath().opponents.map { it.userId })
     }
 
     @Test
@@ -258,75 +341,171 @@ class ChallengeCreateViewModelTest {
     }
 
     @Test
-    fun `상대 지정 진입 시 친구 로드 후 첫 상태는 그 상대가 선택된 미션 입력이다`() = runTest {
-        fakeFriendsRepository.friends = listOf(sampleFriend(1), sampleFriend(7))
+    fun `친구 미리 선택 진입은 친구 선택 단계에서 그 친구가 골라진 채 시작한다`() = runTest {
+        fakeFriendsRepository.friends = listOf(sampleFriend(1), sampleFriend(7, "민수"))
 
-        val viewModel = createViewModel(opponentId = 7)
+        val viewModel = createViewModel(preselectedFriendId = 7)
         val history = recordUiStates(viewModel)
 
-        assertTrue(history.none { it is ChallengeCreateUiState.FriendPick })
-        assertIs<ChallengeCreateUiState.MissionInput>(history.last())
-
-        viewModel.updateMyMission("오늘 운동 1시간 하기")
-        viewModel.updatePenalty("커피 사기")
-        viewModel.goToOathStep()
-        assertEquals(7L, viewModel.oath().opponent.userId)
+        assertTrue(history.none { it is ChallengeCreateUiState.MissionInput })
+        // 대조 전 빈 선택이 스쳐 지나가면 CTA 가 비활성으로 깜빡인다
+        assertTrue(history.filterIsInstance<ChallengeCreateUiState.FriendPick>().all { it.selectedFriendIds == listOf(7L) })
+        val state = viewModel.friendPick()
+        assertEquals(listOf(7L), state.selectedFriendIds)
+        assertEquals("민수에게 걸기", state.ctaText)
+        assertTrue(state.canProceed)
     }
 
     @Test
-    fun `상대 지정 진입 시 미션 입력에서 뒤로 가면 상대 선택 대신 NavigateBack 을 발행한다`() = runTest {
-        fakeFriendsRepository.friends = listOf(sampleFriend(7))
+    fun `미리 고른 친구도 눌러서 빼고 다른 친구를 더 고를 수 있다`() = runTest {
+        fakeFriendsRepository.friends = listOf(sampleFriend(1), sampleFriend(7))
 
-        val viewModel = createViewModel(opponentId = 7)
+        val viewModel = createViewModel(preselectedFriendId = 7)
         subscribeUiState(viewModel)
-        viewModel.missionInput()
 
-        viewModel.uiEffect.test {
-            viewModel.goToPreviousStep()
-            assertEquals(ChallengeCreateUiEffect.NavigateBack, awaitItem())
-            cancelAndIgnoreRemainingEvents()
-        }
+        viewModel.toggleFriend(sampleFriend(1))
+        assertEquals(listOf(7L, 1L), viewModel.friendPick().selectedFriendIds)
 
-        viewModel.missionInput()
+        viewModel.toggleFriend(sampleFriend(7))
+        assertEquals(listOf(1L), viewModel.friendPick().selectedFriendIds)
     }
 
     @Test
-    fun `상대 지정 진입이어도 맹세에서 뒤로 가면 미션 입력으로 돌아간다`() = runTest {
+    fun `친구 미리 선택 진입이어도 미션 입력에서 뒤로 가면 친구 선택으로 돌아간다`() = runTest {
         fakeFriendsRepository.friends = listOf(sampleFriend(7))
 
-        val viewModel = createViewModel(opponentId = 7)
+        val viewModel = createViewModel(preselectedFriendId = 7)
         subscribeUiState(viewModel)
-        viewModel.updateMyMission("오늘 운동 1시간 하기")
-        viewModel.updatePenalty("커피 사기")
-        viewModel.goToOathStep()
-        viewModel.oath()
+        viewModel.goToMissionInputStep()
+        viewModel.missionInput()
 
         viewModel.goToPreviousStep()
 
-        viewModel.missionInput()
+        assertEquals(listOf(7L), viewModel.friendPick().selectedFriendIds)
     }
 
     @Test
-    fun `상대 지정 진입인데 목록에 그 상대가 없으면 선택 없이 상대 선택 단계로 시작한다`() = runTest {
+    fun `미리 고를 친구가 목록에 없으면 선택 없이 친구 선택 단계로 시작한다`() = runTest {
         fakeFriendsRepository.friends = listOf(sampleFriend(1))
 
-        val viewModel = createViewModel(opponentId = 99)
+        val viewModel = createViewModel(preselectedFriendId = 99)
         subscribeUiState(viewModel)
 
         val state = viewModel.friendPick()
-        assertEquals(null, state.selectedFriendId)
+        assertEquals(emptyList<Long>(), state.selectedFriendIds)
         assertEquals(listOf(1L), state.friends.map { it.userId })
     }
 
     @Test
-    fun `상대 미지정 진입은 친구 로드 후 첫 상태가 상대 선택이다`() = runTest {
+    fun `미리 선택 없는 진입은 친구 로드 후 첫 상태가 빈 선택의 친구 선택이다`() = runTest {
         fakeFriendsRepository.friends = listOf(sampleFriend(7))
 
-        val viewModel = createViewModel(opponentId = null)
+        val viewModel = createViewModel(preselectedFriendId = null)
         val history = recordUiStates(viewModel)
 
         assertTrue(history.none { it is ChallengeCreateUiState.MissionInput })
-        assertEquals(null, viewModel.friendPick().selectedFriendId)
+        assertEquals(emptyList<Long>(), viewModel.friendPick().selectedFriendIds)
+    }
+
+    @Test
+    fun `거절 규칙은 친구를 2명 이상 골랐을 때만 보이고 기본값은 CANCEL_ALL 이다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+
+        viewModel.pickFriends(sampleFriend(1))
+        val single = viewModel.missionInput()
+        assertFalse(single.isRejectRuleVisible)
+        assertEquals(RejectRule.CANCEL_ALL, single.rejectRule)
+
+        viewModel.goToPreviousStep()
+        viewModel.pickFriends(sampleFriend(2))
+        assertTrue(viewModel.missionInput().isRejectRuleVisible)
+    }
+
+    @Test
+    fun `3명에서 1명으로 줄였다가 다시 늘리면 고른 거절 규칙이 복원된다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.pickFriends(sampleFriend(1), sampleFriend(2))
+        viewModel.selectRejectRule(RejectRule.CONTINUE)
+
+        viewModel.goToPreviousStep()
+        viewModel.pickFriends(sampleFriend(2))
+        val single = viewModel.missionInput()
+        assertFalse(single.isRejectRuleVisible)
+        assertEquals(RejectRule.CONTINUE, single.rejectRule)
+
+        viewModel.goToPreviousStep()
+        viewModel.pickFriends(sampleFriend(2))
+        val group = viewModel.missionInput()
+        assertTrue(group.isRejectRuleVisible)
+        assertEquals(RejectRule.CONTINUE, group.rejectRule)
+    }
+
+    @Test
+    fun `맹세 단계는 1명이면 대결 상대 행이고 규칙 행이 없다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.fillMissionAndGoToOath(listOf(sampleFriend(1, "민수")))
+
+        val state = viewModel.oath()
+        assertEquals("대결 상대", state.partyLabel)
+        assertEquals("민수", state.partyText)
+        assertEquals(null, state.rejectRuleLabel)
+    }
+
+    @Test
+    fun `맹세 단계는 2명 이상이면 함께하는 사람을 고른 순서로 잇고 규칙 라벨을 보인다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.pickFriends(sampleFriend(1, "민수"), sampleFriend(2, "지연"), sampleFriend(3, "현우"))
+        viewModel.selectRejectRule(RejectRule.CONTINUE)
+        viewModel.updateMyMission("오늘 운동 1시간 하기")
+        viewModel.updatePenalty("커피 사기")
+        viewModel.goToOathStep()
+
+        val state = viewModel.oath()
+        assertEquals("함께하는 사람", state.partyLabel)
+        assertEquals("민수·지연·현우", state.partyText)
+        assertEquals("남은 사람끼리 진행", state.rejectRuleLabel)
+    }
+
+    @Test
+    fun `submit 은 고른 순서대로 opponentIds 를 보내고 고른 거절 규칙을 싣는다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.fillMissionAndGoToOath(listOf(sampleFriend(3), sampleFriend(1), sampleFriend(2)))
+        viewModel.goToPreviousStep()
+        viewModel.selectRejectRule(RejectRule.CONTINUE)
+        viewModel.goToOathStep()
+        viewModel.updateSignature(sampleSignature())
+
+        viewModel.submit()
+
+        val input = fakeChallengeRepository.createCalls.single()
+        assertEquals(listOf(3L, 1L, 2L), input.opponentIds)
+        assertEquals(RejectRule.CONTINUE, input.rejectRule)
+    }
+
+    @Test
+    fun `1명으로 줄여 숨겨진 거절 규칙도 기억된 값 그대로 보낸다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.pickFriends(sampleFriend(1), sampleFriend(2))
+        viewModel.selectRejectRule(RejectRule.CONTINUE)
+        viewModel.goToPreviousStep()
+        viewModel.toggleFriend(sampleFriend(2))
+        viewModel.goToMissionInputStep()
+        viewModel.updateMyMission("오늘 운동 1시간 하기")
+        viewModel.updatePenalty("커피 사기")
+        viewModel.goToOathStep()
+        viewModel.updateSignature(sampleSignature())
+
+        viewModel.submit()
+
+        val input = fakeChallengeRepository.createCalls.single()
+        assertEquals(listOf(1L), input.opponentIds)
+        assertEquals(RejectRule.CONTINUE, input.rejectRule)
     }
 
     @Test
@@ -375,7 +554,7 @@ class ChallengeCreateViewModelTest {
     fun `updateMyMission 은 100자를 넘는 입력을 잘라낸다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.pickFriends(sampleFriend(7))
 
         viewModel.updateMyMission("가".repeat(101))
 
@@ -386,7 +565,7 @@ class ChallengeCreateViewModelTest {
     fun `마감 기본값은 오늘이고 오늘 카드가 선택된다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.pickFriends(sampleFriend(7))
 
         val state = viewModel.missionInput()
         assertEquals(LocalDate(2026, 11, 16), state.challengeDate)
@@ -399,7 +578,7 @@ class ChallengeCreateViewModelTest {
     fun `빠른 선택으로 내일을 고르면 내일 카드가 선택된다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.pickFriends(sampleFriend(7))
 
         viewModel.selectChallengeDate(viewModel.missionInput().tomorrow)
 
@@ -412,7 +591,7 @@ class ChallengeCreateViewModelTest {
     fun `캘린더로 그 외 날짜를 고르면 날짜 선택 카드가 선택되고 그 날짜를 표시한다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.pickFriends(sampleFriend(7))
         viewModel.openDeadlineCalendar()
 
         viewModel.selectChallengeDate(LocalDate(2026, 11, 26))
@@ -430,7 +609,7 @@ class ChallengeCreateViewModelTest {
 
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(7))
+        viewModel.pickFriends(sampleFriend(7))
 
         val range = viewModel.missionInput().selectableDates
         assertEquals(LocalDate(2026, 11, 30), range.start)
@@ -456,7 +635,7 @@ class ChallengeCreateViewModelTest {
 
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(9))
+        viewModel.pickFriends(sampleFriend(9))
         viewModel.updateMyMission("오늘 운동 1시간 하기")
         viewModel.updatePenalty("커피 사기")
         viewModel.selectChallengeDate(LocalDate(2026, 11, 17))
@@ -496,7 +675,7 @@ class ChallengeCreateViewModelTest {
 
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
-        viewModel.selectFriend(sampleFriend(9))
+        viewModel.pickFriends(sampleFriend(9))
         viewModel.updateMyMission("오늘 운동 1시간 하기")
         viewModel.updatePenalty("커피 사기")
         viewModel.selectChallengeDate(LocalDate(2026, 12, 31))
@@ -512,7 +691,8 @@ class ChallengeCreateViewModelTest {
 
         assertEquals(1, fakeChallengeRepository.createCalls.size)
         val input = fakeChallengeRepository.createCalls.first()
-        assertEquals(9L, input.opponentId)
+        assertEquals(listOf(9L), input.opponentIds)
+        assertEquals(RejectRule.CANCEL_ALL, input.rejectRule)
         assertEquals("오늘 운동 1시간 하기", input.myMission)
         assertEquals("커피 사기", input.penalty)
         assertEquals(LocalDate(2026, 12, 31), input.challengeDate)

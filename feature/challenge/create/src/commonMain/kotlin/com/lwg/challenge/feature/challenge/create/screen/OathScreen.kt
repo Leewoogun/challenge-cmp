@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
@@ -74,10 +75,12 @@ private fun OathForm(
             VerticalSpacer(24.dp)
 
             ContractCard(
-                opponentNickname = uiState.opponent.nickname,
+                opponentNickname = uiState.partyText,
+                partyLabel = uiState.partyLabel,
                 myMission = uiState.myMission,
                 penalty = uiState.penalty,
                 deadlineText = uiState.deadlineText,
+                rejectRuleLabel = uiState.rejectRuleLabel,
             )
         }
 
@@ -143,6 +146,23 @@ private fun OathScreenSignedPreview() {
 
 @ThemePreviews
 @Composable
+private fun OathScreenGroupPreview() {
+    ChallengeTheme {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
+            OathScreen(
+                uiState = previewOathState(
+                    opponents = listOf(previewFriend(1, "민수"), previewFriend(2, "지연"), previewFriend(3, "현우")),
+                    rejectRule = RejectRule.CONTINUE,
+                ),
+                onSignatureChange = {},
+                onSubmit = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
 private fun OathScreenSubmittingPreview() {
     ChallengeTheme {
         Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
@@ -171,19 +191,24 @@ private fun previewSignature() = Signature(
     ),
 )
 
+private fun previewFriend(id: Long, nickname: String) = Friend(
+    userId = id,
+    nickname = nickname,
+    profileImageUrl = null,
+    since = LocalDateTime.parse("2026-01-01T00:00:00"),
+)
+
 private fun previewOathState(
+    opponents: List<Friend> = listOf(previewFriend(1, "우건")),
+    rejectRule: RejectRule = RejectRule.CANCEL_ALL,
     signature: Signature = Signature.Empty,
     isSubmitting: Boolean = false,
 ) = ChallengeCreateUiState.Oath(
-    opponent = Friend(
-        userId = 1L,
-        nickname = "우건",
-        profileImageUrl = null,
-        since = LocalDateTime.parse("2026-01-01T00:00:00"),
-    ),
+    opponents = opponents,
     myMission = "오늘 운동 1시간 하기",
     penalty = "커피 사기",
     deadlineText = "7/28 24:00",
+    rejectRule = rejectRule,
     signature = signature,
     isSubmitting = isSubmitting,
 )

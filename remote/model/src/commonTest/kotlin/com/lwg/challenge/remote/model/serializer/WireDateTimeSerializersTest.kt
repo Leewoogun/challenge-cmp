@@ -24,7 +24,8 @@ class WireDateTimeSerializersTest {
                 "profileImageUrl": "https://cdn/u/42.jpg", "mission": "오늘 운동 1시간 하기" },
               "challengeDate": "2026-07-31",
               "deadline": $deadline,
-              "createdAt": $createdAt }
+              "createdAt": $createdAt,
+              "participantCount": 2, "rejectRule": "CANCEL_ALL", "members": [] }
           ] } }
     """.trimIndent()
 
@@ -62,7 +63,8 @@ class WireDateTimeSerializersTest {
     fun `필드 누락은 기본값 null`() {
         val missing = """
             { "error": false, "code": 200, "message": "",
-              "data": { "challenges": [ { "challengeId": 7, "opponent": { "id": 42 } } ] } }
+              "data": { "challenges": [ { "challengeId": 7, "opponent": { "id": 42 },
+                "participantCount": 2, "rejectRule": "CANCEL_ALL", "members": [] } ] } }
         """.trimIndent()
 
         val challenge = json.decodeFromString<ReceivedChallengesResponse>(missing)

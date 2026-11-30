@@ -2,8 +2,10 @@ package com.lwg.challenge.feature.challenge.oath
 
 import app.cash.turbine.test
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
+import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.Contract
-import com.lwg.challenge.domain.model.challenge.ContractUserInfo
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
+import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
@@ -65,37 +67,77 @@ class OathViewModelTest {
         ),
     )
 
+    private fun participant(
+        userId: Long,
+        nickname: String,
+        response: ParticipantResponse,
+        isMe: Boolean = false,
+        isChallenger: Boolean = false,
+        mission: String? = null,
+    ): ChallengeParticipant {
+        val signed = response == ParticipantResponse.SIGNED
+        return ChallengeParticipant(
+            userId = userId,
+            nickname = nickname,
+            profileImageUrl = null,
+            isMe = isMe,
+            isChallenger = isChallenger,
+            response = response,
+            mission = mission,
+            signature = if (signed) {
+                Signature(strokes = listOf(SignatureStroke(listOf(SignaturePoint(1, 2), SignaturePoint(3, 4)))))
+            } else {
+                null
+            },
+            signedAt = if (signed) LocalDateTime.parse("2026-01-01T00:00:00") else null,
+            forfeited = false,
+            outcome = null,
+            verification = null,
+        )
+    }
+
+    private val me = participant(1, "나", ParticipantResponse.WAITING, isMe = true)
+
+    private val challenger = participant(
+        userId = 2,
+        nickname = "우건",
+        response = ParticipantResponse.SIGNED,
+        isChallenger = true,
+        mission = "오늘 운동 1시간 하기",
+    )
+
     private fun sampleDetail(
-        opponentSignature: Signature? = Signature(
-            strokes = listOf(SignatureStroke(listOf(SignaturePoint(1, 2), SignaturePoint(3, 4)))),
-        ),
+        participants: List<ChallengeParticipant> = listOf(me, challenger),
+        rejectRule: RejectRule = RejectRule.CANCEL_ALL,
+        ruleSentence: String? = null,
     ) = ChallengeDetail(
         challengeId = CHALLENGE_ID,
         status = "PENDING",
-        myResult = null,
-        forfeitedBy = null,
         challengeDate = LocalDate.parse("2026-01-01"),
         // 상대 시간 문자열은 실행 시점 시계에 의존한다. 이미 지난 마감으로 고정해 결과를 결정론적으로 만든다.
         deadline = LocalDateTime.parse("2026-01-01T00:00:00"),
         betContent = "커피 사기",
-        me = ContractUserInfo(
-            nickname = "나",
-            profileImageUrl = null,
-            mission = null,
+        rejectRule = rejectRule,
+        ruleSentence = ruleSentence,
+        canStartNow = false,
+        participants = participants,
+        contract = Contract(content = "영혼의 맹세", isFinalized = false),
+    )
+
+    /** 나 → 신청자 → 초대 순 5명 중 소영은 거절, 지연은 서명, 현우는 대기. */
+    private fun groupDetail(
+        rejectRule: RejectRule = RejectRule.CANCEL_ALL,
+        ruleSentence: String? = "미리보기 문장 — 서버 값이 들어간다",
+    ) = sampleDetail(
+        participants = listOf(
+            me,
+            challenger,
+            participant(3, "지연", ParticipantResponse.SIGNED, mission = "물 2리터 마시기"),
+            participant(4, "소영", ParticipantResponse.REJECTED),
+            participant(5, "현우", ParticipantResponse.WAITING),
         ),
-        opponent = ContractUserInfo(
-            nickname = "우건",
-            profileImageUrl = null,
-            mission = "오늘 운동 1시간 하기",
-        ),
-        contract = Contract(
-            content = "영혼의 맹세",
-            isFinalized = false,
-            mySignature = null,
-            mySignedAt = null,
-            opponentSignature = opponentSignature,
-            opponentSignedAt = opponentSignature?.let { LocalDateTime.parse("2026-01-01T00:00:00") },
-        ),
+        rejectRule = rejectRule,
+        ruleSentence = ruleSentence,
     )
 
     @Test
@@ -106,8 +148,6 @@ class OathViewModelTest {
         val state = viewModel.data()
         assertEquals(sampleDetail(), state.detail)
         assertEquals("마감", state.deadlineText)
-        assertEquals("우건의 미션", state.opponentMissionLabel)
-        assertEquals("우건의 서명", state.opponentSignatureLabel)
         assertEquals("", state.myMission)
         assertTrue(state.signature.isEmpty)
         assertFalse(state.isSubmitting)
@@ -134,7 +174,7 @@ class OathViewModelTest {
         viewModel.retry()
 
         assertEquals(2, fakeChallengeRepository.detailCallCount)
-        assertEquals("우건", viewModel.data().detail.opponent.nickname)
+        assertEquals(sampleDetail(), viewModel.data().detail)
     }
 
     @Test
@@ -334,13 +374,121 @@ class OathViewModelTest {
     }
 
     @Test
-    fun `상대가 서명하지 않았어도 Data 로 정상 전이한다`() = runTest {
-        fakeChallengeRepository.detail = sampleDetail(opponentSignature = null)
+    fun `2명이면 대결 상대에 신청자만 두고 신청자 행·왕관·안내를 그리지 않는다`() = runTest {
+        val viewModel = createViewModel()
+
+        val state = viewModel.data()
+        assertFalse(state.isGroupLayout)
+        assertEquals("대결 상대", state.partyLabel)
+        assertEquals("우건", state.partyText)
+        assertNull(state.challengerNickname)
+        assertEquals(listOf("우건의 미션" to "오늘 운동 1시간 하기"), state.missionRows)
+        assertEquals(listOf(challenger), state.signers)
+        assertEquals(emptyList<String>(), state.rejectedNicknames)
+        assertNull(state.startNoticeText)
+    }
+
+    @Test
+    fun `3명 이상이면 거절자를 뺀 사람을 서버 순서대로 잇고 끝에 나를 붙인다`() = runTest {
+        fakeChallengeRepository.detail = groupDetail()
 
         val viewModel = createViewModel()
 
         val state = viewModel.data()
-        assertNull(state.detail.contract?.opponentSignature)
-        assertEquals("우건", state.detail.opponent.nickname)
+        assertTrue(state.isGroupLayout)
+        assertEquals("함께하는 사람", state.partyLabel)
+        assertEquals("우건·지연·현우·나", state.partyText)
+        assertEquals("우건", state.challengerNickname)
+    }
+
+    @Test
+    fun `미션 행은 거절자를 빼고 서버 순서를 지키며 미응답자는 null 로 둔다`() = runTest {
+        fakeChallengeRepository.detail = groupDetail()
+
+        val viewModel = createViewModel()
+
+        assertEquals(
+            listOf(
+                "우건의 미션" to "오늘 운동 1시간 하기",
+                "지연의 미션" to "물 2리터 마시기",
+                "현우의 미션" to null,
+            ),
+            viewModel.data().missionRows,
+        )
+    }
+
+    @Test
+    fun `서명자 명단은 나와 거절자를 빼고 거절자는 닉네임 줄로만 남긴다`() = runTest {
+        fakeChallengeRepository.detail = groupDetail()
+
+        val viewModel = createViewModel()
+
+        val state = viewModel.data()
+        assertEquals(listOf("우건", "지연", "현우"), state.signers.map { it.nickname })
+        assertEquals(listOf("소영"), state.rejectedNicknames)
+    }
+
+    @Test
+    fun `3명 중 1명이 거절하면 1대1 모양으로 돌아가도 규칙 문장은 그대로 넘긴다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            participants = listOf(me, challenger, participant(3, "소영", ParticipantResponse.REJECTED)),
+            ruleSentence = "미리보기 문장 — 서버 값이 들어간다",
+        )
+
+        val viewModel = createViewModel()
+
+        val state = viewModel.data()
+        assertFalse(state.isGroupLayout)
+        assertEquals("우건", state.partyText)
+        assertEquals(listOf("소영"), state.rejectedNicknames)
+        assertNull(state.startNoticeText)
+        assertEquals("미리보기 문장 — 서버 값이 들어간다", state.detail.ruleSentence)
+    }
+
+    @Test
+    fun `파기 규칙이면 미응답 인원과 함께 모두 수락하면 시작된다고 안내한다`() = runTest {
+        fakeChallengeRepository.detail = groupDetail(rejectRule = RejectRule.CANCEL_ALL)
+
+        val viewModel = createViewModel()
+
+        assertEquals("아직 1명이 응답하지 않았어. 모두 수락하면 시작돼", viewModel.data().startNoticeText)
+    }
+
+    @Test
+    fun `남은 사람끼리 규칙이면 신청자가 먼저 시작할 수 있다고 안내한다`() = runTest {
+        fakeChallengeRepository.detail = groupDetail(rejectRule = RejectRule.CONTINUE)
+
+        val viewModel = createViewModel()
+
+        assertEquals(
+            "아직 1명이 응답하지 않았어. 모두 응답하거나 신청자가 먼저 시작하면 시작돼",
+            viewModel.data().startNoticeText,
+        )
+    }
+
+    @Test
+    fun `나를 뺀 미응답자가 없으면 그룹이어도 안내하지 않는다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            participants = listOf(
+                me,
+                challenger,
+                participant(3, "지연", ParticipantResponse.SIGNED, mission = "물 2리터 마시기"),
+            ),
+        )
+
+        val viewModel = createViewModel()
+
+        val state = viewModel.data()
+        assertTrue(state.isGroupLayout)
+        assertNull(state.startNoticeText)
+    }
+
+    @Test
+    fun `규칙 문장은 서버 값을 그대로 담는다`() = runTest {
+        fakeChallengeRepository.detail = groupDetail(ruleSentence = "서버가 준 문장")
+
+        val viewModel = createViewModel()
+
+        assertEquals("서버가 준 문장", viewModel.data().detail.ruleSentence)
     }
 }

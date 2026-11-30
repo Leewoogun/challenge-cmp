@@ -20,7 +20,8 @@ data class FriendChallengePage(
  * 이 친구와의 종료된 챌린지 1건.
  *
  * @property challengeDate 표시용 챌린지 날짜(= 마감일). 정렬 키가 아니다
- * @property myResult 내 시점 결과. `BOTH_LOSE` 는 `LOSE` 와 별개 값이다
+ * @property myResult 나와 이 친구 둘만 놓고 판정한 쌍 결과. `BOTH_LOSE` 는 `LOSE` 와 별개 값이다
+ * @property participantCount 그 판의 `SIGNED` 인원
  */
 data class FriendPastChallenge(
     val challengeId: Long,
@@ -29,4 +30,5 @@ data class FriendPastChallenge(
     val friendMission: String,
     val bet: String,
     val myResult: ChallengeOutcome,
+    val participantCount: Int,
 )

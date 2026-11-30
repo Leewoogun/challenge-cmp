@@ -30,5 +30,8 @@ data class FriendPastChallengeDto(
     val myMission: String = "",
     val friendMission: String = "",
     val bet: String = "",
+    /** 나와 이 친구 둘만 놓고 다시 판정한 쌍 결과다. 그룹 결과가 아니다. */
     val myResult: ChallengeOutcomeDto,
+    /** 그 판의 `SIGNED` 인원. */
+    val participantCount: Int,
 )

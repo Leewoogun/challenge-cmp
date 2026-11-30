@@ -1,10 +1,8 @@
 package com.lwg.challenge.remote.mapper
 
 import com.lwg.challenge.domain.model.VerificationStatus
-import com.lwg.challenge.domain.model.verification.ChallengeVerifications
 import com.lwg.challenge.domain.model.verification.VerificationResult
 import com.lwg.challenge.domain.model.verification.VerificationSubmitResult
-import com.lwg.challenge.remote.model.verification.ChallengeVerificationsResponse
 import com.lwg.challenge.remote.model.verification.SubmitVerificationResponse
 import com.lwg.challenge.remote.model.verification.VerificationResultDto
 
@@ -21,14 +19,7 @@ fun SubmitVerificationResponse.toSubmitResult(): VerificationSubmitResult = Veri
     verifiedAt = data.verifiedAt,
 )
 
-fun ChallengeVerificationsResponse.toChallengeVerifications(baseUrl: String): ChallengeVerifications =
-    ChallengeVerifications(
-        challengeId = data.challengeId,
-        myVerification = data.me.toVerificationResult(baseUrl),
-        opponentVerification = data.opponent.toVerificationResult(baseUrl),
-    )
-
-private fun VerificationResultDto.toVerificationResult(baseUrl: String): VerificationResult = VerificationResult(
+internal fun VerificationResultDto.toVerificationResult(baseUrl: String): VerificationResult = VerificationResult(
     status = status.toVerificationStatusOrDefault(),
     photoUrl = joinPhotoUrl(baseUrl, photoUrl),
     verifiedAt = verifiedAt,

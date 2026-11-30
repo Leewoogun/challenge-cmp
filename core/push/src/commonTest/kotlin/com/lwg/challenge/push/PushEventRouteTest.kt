@@ -30,4 +30,9 @@ class PushEventRouteTest {
     fun `ChallengeForfeited 는 챌린지 상세로 간다`() {
         assertEquals(Route.Challenge.Detail(7L), PushEvent.ChallengeForfeited(7L).toRoute())
     }
+
+    @Test
+    fun `ChallengeStarted 는 챌린지 상세로 간다`() {
+        assertEquals(Route.Challenge.Detail(7L), PushEvent.ChallengeStarted(7L).toRoute())
+    }
 }

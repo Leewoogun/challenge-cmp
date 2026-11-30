@@ -5,6 +5,7 @@ package com.lwg.challenge.feature.challenge.create
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
+import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.repository.FriendsRepository
@@ -14,6 +15,7 @@ import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateStep
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiEffect
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.feature.challenge.create.contract.MAX_INPUT_LENGTH
+import com.lwg.challenge.feature.challenge.create.contract.MAX_INVITEES
 import com.lwg.challenge.feature.challenge.create.contract.UserInputState
 import com.lwg.challenge.feature.challenge.create.contract.selectableDatesFrom
 import com.lwg.challenge.utils.datetime.endOfDayText
@@ -40,7 +42,7 @@ import org.koin.core.annotation.InjectedParam
 
 @KoinViewModel
 class ChallengeCreateViewModel(
-    @InjectedParam opponentId: Long?,
+    @InjectedParam preselectedFriendId: Long?,
     friendsRepository: FriendsRepository,
     private val createChallengeUseCase: CreateChallengeUseCase,
     private val now: () -> LocalDateTime = ::nowKst,
@@ -49,7 +51,7 @@ class ChallengeCreateViewModel(
     private val _friendListLoadFailed = MutableStateFlow(false)
     private val _userInputForm = MutableStateFlow(
         now().date.let { today ->
-            UserInputState(today = today, challengeDate = today, pendingOpponentId = opponentId)
+            UserInputState(today = today, challengeDate = today, pendingPreselectedFriendId = preselectedFriendId)
         },
     )
 
@@ -62,7 +64,7 @@ class ChallengeCreateViewModel(
         )
         .onStart { _friendListLoadFailed.update { false } }
         .onEmpty { emit(emptyList()) }
-        .onEach { friends -> resolvePendingOpponent(friends) }
+        .onEach { friends -> resolvePreselectedFriend(friends) }
 
     val uiState: TriggerStateFlow<ChallengeCreateUiState> =
         combine(friendsFlow, _userInputForm, _friendListLoadFailed) { friends, form, friendListLoadFailed ->
@@ -79,13 +81,32 @@ class ChallengeCreateViewModel(
     private val _modalEffect = MutableStateFlow<ChallengeCreateModalEffect>(ChallengeCreateModalEffect.Hidden)
     val modalEffect: StateFlow<ChallengeCreateModalEffect> = _modalEffect.asStateFlow()
 
-    fun selectFriend(friend: Friend) {
-        _userInputForm.update {
-            it.copy(
-                selectedFriend = friend,
-                step = ChallengeCreateStep.MISSION_INPUT,
-            )
+    fun toggleFriend(friend: Friend) {
+        _userInputForm.update { form ->
+            val selected = form.selectedFriends
+            when {
+                selected.any { it.userId == friend.userId } ->
+                    form.copy(selectedFriends = selected.filterNot { it.userId == friend.userId })
+
+                selected.size >= MAX_INVITEES -> form
+
+                else -> form.copy(selectedFriends = selected + friend)
+            }
         }
+    }
+
+    fun goToMissionInputStep() {
+        _userInputForm.update { form ->
+            if (form.step == ChallengeCreateStep.FRIEND_PICK && form.selectedFriends.isNotEmpty()) {
+                form.copy(step = ChallengeCreateStep.MISSION_INPUT)
+            } else {
+                form
+            }
+        }
+    }
+
+    fun selectRejectRule(rule: RejectRule) {
+        _userInputForm.update { it.copy(rejectRule = rule) }
     }
 
     fun goToOathStep() {
@@ -99,11 +120,6 @@ class ChallengeCreateViewModel(
     }
 
     fun goToPreviousStep() {
-        val current = _userInputForm.value
-        if (current.step == ChallengeCreateStep.MISSION_INPUT && current.isFriendPickSkipped) {
-            navigateBack()
-            return
-        }
         _userInputForm.update { form ->
             if (form.isSubmitting) return@update form
             when (form.step) {
@@ -149,7 +165,7 @@ class ChallengeCreateViewModel(
 
     fun submit() {
         val form = _userInputForm.value
-        val opponentId = form.selectedFriend?.userId ?: return
+        if (form.selectedFriends.isEmpty()) return
         // 빈 서명은 서버가 거부한다 — 요청을 내보내기 전에 막는다.
         if (form.signature.isEmpty) return
         if (form.isSubmitting) return
@@ -159,11 +175,12 @@ class ChallengeCreateViewModel(
         viewModelScope.launch {
             createChallengeUseCase(
                 input = ChallengeCreateInput(
-                    opponentId = opponentId,
+                    opponentIds = form.selectedFriends.map { it.userId },
                     myMission = form.myMission.trim(),
                     penalty = form.penalty.trim(),
                     challengeDate = form.challengeDate,
                     signature = form.signature,
+                    rejectRule = form.rejectRule,
                 ),
                 onSuccess = { navigateBack() },
                 onError = { message ->
@@ -183,16 +200,12 @@ class ChallengeCreateViewModel(
     }
 
     // 대조는 첫 로드 1회뿐이다 — 재구독(WhileSubscribed)이 사용자가 바꾼 입력을 덮지 않게 한다
-    private fun resolvePendingOpponent(friends: List<Friend>) {
+    private fun resolvePreselectedFriend(friends: List<Friend>) {
         _userInputForm.update { form ->
-            val opponentId = form.pendingOpponentId ?: return@update form
-            val opponent = friends.find { it.userId == opponentId }
-                ?: return@update form.copy(pendingOpponentId = null)
+            val friendId = form.pendingPreselectedFriendId ?: return@update form
             form.copy(
-                pendingOpponentId = null,
-                selectedFriend = opponent,
-                step = ChallengeCreateStep.MISSION_INPUT,
-                isFriendPickSkipped = true,
+                pendingPreselectedFriendId = null,
+                selectedFriends = listOfNotNull(friends.find { it.userId == friendId }),
             )
         }
     }
@@ -213,13 +226,13 @@ class ChallengeCreateViewModel(
         friends: List<Friend>,
         friendListLoadFailed: Boolean,
     ): ChallengeCreateUiState {
-        // 상대 대조 전에 친구 선택 화면이 잠깐이라도 보이지 않게 한다
-        if (pendingOpponentId != null) return ChallengeCreateUiState.Loading
+        // 대조 전에 아무도 안 고른 CTA 가 잠깐이라도 보이지 않게 한다
+        if (pendingPreselectedFriendId != null) return ChallengeCreateUiState.Loading
 
         return when (step) {
             ChallengeCreateStep.FRIEND_PICK -> ChallengeCreateUiState.FriendPick(
                 friends = friends,
-                selectedFriendId = selectedFriend?.userId,
+                selectedFriendIds = selectedFriends.map { it.userId },
                 loadFailed = friendListLoadFailed,
             )
 
@@ -229,13 +242,16 @@ class ChallengeCreateViewModel(
                 challengeDate = challengeDate,
                 today = today,
                 selectableDates = selectableDates,
+                invitedCount = selectedFriends.size,
+                rejectRule = rejectRule,
             )
 
             ChallengeCreateStep.OATH -> ChallengeCreateUiState.Oath(
-                opponent = checkNotNull(selectedFriend),
+                opponents = selectedFriends,
                 myMission = myMission,
                 penalty = penalty,
                 deadlineText = endOfDayText(challengeDate),
+                rejectRule = rejectRule,
                 signature = signature,
                 isSubmitting = isSubmitting,
             )

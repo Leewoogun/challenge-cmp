@@ -8,7 +8,7 @@ import kotlinx.datetime.LocalDateTime
  *
  * @property challengeId 챌린지 식별자 (카드 탭 시 상세로 전달)
  * @property me 내 미션 · 인증 상태
- * @property opponent 상대 닉네임 · 미션 · 인증 상태
+ * @property others `SIGNED` 인 나머지 전원. 1:1 은 1명이며 서버 순서를 보존한다
  * @property deadline 마감 시각 (KST). 상대 시간 텍스트는 표시 시점에 변환.
  * @property penalty 진 쪽이 해야 하는 벌칙 (예: "커피 사기 ☕")
  * @property status 홈 카드가 남은 시간을 그릴지 결과를 그릴지 가르는 값
@@ -18,7 +18,7 @@ import kotlinx.datetime.LocalDateTime
 data class ActiveChallenge(
     val challengeId: Long,
     val me: MyChallengeInfo,
-    val opponent: OpponentChallengeInfo,
+    val others: List<OtherChallengeInfo>,
     val deadline: LocalDateTime,
     val penalty: String,
     val status: ActiveChallengeStatus,
@@ -37,14 +37,17 @@ data class MyChallengeInfo(
 )
 
 /**
- * 챌린지에서 상대 몫.
+ * 챌린지에서 다른 참가자 1명의 몫.
  *
- * @property nickname 상대 닉네임
- * @property mission 상대 미션
- * @property verificationStatus 상대 인증 상태
+ * @property profileImageUrl 카카오 프로필 미설정 시 null
+ * @property verificationStatus 이 참가자의 인증 상태
+ * @property forfeited 기권했는가
  */
-data class OpponentChallengeInfo(
+data class OtherChallengeInfo(
+    val userId: Long,
     val nickname: String,
+    val profileImageUrl: String?,
     val mission: String,
     val verificationStatus: VerificationStatus,
+    val forfeited: Boolean,
 )

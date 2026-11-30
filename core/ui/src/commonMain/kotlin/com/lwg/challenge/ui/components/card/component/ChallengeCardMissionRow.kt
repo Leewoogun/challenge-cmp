@@ -80,10 +80,10 @@ internal fun ChallengeCardScope.ChallengeCardMyMissionRow(modifier: Modifier = M
 @Composable
 internal fun ChallengeCardScope.ChallengeCardOpponentMissionRow(modifier: Modifier = Modifier) {
     ChallengeCardMissionRow(
-        label = "${cardInfo.opponentNickname}의 미션",
-        mission = cardInfo.opponentMission,
+        label = "${cardInfo.firstOther.nickname}의 미션",
+        mission = cardInfo.firstOther.mission,
         isMine = false,
-        verificationStatus = cardInfo.opponentVerification,
+        verificationStatus = cardInfo.firstOther.verification,
         modifier = modifier,
     )
 }

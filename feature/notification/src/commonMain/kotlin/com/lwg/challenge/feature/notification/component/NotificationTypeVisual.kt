@@ -32,7 +32,10 @@ internal fun notificationTypeVisualOf(type: String): NotificationTypeVisual = wh
         accent = ChallengeTheme.colorScheme.point,
     )
     // CheckCircle 은 연달아 오는 상대 인증과 겹쳐 계약서 아이콘을 쓴다.
-    PushEvent.TYPE_CHALLENGE_ACCEPTED -> NotificationTypeVisual(
+    // STARTED 는 응답 안 해 빠진 사람의 `늦었다.` 도 초록으로 보이지만 타입을 쪼개지 않기로 했다(pm 판정 2026-11-18).
+    PushEvent.TYPE_CHALLENGE_ACCEPTED,
+    PushEvent.TYPE_CHALLENGE_STARTED,
+    -> NotificationTypeVisual(
         icon = Icons.Filled.Description,
         accent = ChallengeTheme.colorScheme.success,
     )
