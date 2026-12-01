@@ -20,23 +20,29 @@ class GetHomeDataUseCase(
     private val challengeRepository: ChallengeRepository,
     private val notificationRepository: NotificationRepository,
 ) {
-    // combine 오버로드는 5개까지다. 소스가 하나 더 필요해지면 다른 형태로 바꿔야 한다.
+    // combine 오버로드는 5개까지라 받은 도전장·시작 대기를 한 쌍으로 묶어 넘긴다.
     operator fun invoke(onError: (String) -> Unit): Flow<HomeData> = combine(
         recordRepository.getMyRecord(onError),
         activeChallengeRepository.getActiveChallenges(onError),
         userInfoRepository.getUserInfo(onError, CacheStrategy.CACHE_FIRST)
             .map<UserInfo, UserInfo?> { it }
             .onEmpty { emit(null) },
-        challengeRepository.getReceivedChallenges(onError)
-            .onEmpty { emit(emptyList()) },
+        combine(
+            challengeRepository.getReceivedChallenges(onError)
+                .onEmpty { emit(emptyList()) },
+            challengeRepository.getWaitingChallenges(onError)
+                .onEmpty { emit(emptyList()) },
+            ::Pair,
+        ),
         notificationRepository.getUnreadCount(onError)
             .onEmpty { emit(0) },
-    ) { record, challenges, userInfo, receivedChallenges, unreadCount ->
+    ) { record, challenges, userInfo, (receivedChallenges, waitingChallenges), unreadCount ->
         HomeData(
             record = record,
             challenges = challenges,
             userInfo = userInfo,
             receivedChallenges = receivedChallenges,
+            waitingChallenges = waitingChallenges,
             unreadCount = unreadCount,
         )
     }

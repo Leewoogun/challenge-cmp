@@ -7,11 +7,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeTopBar
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.feature.challenge.detail.component.StartNowSheet
 import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailModalEffect
 import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailUiEffect
 import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailUiState
 import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_CONFIRM_LABEL
-import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_DIALOG_MESSAGE
 import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_DIALOG_TITLE
 import com.lwg.challenge.feature.challenge.detail.screen.ChallengeDetailErrorScreen
 import com.lwg.challenge.feature.challenge.detail.screen.ChallengeDetailLoadingScreen
@@ -42,11 +42,13 @@ fun ChallengeDetailRoute(
         onRetry = viewModel::retry,
         onVerifyClick = { navigator.navigateTo(Route.Challenge.Verify(challengeId, isReplace)) },
         onForfeitClick = viewModel::requestForfeit,
+        onStartNowClick = viewModel::requestStartNow,
     )
 
     ChallengeDetailModalContent(
         modalEffect = modalEffect,
         onConfirmForfeit = viewModel::forfeit,
+        onConfirmStartNow = viewModel::startNow,
         onDismiss = viewModel::dismiss,
     )
 
@@ -66,6 +68,7 @@ private fun ChallengeDetailContent(
     onRetry: () -> Unit,
     onVerifyClick: () -> Unit,
     onForfeitClick: () -> Unit,
+    onStartNowClick: () -> Unit,
 ) {
     ChallengeScaffold(
         statusBarColor = ChallengeTheme.colorScheme.background.card,
@@ -88,7 +91,7 @@ private fun ChallengeDetailContent(
                 uiState = uiState,
                 onVerifyClick = onVerifyClick,
                 onForfeitClick = onForfeitClick,
-                onRetry = onRetry,
+                onStartNowClick = onStartNowClick,
             )
         }
     }
@@ -99,18 +102,30 @@ private fun ChallengeDetailContent(
 private fun ChallengeDetailModalContent(
     modalEffect: ChallengeDetailModalEffect,
     onConfirmForfeit: () -> Unit,
+    onConfirmStartNow: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     when (modalEffect) {
         ChallengeDetailModalEffect.Hidden -> Unit
 
-        ChallengeDetailModalEffect.ConfirmForfeit -> ConfirmDialog(
+        is ChallengeDetailModalEffect.ConfirmForfeit -> ConfirmDialog(
             title = FORFEIT_DIALOG_TITLE,
-            message = FORFEIT_DIALOG_MESSAGE,
+            message = modalEffect.message,
             confirmLabel = FORFEIT_CONFIRM_LABEL,
             onConfirm = onConfirmForfeit,
             onDismiss = onDismiss,
             destructive = true,
+        )
+
+        is ChallengeDetailModalEffect.ConfirmStartNow -> StartNowSheet(
+            startersTitle = modalEffect.startersTitle,
+            starters = modalEffect.starters,
+            leaversTitle = modalEffect.leaversTitle,
+            leavers = modalEffect.leavers,
+            confirmLabel = modalEffect.confirmLabel,
+            nameOf = modalEffect::displayNameOf,
+            onConfirm = onConfirmStartNow,
+            onDismiss = onDismiss,
         )
     }
 }

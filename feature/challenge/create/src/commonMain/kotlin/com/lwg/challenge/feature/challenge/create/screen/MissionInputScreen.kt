@@ -21,8 +21,10 @@ import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.ui.components.LabeledInputField
 import com.lwg.challenge.ui.components.LoadingIconButton
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.component.DeadlineSelector
+import com.lwg.challenge.feature.challenge.create.component.RejectRuleSelector
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.feature.challenge.create.contract.selectableDatesFrom
 import kotlinx.datetime.DateTimeUnit
@@ -36,6 +38,7 @@ internal fun MissionInputScreen(
     onPenaltyChange: (String) -> Unit,
     onChallengeDateChange: (LocalDate) -> Unit,
     onOpenDeadlineCalendar: () -> Unit,
+    onRejectRuleSelect: (RejectRule) -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -91,6 +94,13 @@ internal fun MissionInputScreen(
                 onCustomClick = onOpenDeadlineCalendar,
             )
 
+            if (uiState.isRejectRuleVisible) {
+                RejectRuleSelector(
+                    selected = uiState.rejectRule,
+                    onSelect = onRejectRuleSelect,
+                )
+            }
+
             LoadingIconButton(
                 text = "다음",
                 icon = Icons.Filled.SportsKabaddi,
@@ -113,6 +123,7 @@ private fun MissionInputScreenEmptyPreview() {
                 onPenaltyChange = {},
                 onChallengeDateChange = {},
                 onOpenDeadlineCalendar = {},
+                onRejectRuleSelect = {},
                 onNext = {},
             )
         }
@@ -134,6 +145,30 @@ private fun MissionInputScreenFilledPreview() {
                 onPenaltyChange = {},
                 onChallengeDateChange = {},
                 onOpenDeadlineCalendar = {},
+                onRejectRuleSelect = {},
+                onNext = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun MissionInputScreenGroupPreview() {
+    ChallengeTheme {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
+            MissionInputScreen(
+                uiState = previewState(
+                    myMission = "오늘 운동 1시간 하기",
+                    penalty = "커피 사기",
+                    invitedCount = 3,
+                    rejectRule = RejectRule.CONTINUE,
+                ),
+                onMyMissionChange = {},
+                onPenaltyChange = {},
+                onChallengeDateChange = {},
+                onOpenDeadlineCalendar = {},
+                onRejectRuleSelect = {},
                 onNext = {},
             )
         }
@@ -144,12 +179,16 @@ private fun previewState(
     myMission: String = "",
     penalty: String = "",
     challengeDate: LocalDate = PREVIEW_TODAY,
+    invitedCount: Int = 1,
+    rejectRule: RejectRule = RejectRule.CANCEL_ALL,
 ) = ChallengeCreateUiState.MissionInput(
     myMission = myMission,
     penalty = penalty,
     challengeDate = challengeDate,
     today = PREVIEW_TODAY,
     selectableDates = selectableDatesFrom(PREVIEW_TODAY),
+    invitedCount = invitedCount,
+    rejectRule = rejectRule,
 )
 
 private val PREVIEW_TODAY = LocalDate(2026, 11, 16)

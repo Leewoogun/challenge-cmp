@@ -1,8 +1,8 @@
 package com.lwg.challenge.remote.mapper
 
 import com.lwg.challenge.domain.model.VerificationStatus
-import com.lwg.challenge.remote.model.verification.ChallengeVerificationsResponse
 import com.lwg.challenge.remote.model.verification.SubmitVerificationResponse
+import com.lwg.challenge.remote.model.verification.VerificationResultDto
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -13,13 +13,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * 인증 API 응답 원문 바이트 → DTO → 도메인 통과 검증.
+ * 인증 제출 응답 · 상세 `participants[].verification` 원문 바이트 → DTO → 도메인 통과 검증.
  *
  * [VerificationMappersTest] 는 DTO 를 코드로 조립해 매퍼만 검증한다 — DTO 바인딩 층
- * (JSON 키 이름, 날짜 포맷, `uploadHeaders` 가 객체로 오는지, null 이 명시적 키로 오는지)
- * 이 통째로 사각지대라 이 테스트가 그 구간을 덮는다.
+ * (JSON 키 이름, 날짜 포맷, null 이 명시적 키로 오는지) 이 통째로 사각지대라 이 테스트가 그 구간을 덮는다.
  *
- * 핵심은 [nullMaxVerificationsWire] 다 — 미인증 party 의 `photoUrl`/`verifiedAt` 이
+ * 핵심은 [pendingWire] 다 — 미인증 참가자의 `photoUrl`/`verifiedAt` 이
  * **키는 존재하되 값이 null** 로 온다. DTO 를 non-nullable 로 잡으면 여기서 역직렬화가 터진다
  * (`contract: null` 로 같은 사고가 이미 있었다).
  */
@@ -40,132 +39,79 @@ class VerificationWireFixtureTest {
     private val submitNullVerifiedAtWire =
         """{"error":false,"code":200,"message":"","data":{"challengeId":7,"status":"VERIFIED","verifiedAt":null}}"""
 
-    // 한쪽만 인증한 상태 — 미인증 party 는 두 필드가 명시적 null (키는 존재)
-    private val nullMaxVerificationsWire =
-        """{"error":false,"code":200,"message":"","data":{"challengeId":7,"me":{"status":"VERIFIED","photoUrl":"/api/v1/challenges/7/photos/challenger","verifiedAt":"2026-08-14 15:32:10"},"opponent":{"status":"PENDING","photoUrl":null,"verifiedAt":null}}}"""
+    private val verifiedWire =
+        """{"status":"VERIFIED","photoUrl":"/api/v1/challenges/7/photos/1","verifiedAt":"2026-08-14 15:32:10"}"""
 
-    private val bothVerifiedWire =
-        """{"error":false,"code":200,"message":"","data":{"challengeId":7,"me":{"status":"VERIFIED","photoUrl":"/api/v1/challenges/7/photos/challenger","verifiedAt":"2026-08-14 15:32:10"},"opponent":{"status":"VERIFIED","photoUrl":"/api/v1/challenges/7/photos/opponent","verifiedAt":"2026-08-14 15:41:03"}}}"""
+    // 미인증 참가자 — 두 필드가 명시적 null (키는 존재). photoDeleted·aiReason 키는 아예 없다.
+    private val pendingWire =
+        """{"status":"PENDING","photoUrl":null,"verifiedAt":null}"""
 
-    // 탈퇴자가 낀 실측 응답 — 상대는 VERIFIED 인데 photoUrl 이 null 이고 photoDeleted 만 true 다.
+    // 탈퇴자 — VERIFIED 인데 photoUrl 이 null 이고 photoDeleted 만 true 다.
     private val photoDeletedWire =
-        """{"error":false,"code":200,"message":"","data":{"challengeId":7,"me":{"status":"VERIFIED","photoUrl":"/api/v1/challenges/7/photos/challenger","verifiedAt":"2026-08-14 15:32:10","photoDeleted":false},"opponent":{"status":"VERIFIED","photoUrl":null,"verifiedAt":"2026-08-14 15:41:03","photoDeleted":true}}}"""
+        """{"status":"VERIFIED","photoUrl":null,"verifiedAt":"2026-08-14 15:41:03","photoDeleted":true}"""
 
-    // AI 판정이 실린 실측 응답 — 반려된 me 는 FAILED 인데 photoUrl 이 살아 있고, 판정이
-    // 없는 opponent 는 aiReason 이 **명시적 null 키**로 온다 (서버가 그 모양을 계약 테스트로 잠갔다).
-    private val aiReasonWire =
-        """{"error":false,"code":200,"message":"","data":{"challengeId":7,"me":{"status":"FAILED","photoUrl":"/api/v1/challenges/7/photos/challenger","verifiedAt":"2026-09-22 21:14:03","photoDeleted":false,"aiReason":"책상 위 커피잔 사진으로, 미션(주 3회 운동) 수행 증거로 보기 어렵습니다."},"opponent":{"status":"PENDING","photoUrl":null,"verifiedAt":null,"photoDeleted":false,"aiReason":null}}}"""
+    // AI 반려 — FAILED 인데 photoUrl 이 살아 있다.
+    private val aiRejectedWire =
+        """{"status":"FAILED","photoUrl":"/api/v1/challenges/7/photos/1","verifiedAt":"2026-09-22 21:14:03","photoDeleted":false,"aiReason":"책상 위 커피잔 사진으로, 미션(주 3회 운동) 수행 증거로 보기 어렵습니다."}"""
+
+    // 판정이 없는 칸 — aiReason 이 **명시적 null 키**로 온다.
+    private val aiReasonNullWire =
+        """{"status":"PENDING","photoUrl":null,"verifiedAt":null,"photoDeleted":false,"aiReason":null}"""
+
+    private fun decode(raw: String) = json.decodeFromString<VerificationResultDto>(raw)
 
     @Test
-    fun `null 최대 응답 원문이 역직렬화된다 - 명시적 null 키가 예외가 아니다`() {
-        val response = json.decodeFromString<ChallengeVerificationsResponse>(nullMaxVerificationsWire)
+    fun `미인증 원문이 역직렬화된다 - 명시적 null 키가 예외가 아니다`() {
+        val result = decode(pendingWire).toVerificationResult(TEST_BASE_URL)
 
-        assertEquals(200, response.code)
-        assertFalse(response.error)
-        assertEquals(7L, response.data.challengeId)
-        assertEquals("PENDING", response.data.opponent.status)
-        assertNull(response.data.opponent.photoUrl)
-        assertNull(response.data.opponent.verifiedAt)
+        assertEquals(VerificationStatus.PENDING, result.status)
+        assertNull(result.photoUrl)
+        assertNull(result.verifiedAt)
     }
 
     @Test
-    fun `null 최대 응답이 도메인까지 통과하고 미인증측 두 필드는 null 로 남는다`() {
-        val verifications = json.decodeFromString<ChallengeVerificationsResponse>(nullMaxVerificationsWire)
-            .toChallengeVerifications(TEST_BASE_URL)
+    fun `인증 원문이 도메인까지 통과하고 photoUrl 이 절대 URL 이 된다`() {
+        val result = decode(verifiedWire).toVerificationResult(TEST_BASE_URL)
 
-        assertEquals(7L, verifications.challengeId)
-        assertEquals(VerificationStatus.PENDING, verifications.opponentVerification.status)
-        assertNull(verifications.opponentVerification.photoUrl)
-        assertNull(verifications.opponentVerification.verifiedAt)
-
-        assertEquals(VerificationStatus.VERIFIED, verifications.myVerification.status)
-        assertEquals(
-            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/challenger",
-            verifications.myVerification.photoUrl,
-        )
-        assertEquals(LocalDateTime(2026, 8, 14, 15, 32, 10), verifications.myVerification.verifiedAt)
+        assertEquals(VerificationStatus.VERIFIED, result.status)
+        assertEquals("https://api.woo-challenge.shop/api/v1/challenges/7/photos/1", result.photoUrl)
+        assertEquals(LocalDateTime(2026, 8, 14, 15, 32, 10), result.verifiedAt)
     }
 
     @Test
-    fun `양측 VERIFIED 응답이 me 와 opponent 로 매핑된다`() {
-        val verifications = json.decodeFromString<ChallengeVerificationsResponse>(bothVerifiedWire)
-            .toChallengeVerifications(TEST_BASE_URL)
-        assertEquals(VerificationStatus.VERIFIED, verifications.myVerification.status)
-        assertEquals(VerificationStatus.VERIFIED, verifications.opponentVerification.status)
-        assertNotNull(verifications.myVerification.photoUrl)
-        assertNotNull(verifications.opponentVerification.photoUrl)
-        assertEquals(LocalDateTime(2026, 8, 14, 15, 41, 3), verifications.opponentVerification.verifiedAt)
+    fun `탈퇴자 원문이 도메인까지 통과하고 photoDeleted 만 true 로 남는다`() {
+        val result = decode(photoDeletedWire).toVerificationResult(TEST_BASE_URL)
+
+        assertEquals(VerificationStatus.VERIFIED, result.status)
+        assertNull(result.photoUrl)
+        assertTrue(result.photoDeleted)
     }
 
+    /** 키 누락이 예외가 되면 상세 조회가 통째로 죽는다. false 로 들어와야 URL 유실 감지 분기가 탈퇴 문구에 가려지지 않는다. */
     @Test
-    fun `탈퇴자 응답 원문이 도메인까지 통과하고 photoDeleted 만 true 로 남는다`() {
-        val verifications = json.decodeFromString<ChallengeVerificationsResponse>(photoDeletedWire)
-            .toChallengeVerifications(TEST_BASE_URL)
-
-        assertEquals(VerificationStatus.VERIFIED, verifications.opponentVerification.status)
-        assertNull(verifications.opponentVerification.photoUrl)
-        assertTrue(verifications.opponentVerification.photoDeleted)
-
-        assertNotNull(verifications.myVerification.photoUrl)
-        assertFalse(verifications.myVerification.photoDeleted)
+    fun `photoDeleted 키가 없는 원문도 역직렬화되고 false 로 채워진다`() {
+        assertFalse(decode(pendingWire).toVerificationResult(TEST_BASE_URL).photoDeleted)
     }
 
-    /**
-     * 서버가 아직 이 키를 주지 않는 환경 — 키 누락이 예외가 되면 인증 현황 조회가 통째로 죽는다.
-     * 이 값이 false 로 들어와야 URL 유실 감지 분기가 탈퇴 문구에 가려지지 않는다.
-     */
-    @Test
-    fun `photoDeleted 키가 없는 응답도 역직렬화되고 false 로 채워진다`() {
-        val verifications = json.decodeFromString<ChallengeVerificationsResponse>(nullMaxVerificationsWire)
-            .toChallengeVerifications(TEST_BASE_URL)
-
-        assertFalse(verifications.myVerification.photoDeleted)
-        assertFalse(verifications.opponentVerification.photoDeleted)
-    }
-
-    /**
-     * AI 반려 건의 원문 — 이 프로젝트에서 처음으로 `FAILED` 인데 `photoUrl` 이 살아 있는 응답이다.
-     * 상태만 보고 사진이 없다고 단정하던 전제가 여기서 깨진다.
-     */
+    /** 상태만 보고 사진이 없다고 단정하던 전제가 여기서 깨진다. */
     @Test
     fun `AI 판정이 실린 원문이 도메인까지 통과하고 반려 건의 사진이 남는다`() {
-        val verifications = json.decodeFromString<ChallengeVerificationsResponse>(aiReasonWire)
-            .toChallengeVerifications(TEST_BASE_URL)
+        val result = decode(aiRejectedWire).toVerificationResult(TEST_BASE_URL)
 
-        assertEquals(VerificationStatus.FAILED, verifications.myVerification.status)
-        assertEquals(
-            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/challenger",
-            verifications.myVerification.photoUrl,
-        )
-        assertEquals(LocalDateTime(2026, 9, 22, 21, 14, 3), verifications.myVerification.verifiedAt)
-
-        val reason = assertNotNull(verifications.myVerification.aiReason)
-        assertTrue(reason.startsWith("책상 위 커피잔"))
+        assertEquals(VerificationStatus.FAILED, result.status)
+        assertEquals("https://api.woo-challenge.shop/api/v1/challenges/7/photos/1", result.photoUrl)
+        assertEquals(LocalDateTime(2026, 9, 22, 21, 14, 3), result.verifiedAt)
+        assertTrue(assertNotNull(result.aiReason).startsWith("책상 위 커피잔"))
     }
 
-    /** `photoUrl`·`verifiedAt` 과 같은 취급 — 값이 없을 때도 키는 남고, 그게 예외가 되면 안 된다. */
     @Test
     fun `aiReason 이 명시적 null 키로 와도 역직렬화가 성립한다`() {
-        val response = json.decodeFromString<ChallengeVerificationsResponse>(aiReasonWire)
-
-        assertEquals(200, response.code)
-        assertNull(response.data.opponent.aiReason)
-        assertEquals("PENDING", response.data.opponent.status)
+        assertNull(decode(aiReasonNullWire).aiReason)
     }
 
-    /**
-     * 서버가 아직 이 키를 주지 않는 환경 — `photoDeleted` 와 같은 선례다. 기본값이 없으면 키 누락이
-     * `MissingFieldException` 이 돼 인증 현황 조회가 통째로 죽는다. 이 픽스처에는 `aiReason` 키가
-     * 아예 없다.
-     */
     @Test
-    fun `aiReason 키가 없는 응답도 역직렬화되고 null 로 채워진다`() {
-        val verifications = json.decodeFromString<ChallengeVerificationsResponse>(nullMaxVerificationsWire)
-            .toChallengeVerifications(TEST_BASE_URL)
-
-        assertNull(verifications.myVerification.aiReason)
-        assertNull(verifications.opponentVerification.aiReason)
-        assertEquals(VerificationStatus.VERIFIED, verifications.myVerification.status, "응답 전체가 살아남는다")
+    fun `aiReason 키가 없는 원문도 역직렬화되고 null 로 채워진다`() {
+        assertNull(decode(pendingWire).toVerificationResult(TEST_BASE_URL).aiReason)
     }
 
     @Test
@@ -186,14 +132,12 @@ class VerificationWireFixtureTest {
     }
 
     @Test
-    fun `verifiedAt 이 ISO 로 오면 그 값만 null 이고 응답 전체는 살아남는다`() {
-        val isoWire = nullMaxVerificationsWire.replace("2026-08-14 15:32:10", "2026-08-14T15:32:10")
-        val verifications = json.decodeFromString<ChallengeVerificationsResponse>(isoWire)
-            .toChallengeVerifications(TEST_BASE_URL)
+    fun `verifiedAt 이 ISO 로 오면 그 값만 null 이고 나머지는 살아남는다`() {
+        val result = decode(verifiedWire.replace("2026-08-14 15:32:10", "2026-08-14T15:32:10"))
+            .toVerificationResult(TEST_BASE_URL)
 
-        assertNull(verifications.myVerification.verifiedAt, "T 구분자는 wire 포맷이 아니라 읽지 않는다")
-        assertEquals(VerificationStatus.VERIFIED, verifications.myVerification.status)
-        assertNotNull(verifications.myVerification.photoUrl)
-        assertEquals(VerificationStatus.PENDING, verifications.opponentVerification.status)
+        assertNull(result.verifiedAt, "T 구분자는 wire 포맷이 아니라 읽지 않는다")
+        assertEquals(VerificationStatus.VERIFIED, result.status)
+        assertNotNull(result.photoUrl)
     }
 }

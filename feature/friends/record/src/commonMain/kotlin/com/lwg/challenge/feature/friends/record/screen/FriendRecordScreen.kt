@@ -76,6 +76,7 @@ internal fun FriendRecordScreen(
                     challenge = challenge,
                     friendNickname = uiState.friend.nickname,
                     statusLabel = uiState.statusLabelOf(challenge),
+                    groupLabel = uiState.groupLabelOf(challenge),
                     deadlineText = uiState.deadlineTextOf(challenge),
                     isUrgent = uiState.isUrgent(challenge),
                     onClick = { onChallengeClick(uiState.routeOf(challenge)) },
@@ -101,6 +102,7 @@ internal fun FriendRecordScreen(
                     challenge = challenge,
                     friendNickname = uiState.friend.nickname,
                     dateText = uiState.dateTextOf(challenge),
+                    groupLabel = uiState.groupLabelOf(challenge),
                     onClick = { onChallengeClick(uiState.routeOf(challenge)) },
                 )
             }

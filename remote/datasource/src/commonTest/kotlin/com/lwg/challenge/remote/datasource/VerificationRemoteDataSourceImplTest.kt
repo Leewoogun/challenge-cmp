@@ -4,11 +4,8 @@ import com.lwg.challenge.domain.model.VerificationStatus
 import com.lwg.challenge.domain.model.verification.VerificationSubmitOutcome
 import com.lwg.challenge.remote.api.VerificationApi
 import com.lwg.challenge.remote.api.createVerificationApi
-import com.lwg.challenge.remote.model.verification.ChallengeVerificationsData
-import com.lwg.challenge.remote.model.verification.ChallengeVerificationsResponse
 import com.lwg.challenge.remote.model.verification.SubmitVerificationData
 import com.lwg.challenge.remote.model.verification.SubmitVerificationResponse
-import com.lwg.challenge.remote.model.verification.VerificationResultDto
 import com.lwg.challenge.remote.network.util.ApiResult
 import com.lwg.challenge.remote.network.util.ApiResultConverterFactory
 import de.jensklingenberg.ktorfit.Ktorfit
@@ -24,7 +21,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.util.appendIfNameAbsent
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.json.Json
@@ -42,16 +38,6 @@ class VerificationRemoteDataSourceImplTest {
         challengeId = 7L,
         status = "VERIFIED",
         verifiedAt = LocalDateTime(2026, 8, 14, 15, 32, 10),
-    )
-
-    private val verificationsData = ChallengeVerificationsData(
-        challengeId = 7L,
-        me = VerificationResultDto(
-            status = "VERIFIED",
-            photoUrl = "/api/v1/challenges/7/photos/challenger",
-            verifiedAt = LocalDateTime(2026, 8, 14, 15, 32, 10),
-        ),
-        opponent = VerificationResultDto(status = "PENDING"),
     )
 
     private fun dataSource(api: FakeVerificationApi = FakeVerificationApi()) =
@@ -181,47 +167,11 @@ class VerificationRemoteDataSourceImplTest {
             "Content-Type 값은 1개를 넘을 수 없다",
         )
     }
-
-    @Test
-    fun `getVerifications 성공 - 양측 현황이 도메인으로 매핑돼 emit`() = runTest {
-        val api = FakeVerificationApi(
-            verificationsResult = ApiResult.Success(ChallengeVerificationsResponse(verificationsData)),
-        )
-
-        val errors = mutableListOf<String>()
-        val results = dataSource(api).getVerifications(7L, onError = { errors.add(it) }).toList()
-
-        assertEquals(7L, api.capturedVerificationsId)
-        assertEquals(emptyList(), errors)
-        val verifications = results.single()
-        assertEquals(VerificationStatus.VERIFIED, verifications.myVerification.status)
-        assertEquals(VerificationStatus.PENDING, verifications.opponentVerification.status)
-        assertNull(verifications.opponentVerification.photoUrl)
-    }
-
-    @Test
-    fun `getVerifications 실패 - onError 호출하고 emit 없음`() = runTest {
-        val api = FakeVerificationApi(
-            verificationsResult = ApiResult.Failure.CustomError(code = 700, message = "내 챌린지가 아니에요"),
-        )
-
-        val errors = mutableListOf<String>()
-        val results = dataSource(api).getVerifications(7L, onError = { errors.add(it) }).toList()
-
-        assertEquals(emptyList(), results)
-        assertEquals(listOf("내 챌린지가 아니에요"), errors)
-    }
 }
 
 private class FakeVerificationApi(
     private val submitResult: ApiResult<SubmitVerificationResponse> =
         ApiResult.Success(SubmitVerificationResponse()),
-    private val verificationsResult: ApiResult<ChallengeVerificationsResponse> =
-        ApiResult.Success(
-            ChallengeVerificationsResponse(
-                ChallengeVerificationsData(me = VerificationResultDto(), opponent = VerificationResultDto()),
-            ),
-        ),
 ) : VerificationApi {
 
     var capturedSubmitId: Long? = null
@@ -229,8 +179,6 @@ private class FakeVerificationApi(
     var capturedSubmitContentType: String? = null
         private set
     var capturedSubmitBody: MultiPartFormDataContent? = null
-        private set
-    var capturedVerificationsId: Long? = null
         private set
 
     override suspend fun submitVerification(
@@ -242,10 +190,5 @@ private class FakeVerificationApi(
         capturedSubmitContentType = contentType
         capturedSubmitBody = body
         return submitResult
-    }
-
-    override suspend fun getVerifications(challengeId: Long): ApiResult<ChallengeVerificationsResponse> {
-        capturedVerificationsId = challengeId
-        return verificationsResult
     }
 }

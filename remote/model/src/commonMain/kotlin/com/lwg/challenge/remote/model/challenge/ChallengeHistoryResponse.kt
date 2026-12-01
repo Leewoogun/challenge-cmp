@@ -35,11 +35,17 @@ data class ChallengeHistoryDto(
     val challengeId: Long = 0L,
     /** "yyyy-MM-dd" (KST) (예: "2026-08-14"). */
     val challengeDate: LocalDate,
-    /** 탈퇴한 상대는 `"탈퇴한 사용자"` 로 온다 — non-null 이 유지되므로 앱은 분기하지 않는다. */
-    val opponentNickname: String = "",
     val myMission: String = "",
-    val opponentMission: String = "",
+    /** `SIGNED` 인 나머지 전원. 1:1 은 1명. */
+    val others: List<ChallengeHistoryOtherDto>,
     val bet: String = "",
     /** **이미 내 시점**으로 뒤집혀 온다 — 역할(challenger/opponent) 기준 원본은 이 응답에 없다. */
     val myResult: ChallengeOutcomeDto,
+)
+
+@Serializable
+data class ChallengeHistoryOtherDto(
+    /** 탈퇴한 상대는 `"탈퇴한 사용자"` 로 온다 — non-null 이 유지되므로 앱은 분기하지 않는다. */
+    val nickname: String = "",
+    val mission: String = "",
 )

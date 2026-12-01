@@ -10,6 +10,7 @@ import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailUiEffe
 import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailUiState
 import com.lwg.challenge.feature.challenge.detail.contract.HeadlineDisplay
 import com.lwg.challenge.feature.challenge.detail.contract.headlineDisplay
+import com.lwg.challenge.feature.challenge.detail.contract.isGroupLayout
 import com.lwg.challenge.utils.datetime.nowKst
 import com.lwg.challenge.utils.flow.TriggerStateFlow
 import com.lwg.challenge.utils.flow.triggerStateIn
@@ -46,6 +47,8 @@ class ChallengeDetailViewModel(
 
     private val _isForfeiting = MutableStateFlow(false)
 
+    private val _isStarting = MutableStateFlow(false)
+
     private val _modalEffect = MutableStateFlow<ChallengeDetailModalEffect>(ChallengeDetailModalEffect.Hidden)
     val modalEffect: StateFlow<ChallengeDetailModalEffect> get() = _modalEffect
 
@@ -64,7 +67,8 @@ class ChallengeDetailViewModel(
     }
 
     fun requestForfeit() {
-        _modalEffect.update { ChallengeDetailModalEffect.ConfirmForfeit }
+        val data = uiState.value as? ChallengeDetailUiState.Data ?: return
+        _modalEffect.update { ChallengeDetailModalEffect.ConfirmForfeit(message = data.forfeitDialogMessage) }
     }
 
     fun forfeit() {
@@ -74,6 +78,34 @@ class ChallengeDetailViewModel(
 
         viewModelScope.launch {
             challengeRepository.forfeitChallenge(
+                challengeId = challengeId,
+                onSuccess = uiState::restart,
+                onError = { message ->
+                    showMessage(message)
+                    uiState.restart()
+                },
+            )
+        }
+    }
+
+    fun requestStartNow() {
+        val data = uiState.value as? ChallengeDetailUiState.Data ?: return
+        _modalEffect.update {
+            ChallengeDetailModalEffect.ConfirmStartNow(
+                starters = data.signedParticipants,
+                leavers = data.waitingParticipants,
+            )
+        }
+    }
+
+    /** 실패(경합 시 `지금 시작할 수 없는 챌린지예요`)도 재조회해 낡은 바를 걷어 낸다. */
+    fun startNow() {
+        if (_isStarting.value) return
+        _isStarting.update { true }
+        dismiss()
+
+        viewModelScope.launch {
+            challengeRepository.startChallenge(
                 challengeId = challengeId,
                 onSuccess = uiState::restart,
                 onError = { message ->
@@ -101,25 +133,34 @@ class ChallengeDetailViewModel(
         getChallengeDetailDataUseCase(
             challengeId = challengeId,
             onError = { message -> trySend(ChallengeDetailUiState.Error(message)) },
-        ).collectLatest { data ->
+        ).collectLatest { detail ->
             _isForfeiting.update { false }
-            combine(headlineFlow(data.detail.deadline, data.detail.myResult), _isForfeiting) { headline, isForfeiting ->
+            _isStarting.update { false }
+            combine(
+                headlineFlow(detail.deadline, detail.me.outcome, detail.isGroupLayout()),
+                _isForfeiting,
+                _isStarting,
+            ) { headline, isForfeiting, isStarting ->
                 ChallengeDetailUiState.Data(
-                    detail = data.detail,
-                    verifications = data.verifications,
+                    detail = detail,
                     headline = headline,
                     isForfeiting = isForfeiting,
+                    isStarting = isStarting,
                 )
             }.collect(::send)
         }
     }
 
     /** 마감 이후엔 시계로 바뀔 표기가 없어 마감을 넘긴 회차까지만 돈다. */
-    private fun headlineFlow(deadline: LocalDateTime, result: ChallengeOutcome?): Flow<HeadlineDisplay> = flow {
-        emit(headlineDisplay(result, deadline, nowKst()))
+    private fun headlineFlow(
+        deadline: LocalDateTime,
+        result: ChallengeOutcome?,
+        isGroupLayout: Boolean,
+    ): Flow<HeadlineDisplay> = flow {
+        emit(headlineDisplay(result, deadline, nowKst(), isGroupLayout))
         while (nowKst() < deadline) {
             delay(HEADLINE_TICK_INTERVAL)
-            emit(headlineDisplay(result, deadline, nowKst()))
+            emit(headlineDisplay(result, deadline, nowKst(), isGroupLayout))
         }
     }.distinctUntilChanged()
 }

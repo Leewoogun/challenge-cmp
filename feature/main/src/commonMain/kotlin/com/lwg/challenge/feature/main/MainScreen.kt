@@ -226,7 +226,7 @@ private fun MainScreen(
                     ChallengeDetailRoute(challengeId = route.challengeId)
                 }
                 entry<Route.Challenge.Create>(clazzContentKey = { it.uniqueContentKey() }) { route ->
-                    ChallengeCreateRoute(opponentId = route.opponentId)
+                    ChallengeCreateRoute(preselectedFriendId = route.preselectedFriendId)
                 }
                 entry<Route.Challenge.Oath>(clazzContentKey = { it.uniqueContentKey() }) { route ->
                     OathRoute(challengeId = route.challengeId)

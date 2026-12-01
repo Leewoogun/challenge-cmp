@@ -1,17 +1,15 @@
 package com.lwg.challenge.remote.api
 
-import com.lwg.challenge.remote.model.verification.ChallengeVerificationsResponse
 import com.lwg.challenge.remote.model.verification.SubmitVerificationResponse
 import com.lwg.challenge.remote.network.util.ApiResult
 import de.jensklingenberg.ktorfit.http.Body
-import de.jensklingenberg.ktorfit.http.GET
 import de.jensklingenberg.ktorfit.http.Header
 import de.jensklingenberg.ktorfit.http.POST
 import de.jensklingenberg.ktorfit.http.Path
 import io.ktor.client.request.forms.MultiPartFormDataContent
 
 /**
- * 챌린지 인증 API (제출 / 양측 현황 조회).
+ * 챌린지 인증 제출 API. 인증 현황은 상세 응답의 참가자별 `verification` 으로 받는다.
  *
  * 사진 업로드는 [submitVerification] 한 번으로 끝난다 — 별도 발급/업로드 단계가 없다.
  */
@@ -33,10 +31,4 @@ interface VerificationApi {
         @Header("Content-Type") contentType: String,
         @Body body: MultiPartFormDataContent,
     ): ApiResult<SubmitVerificationResponse>
-
-    /** GET /api/v1/challenges/{id}/verifications — 양측 인증 상태 + 만료 있는 읽기 URL. */
-    @GET("api/v1/challenges/{id}/verifications")
-    suspend fun getVerifications(
-        @Path("id") challengeId: Long,
-    ): ApiResult<ChallengeVerificationsResponse>
 }

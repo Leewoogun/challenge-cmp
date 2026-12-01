@@ -1,27 +1,10 @@
 package com.lwg.challenge.remote.model.verification
 
-import com.lwg.challenge.remote.model.BaseResponse
 import com.lwg.challenge.remote.model.serializer.WireLocalDateTimeSerializer
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
 
-/**
- * GET /api/v1/challenges/{id}/verifications
- *
- * [ChallengeVerificationsData.me] / [ChallengeVerificationsData.opponent] 는 요청한 사람 시점이다.
- */
-@Serializable
-data class ChallengeVerificationsResponse(
-    val data: ChallengeVerificationsData,
-) : BaseResponse()
-
-@Serializable
-data class ChallengeVerificationsData(
-    val challengeId: Long = 0L,
-    val me: VerificationResultDto,
-    val opponent: VerificationResultDto,
-)
-
+/** 상세 참가자 1명의 인증 현황 (`participants[].verification`). */
 @Serializable
 data class VerificationResultDto(
     /** `PENDING` / `VERIFIED` / `FAILED`. */

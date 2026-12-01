@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,24 +27,31 @@ import com.lwg.challenge.designsystem.components.button.IconTextButtonStyle
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
+import com.lwg.challenge.feature.challenge.detail.contract.MissionPill
 import com.lwg.challenge.feature.challenge.detail.contract.VERIFICATION_REJECTED_PREFIX
+import com.lwg.challenge.ui.components.ResponseStatusPill
 import com.lwg.challenge.ui.components.VerificationStatusPill
 
-private const val EMPTY_MISSION_TEXT = "—"
+private const val PENDING_MISSION_TEXT = "수락하면 정해져요"
+
+private const val FORFEITED_PILL_TEXT = "기권"
 
 /**
- * 한쪽 진영의 미션 카드. 나/상대는 [label] 과 [footer] 로만 구분한다.
+ * 참가자 1명의 미션 카드. 나/다른 사람은 [label] 과 [footer] 로만 구분한다.
  *
- * @param mission 아직 맹세하지 않았으면 `null`. 카드 높이가 튀지 않게 자리표시자를 둔다.
- * @param status 인증 현황을 못 받았으면 `null` 이고 뱃지를 뺀다. 아무 값이나 고르면 모르는 사실을 단정한다.
+ * @param mission 아직 수락하지 않았으면 `null`. 카드 높이가 튀지 않게 자리표시자를 둔다.
+ * @param pill 시작 대기면 응답, 이후엔 기권·인증. 둘 다 없으면 `null` 이고 뱃지를 뺀다.
+ * @param missionDimmed 기권자 — 미션이 더는 지킬 약속이 아니다.
  * @param footerSpacing [footer] 위 여백. CTA(16dp)와 사진(12dp)이 달라 호출부가 정한다.
  */
 @Composable
 internal fun MissionCard(
     label: String,
     mission: String?,
-    status: VerificationStatus?,
+    pill: MissionPill?,
     modifier: Modifier = Modifier,
+    missionDimmed: Boolean = false,
     footerSpacing: Dp = 16.dp,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
@@ -62,27 +72,70 @@ internal fun MissionCard(
                     style = ChallengeTheme.typography.medium12,
                     color = ChallengeTheme.colorScheme.text.secondary,
                 )
-                if (status != null) {
-                    VerificationStatusPill(status = status)
+                when (pill) {
+                    null -> Unit
+                    MissionPill.Forfeited -> ForfeitedPill()
+                    is MissionPill.Response -> ResponseStatusPill(
+                        response = pill.response,
+                        isChallenger = pill.isChallenger,
+                    )
+                    is MissionPill.Verification -> VerificationStatusPill(status = pill.status)
                 }
             }
 
             VerticalSpacer(8.dp)
 
-            Text(
-                text = mission ?: EMPTY_MISSION_TEXT,
-                style = ChallengeTheme.typography.bold16,
-                color = if (mission == null) {
-                    ChallengeTheme.colorScheme.text.secondary
-                } else {
-                    ChallengeTheme.colorScheme.text.primary
-                },
-            )
+            if (mission == null) {
+                Text(
+                    text = PENDING_MISSION_TEXT,
+                    style = ChallengeTheme.typography.medium14,
+                    color = ChallengeTheme.colorScheme.text.secondary.copy(alpha = 0.7f),
+                )
+            } else {
+                Text(
+                    text = mission,
+                    style = ChallengeTheme.typography.bold16,
+                    color = if (missionDimmed) {
+                        ChallengeTheme.colorScheme.text.secondary
+                    } else {
+                        ChallengeTheme.colorScheme.text.primary
+                    },
+                )
+            }
 
             if (footer != null) {
                 VerticalSpacer(footerSpacing)
                 Column(content = footer)
             }
+        }
+    }
+}
+
+/** [VerificationStatusPill] 과 같은 그릇. 아이콘은 기권 알림과 같다. */
+@Composable
+private fun ForfeitedPill() {
+    val accent = ChallengeTheme.colorScheme.error
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = accent.copy(alpha = 0.10f),
+        contentColor = accent,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Flag,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = accent,
+            )
+            Text(
+                text = FORFEITED_PILL_TEXT,
+                style = ChallengeTheme.typography.medium10,
+                color = accent,
+            )
         }
     }
 }
@@ -100,7 +153,7 @@ private fun MissionCardMineWithCtaPreview() {
             MissionCard(
                 label = "나의 미션",
                 mission = "오늘 운동 1시간 하기",
-                status = VerificationStatus.PENDING,
+                pill = MissionPill.Verification(VerificationStatus.PENDING),
                 footer = {
                     IconTextButton(
                         text = "인증하기",
@@ -128,14 +181,13 @@ private fun MissionCardMineWithPhotoPreview() {
             MissionCard(
                 label = "나의 미션",
                 mission = "오늘 운동 1시간 하기",
-                status = VerificationStatus.VERIFIED,
+                pill = MissionPill.Verification(VerificationStatus.VERIFIED),
                 footerSpacing = 12.dp,
                 footer = {
                     VerificationPhoto(
                         status = VerificationStatus.VERIFIED,
                         photoUrl = null,
                         cacheKey = null,
-                        isLoading = true,
                     )
                 },
             )
@@ -156,14 +208,13 @@ private fun MissionCardMineWithPhotoAndRetakePreview() {
             MissionCard(
                 label = "나의 미션",
                 mission = "오늘 운동 1시간 하기",
-                status = VerificationStatus.VERIFIED,
+                pill = MissionPill.Verification(VerificationStatus.VERIFIED),
                 footerSpacing = 12.dp,
                 footer = {
                     VerificationPhoto(
                         status = VerificationStatus.VERIFIED,
                         photoUrl = null,
                         cacheKey = null,
-                        isLoading = true,
                     )
                     VerticalSpacer(12.dp)
                     IconTextButton(
@@ -193,14 +244,13 @@ private fun MissionCardMineFailedPreview() {
             MissionCard(
                 label = "나의 미션",
                 mission = "오늘 운동 1시간 하기",
-                status = VerificationStatus.FAILED,
+                pill = MissionPill.Verification(VerificationStatus.FAILED),
                 footerSpacing = 12.dp,
                 footer = {
                     VerificationPhoto(
                         status = VerificationStatus.FAILED,
                         photoUrl = null,
                         cacheKey = null,
-                        isLoading = true,
                     )
                     VerticalSpacer(8.dp)
                     RejectionReasonText(
@@ -226,7 +276,7 @@ private fun MissionCardOpponentPendingPreview() {
             MissionCard(
                 label = "우건의 미션",
                 mission = "책 30페이지 읽기",
-                status = VerificationStatus.PENDING,
+                pill = MissionPill.Verification(VerificationStatus.PENDING),
                 footerSpacing = 12.dp,
                 footer = {
                     VerificationPhoto(
@@ -240,10 +290,10 @@ private fun MissionCardOpponentPendingPreview() {
     }
 }
 
-/** 인증 현황 모름 — 뱃지가 통째로 빠지고 슬롯의 사진 영역이 대체 문구로 내려간다. */
+/** 기권자 — `기권` pill, 미션 글자가 흐려지고 슬롯은 없다. */
 @ThemePreviews
 @Composable
-private fun MissionCardStatusUnknownPreview() {
+private fun MissionCardForfeitedPreview() {
     ChallengeTheme {
         Column(
             modifier = Modifier
@@ -253,22 +303,14 @@ private fun MissionCardStatusUnknownPreview() {
             MissionCard(
                 label = "우건의 미션",
                 mission = "책 30페이지 읽기",
-                status = null,
-                footerSpacing = 12.dp,
-                footer = {
-                    VerificationPhoto(
-                        status = null,
-                        photoUrl = null,
-                        cacheKey = null,
-                        onRetry = {},
-                    )
-                },
+                pill = MissionPill.Forfeited,
+                missionDimmed = true,
             )
         }
     }
 }
 
-/** 상대가 아직 맹세하지 않음 — 본문이 자리표시자로 남고 슬롯은 통째로 빠진다. */
+/** 시작 대기 · 아직 수락하지 않음 — 본문이 자리표시자로 남고 응답 pill 이 붙는다. */
 @ThemePreviews
 @Composable
 private fun MissionCardMissionNotSetPreview() {
@@ -281,7 +323,26 @@ private fun MissionCardMissionNotSetPreview() {
             MissionCard(
                 label = "우건의 미션",
                 mission = null,
-                status = VerificationStatus.PENDING,
+                pill = MissionPill.Response(ParticipantResponse.WAITING, isChallenger = false),
+            )
+        }
+    }
+}
+
+/** 시작 대기 · 신청자 — `신청 · 서명`. */
+@ThemePreviews
+@Composable
+private fun MissionCardChallengerSignedPreview() {
+    ChallengeTheme {
+        Column(
+            modifier = Modifier
+                .background(ChallengeTheme.colorScheme.background.screen)
+                .padding(20.dp),
+        ) {
+            MissionCard(
+                label = "나의 미션",
+                mission = "오늘 운동 1시간 하기",
+                pill = MissionPill.Response(ParticipantResponse.SIGNED, isChallenger = true),
             )
         }
     }

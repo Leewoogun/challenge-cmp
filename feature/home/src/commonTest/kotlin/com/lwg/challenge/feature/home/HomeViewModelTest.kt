@@ -4,18 +4,25 @@ package com.lwg.challenge.feature.home
 
 import app.cash.turbine.test
 import com.lwg.challenge.domain.model.ActiveChallenge
+import com.lwg.challenge.domain.model.OtherChallengeInfo
 import com.lwg.challenge.domain.model.ActiveChallengeStatus
 import com.lwg.challenge.domain.model.MyChallengeInfo
-import com.lwg.challenge.domain.model.OpponentChallengeInfo
 import com.lwg.challenge.domain.model.UserRecord
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.ChallengeCardInfo
+import com.lwg.challenge.domain.model.challenge.ChallengeMember
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
+import com.lwg.challenge.domain.model.challenge.RejectRule
+import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.user.UserInfo
 import com.lwg.challenge.domain.usecase.GetHomeDataUseCase
+import com.lwg.challenge.feature.home.contract.HomeModalEffect
 import com.lwg.challenge.feature.home.contract.HomeUiEffect
 import com.lwg.challenge.feature.home.contract.HomeUiState
+import com.lwg.challenge.ui.components.card.component.MemberAvatarDot
 import com.lwg.challenge.utils.datetime.KST
 import com.lwg.challenge.utils.datetime.nowKst
 import com.lwg.challenge.utils.isDebug
@@ -100,6 +107,9 @@ class HomeViewModelTest {
         mission: String = "책 30페이지 읽기",
         bet: String = "커피 사기",
         deadline: LocalDateTime = nowKst().plus(3.hours),
+        participantCount: Int = 2,
+        rejectRule: RejectRule = RejectRule.CANCEL_ALL,
+        members: List<ChallengeMember> = emptyList(),
     ) = ReceivedChallenge(
         challengeId = challengeId,
         opponent = ReceivedOpponentInfo(
@@ -111,6 +121,50 @@ class HomeViewModelTest {
         penalty = bet,
         deadline = deadline,
         createdAt = nowKst(),
+        participantCount = participantCount,
+        rejectRule = rejectRule,
+        members = members,
+    )
+
+    private fun member(
+        nickname: String,
+        response: ParticipantResponse,
+        isChallenger: Boolean = false,
+    ) = ChallengeMember(
+        userId = nickname.hashCode().toLong(),
+        nickname = nickname,
+        profileImageUrl = null,
+        isChallenger = isChallenger,
+        response = response,
+    )
+
+    private fun waitingChallenge(
+        challengeId: Long = 301L,
+        sentByMe: Boolean = true,
+        canStartNow: Boolean = false,
+        members: List<ChallengeMember> = listOf(member("수아", ParticipantResponse.WAITING)),
+    ) = WaitingChallenge(
+        challengeId = challengeId,
+        sentByMe = sentByMe,
+        rejectRule = RejectRule.CONTINUE,
+        canStartNow = canStartNow,
+        myMission = "오늘 운동 1시간 하기",
+        bet = "치킨 사기",
+        deadline = nowKst().plus(3.hours),
+        members = members,
+    )
+
+    private fun other(
+        nickname: String,
+        verificationStatus: VerificationStatus = VerificationStatus.PENDING,
+        forfeited: Boolean = false,
+    ) = OtherChallengeInfo(
+        userId = nickname.hashCode().toLong(),
+        nickname = nickname,
+        profileImageUrl = null,
+        mission = "$nickname 미션",
+        verificationStatus = verificationStatus,
+        forfeited = forfeited,
     )
 
     private fun activeChallenge(
@@ -124,17 +178,17 @@ class HomeViewModelTest {
         penalty: String = "커피 사기 ☕",
         status: ActiveChallengeStatus = ActiveChallengeStatus.IN_PROGRESS,
         outcome: ChallengeOutcome? = null,
+        others: List<OtherChallengeInfo> = listOf(
+            other(nickname = opponentNickname, verificationStatus = opponentVerificationStatus)
+                .copy(mission = opponentMission),
+        ),
     ) = ActiveChallenge(
         challengeId = challengeId,
         me = MyChallengeInfo(
             mission = myMission,
             verificationStatus = myVerificationStatus,
         ),
-        opponent = OpponentChallengeInfo(
-            nickname = opponentNickname,
-            mission = opponentMission,
-            verificationStatus = opponentVerificationStatus,
-        ),
+        others = others,
         deadline = deadline,
         penalty = penalty,
         status = status,
@@ -613,5 +667,311 @@ class HomeViewModelTest {
             listOf(70L, 71L, 72L, 73L, 74L),
             state.challenges.map { it.challengeId },
         )
+    }
+
+    private fun TestScope.dataWith(
+        received: List<ReceivedChallenge> = emptyList(),
+        waiting: List<WaitingChallenge>? = null,
+        active: List<ActiveChallenge> = emptyList(),
+    ): Pair<HomeViewModel, HomeUiState.Data> {
+        fakeRecord.record = UserRecord.Empty
+        fakeChallenges.challenges = active
+        fakeChallengeRepo.challenges = received
+        fakeChallengeRepo.waitingChallenges = waiting
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        return viewModel to (viewModel.uiState.value as HomeUiState.Data)
+    }
+
+    @Test
+    fun `시작 대기가 있으면 섹션이 보이고 진행 중 건수에 섞이지 않는다`() = runTest {
+        val (_, state) = dataWith(
+            waiting = listOf(waitingChallenge(challengeId = 301L), waitingChallenge(challengeId = 302L)),
+            active = listOf(activeChallenge(challengeId = 10L)),
+        )
+
+        assertTrue(state.isWaitingSectionVisible)
+        assertEquals(listOf(301L, 302L), state.waitingChallenges.map { it.challengeId })
+        assertEquals(listOf(10L), state.inProgressChallenges.map { it.challengeId })
+    }
+
+    @Test
+    fun `시작 대기가 0건이면 섹션째 숨긴다`() = runTest {
+        val (_, state) = dataWith(waiting = emptyList())
+
+        assertFalse(state.isWaitingSectionVisible)
+    }
+
+    @Test
+    fun `시작 대기 조회가 비어 끝나도 홈은 Data 로 전이하고 섹션은 숨는다`() = runTest {
+        val (_, state) = dataWith(waiting = null)
+
+        assertFalse(state.isWaitingSectionVisible)
+    }
+
+    @Test
+    fun `대기 카드 제목 - 내가 보낸 1대1 은 vs 상대`() = runTest {
+        val challenge = waitingChallenge(members = listOf(member("수아", ParticipantResponse.WAITING)))
+        val (_, state) = dataWith(waiting = listOf(challenge))
+
+        assertEquals("vs 수아", state.waitingTitleOf(challenge))
+    }
+
+    @Test
+    fun `대기 카드 제목 - 내가 보낸 그룹은 첫 사람 외 나머지 수이고 거절자도 센다`() = runTest {
+        val challenge = waitingChallenge(
+            members = listOf(
+                member("민수", ParticipantResponse.SIGNED),
+                member("지연", ParticipantResponse.SIGNED),
+                member("현우", ParticipantResponse.WAITING),
+                member("소영", ParticipantResponse.REJECTED),
+            ),
+        )
+        val (_, state) = dataWith(waiting = listOf(challenge))
+
+        assertEquals("vs 민수 외 3명", state.waitingTitleOf(challenge))
+    }
+
+    @Test
+    fun `대기 카드 제목 - 내가 수락한 그룹은 신청자의 도전장과 전체 인원`() = runTest {
+        val challenge = waitingChallenge(
+            sentByMe = false,
+            members = listOf(
+                member("지연", ParticipantResponse.SIGNED, isChallenger = true),
+                member("현우", ParticipantResponse.WAITING),
+            ),
+        )
+        val (_, state) = dataWith(waiting = listOf(challenge))
+
+        assertEquals("지연의 도전장 · 3명", state.waitingTitleOf(challenge))
+    }
+
+    @Test
+    fun `대기 카드 요약 - 2명이면 상대 응답을 기다린다고 말한다`() = runTest {
+        val challenge = waitingChallenge(members = listOf(member("수아", ParticipantResponse.WAITING)))
+        val (_, state) = dataWith(waiting = listOf(challenge))
+
+        assertEquals("수아의 응답을 기다리는 중", state.waitingSummaryOf(challenge))
+    }
+
+    @Test
+    fun `대기 카드 요약 - 3명 이상은 나를 더한 서명 수와 거절 수`() = runTest {
+        val challenge = waitingChallenge(
+            members = listOf(
+                member("민수", ParticipantResponse.SIGNED),
+                member("지연", ParticipantResponse.SIGNED),
+                member("현우", ParticipantResponse.WAITING),
+                member("소영", ParticipantResponse.REJECTED),
+            ),
+        )
+        val (_, state) = dataWith(waiting = listOf(challenge))
+
+        assertEquals("3/5명 서명 · 1명 거절", state.waitingSummaryOf(challenge))
+    }
+
+    @Test
+    fun `대기 카드 요약 - 거절자가 없으면 거절 표기를 생략한다`() = runTest {
+        val challenge = waitingChallenge(
+            sentByMe = false,
+            members = listOf(
+                member("지연", ParticipantResponse.SIGNED, isChallenger = true),
+                member("현우", ParticipantResponse.WAITING),
+            ),
+        )
+        val (_, state) = dataWith(waiting = listOf(challenge))
+
+        assertEquals("2/3명 서명", state.waitingSummaryOf(challenge))
+    }
+
+    // 신청자가 아닌데 canStartNow=true 인 조합은 서버가 주지 않는다. 앱이 sentByMe 로 다시 거르지 않는지 고정한다.
+    @Test
+    fun `지금 시작 안내는 서버 canStartNow 만 따른다`() = runTest {
+        val sentAndStartable = waitingChallenge(challengeId = 1L, sentByMe = true, canStartNow = true)
+        val sentNotStartable = waitingChallenge(challengeId = 2L, sentByMe = true, canStartNow = false)
+        val acceptedStartable = waitingChallenge(challengeId = 3L, sentByMe = false, canStartNow = true)
+        val (_, state) = dataWith(waiting = listOf(sentAndStartable, sentNotStartable, acceptedStartable))
+
+        assertTrue(state.isStartNowHintVisible(sentAndStartable))
+        assertFalse(state.isStartNowHintVisible(sentNotStartable))
+        assertTrue(state.isStartNowHintVisible(acceptedStartable))
+    }
+
+    @Test
+    fun `대기 카드 아바타 - 응답대로 점이 찍히고 거절자는 흐리다`() = runTest {
+        val challenge = waitingChallenge(
+            members = listOf(
+                member("민수", ParticipantResponse.SIGNED),
+                member("현우", ParticipantResponse.WAITING),
+                member("소영", ParticipantResponse.REJECTED),
+            ),
+        )
+        val (_, state) = dataWith(waiting = listOf(challenge))
+        val avatars = state.avatarsOf(challenge)
+
+        assertEquals(
+            listOf(MemberAvatarDot.SUCCESS, MemberAvatarDot.WARNING, MemberAvatarDot.ERROR),
+            avatars.map { it.dot },
+        )
+        assertEquals(listOf(false, false, true), avatars.map { it.dimmed })
+    }
+
+    @Test
+    fun `받은 도전장 - 3명 이상이면 나 포함 인원 라벨이 붙고 1대1 은 없다`() = runTest {
+        val group = receivedChallenge(challengeId = 1L, participantCount = 4)
+        val oneOnOne = receivedChallenge(challengeId = 2L, participantCount = 2)
+        val (_, state) = dataWith(received = listOf(group, oneOnOne))
+
+        assertEquals("나 포함 4명", state.participantCountLabelOf(group))
+        assertNull(state.participantCountLabelOf(oneOnOne))
+    }
+
+    @Test
+    fun `받은 도전장 요약 - 다른 초대자가 2명까지면 이름으로 말한다`() = runTest {
+        val challenge = receivedChallenge(
+            participantCount = 4,
+            members = listOf(member("지연", ParticipantResponse.WAITING), member("민수", ParticipantResponse.SIGNED)),
+        )
+        val (_, state) = dataWith(received = listOf(challenge))
+
+        assertEquals("민수 수락 · 지연 대기", state.responseSummaryOf(challenge))
+    }
+
+    @Test
+    fun `받은 도전장 요약 - 다른 초대자가 3명 이상이면 수로 센다`() = runTest {
+        val challenge = receivedChallenge(
+            participantCount = 5,
+            members = listOf(
+                member("민수", ParticipantResponse.SIGNED),
+                member("지연", ParticipantResponse.SIGNED),
+                member("현우", ParticipantResponse.WAITING),
+            ),
+        )
+        val (_, state) = dataWith(received = listOf(challenge))
+
+        assertEquals("2명 수락 · 1명 대기", state.responseSummaryOf(challenge))
+    }
+
+    @Test
+    fun `받은 도전장 요약 - 1대1 은 응답 줄이 없다`() = runTest {
+        val challenge = receivedChallenge()
+        val (_, state) = dataWith(received = listOf(challenge))
+
+        assertNull(state.responseSummaryOf(challenge))
+    }
+
+    @Test
+    fun `파기 규칙 그룹 거절은 요청 없이 확인 다이얼로그를 띄운다`() = runTest {
+        val challenge = receivedChallenge(
+            challengeId = 77L,
+            nickname = "도윤",
+            participantCount = 3,
+            rejectRule = RejectRule.CANCEL_ALL,
+            members = listOf(member("민수", ParticipantResponse.SIGNED)),
+        )
+        val (viewModel, state) = dataWith(received = listOf(challenge))
+
+        assertTrue(state.needsRejectConfirm(challenge))
+        viewModel.requestReject(challenge)
+        advanceUntilIdle()
+
+        val effect = assertIs<HomeModalEffect.ConfirmReject>(viewModel.modalEffect.value)
+        assertEquals(77L, effect.challenge.challengeId)
+        assertEquals(
+            "이 도전장은 한 명이라도 거절하면 파기돼요. 거절하면 도윤 포함 모두의 챌린지가 사라져요.",
+            effect.message,
+        )
+        assertEquals(0, fakeChallengeRepo.rejectCallCount)
+    }
+
+    @Test
+    fun `거절 확인 다이얼로그에서 확정하면 거절을 요청하고 다이얼로그를 닫는다`() = runTest {
+        val challenge = receivedChallenge(
+            challengeId = 78L,
+            participantCount = 3,
+            rejectRule = RejectRule.CANCEL_ALL,
+            members = listOf(member("민수", ParticipantResponse.SIGNED)),
+        )
+        val (viewModel, _) = dataWith(received = listOf(challenge))
+        viewModel.requestReject(challenge)
+        val effect = assertIs<HomeModalEffect.ConfirmReject>(viewModel.modalEffect.value)
+
+        viewModel.rejectChallenge(effect.challenge)
+        advanceUntilIdle()
+
+        assertEquals(1, fakeChallengeRepo.rejectCallCount)
+        assertEquals(78L, fakeChallengeRepo.lastRejectedId)
+        assertIs<HomeModalEffect.Hidden>(viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `거절 확인 다이얼로그를 취소하면 요청 없이 닫힌다`() = runTest {
+        val challenge = receivedChallenge(
+            participantCount = 3,
+            rejectRule = RejectRule.CANCEL_ALL,
+            members = listOf(member("민수", ParticipantResponse.SIGNED)),
+        )
+        val (viewModel, _) = dataWith(received = listOf(challenge))
+        viewModel.requestReject(challenge)
+
+        viewModel.dismiss()
+
+        assertIs<HomeModalEffect.Hidden>(viewModel.modalEffect.value)
+        assertEquals(0, fakeChallengeRepo.rejectCallCount)
+    }
+
+    @Test
+    fun `1대1 거절은 다이얼로그 없이 바로 요청한다`() = runTest {
+        val challenge = receivedChallenge(challengeId = 79L, participantCount = 2, rejectRule = RejectRule.CANCEL_ALL)
+        val (viewModel, state) = dataWith(received = listOf(challenge))
+
+        assertFalse(state.needsRejectConfirm(challenge))
+        viewModel.requestReject(challenge)
+        advanceUntilIdle()
+
+        assertIs<HomeModalEffect.Hidden>(viewModel.modalEffect.value)
+        assertEquals(1, fakeChallengeRepo.rejectCallCount)
+        assertEquals(79L, fakeChallengeRepo.lastRejectedId)
+    }
+
+    @Test
+    fun `남은 사람끼리 규칙 그룹 거절은 다이얼로그 없이 바로 요청한다`() = runTest {
+        val challenge = receivedChallenge(
+            challengeId = 80L,
+            participantCount = 4,
+            rejectRule = RejectRule.CONTINUE,
+            members = listOf(member("민수", ParticipantResponse.SIGNED), member("지연", ParticipantResponse.WAITING)),
+        )
+        val (viewModel, state) = dataWith(received = listOf(challenge))
+
+        assertFalse(state.needsRejectConfirm(challenge))
+        viewModel.requestReject(challenge)
+        advanceUntilIdle()
+
+        assertIs<HomeModalEffect.Hidden>(viewModel.modalEffect.value)
+        assertEquals(1, fakeChallengeRepo.rejectCallCount)
+        assertEquals(80L, fakeChallengeRepo.lastRejectedId)
+    }
+
+    @Test
+    fun `그룹 진행 중 카드 요약은 기권자를 뺀 사람 중 인증 수와 기권 수다`() = runTest {
+        val (_, state) = dataWith(
+            active = listOf(
+                activeChallenge(
+                    challengeId = 401L,
+                    others = listOf(
+                        other("민수", VerificationStatus.VERIFIED),
+                        other("지연"),
+                        other("현우", forfeited = true),
+                        other("소영", VerificationStatus.VERIFIED),
+                    ),
+                ),
+            ),
+        )
+
+        val cardInfo = ChallengeCardInfo(state.inProgressChallenges.single())
+
+        assertTrue(cardInfo.showsOthersStack)
+        assertEquals("외 3명", cardInfo.moreOthersText)
+        assertEquals("3명 중 2명 인증 · 기권 1", cardInfo.othersVerificationSummaryText)
     }
 }

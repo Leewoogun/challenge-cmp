@@ -95,6 +95,8 @@ private fun FriendOngoingChallengeDto.toFriendOngoingChallenge(): FriendOngoingC
         myMission = myMission,
         friendMission = friendMission,
         bet = bet,
+        participantCount = participantCount,
+        myResponse = myResponse.toDomain(),
     )
 }
 
@@ -117,4 +119,5 @@ private fun FriendPastChallengeDto.toFriendPastChallenge(): FriendPastChallenge 
     friendMission = friendMission,
     bet = bet,
     myResult = myResult.toDomain(),
+    participantCount = participantCount,
 )

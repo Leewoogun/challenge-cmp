@@ -1,11 +1,18 @@
 package com.lwg.challenge.remote.mapper
 
+import com.lwg.challenge.domain.model.challenge.ChallengeMember
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
+import com.lwg.challenge.domain.model.challenge.RejectRule
+import com.lwg.challenge.remote.model.challenge.MemberDto
+import com.lwg.challenge.remote.model.challenge.ParticipantResponseDto
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengeDto
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengeOpponentDto
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengesData
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengesResponse
+import com.lwg.challenge.remote.model.challenge.RejectRuleDto
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -24,7 +31,32 @@ class ChallengeMappersTest {
             profileImageUrl = "https://example.com/profile.jpg",
             mission = "오늘 운동 1시간 하기",
         ),
+        participantCount = 2,
+        rejectRule = RejectRuleDto.CANCEL_ALL,
+        members = emptyList(),
     )
+
+    // KtorfitModule.provideJson() 과 같은 옵션.
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        encodeDefaults = true
+        prettyPrint = true
+    }
+
+    // api-contract §9 — 4명 그룹에 초대받은 나. 신청자는 opponent, 다른 초대자 둘이 members 다.
+    private val groupWire = """
+        {"error":false,"code":200,"message":"","data":{"challenges":[
+          {"challengeId":24,"betContent":"치킨 사기","challengeDate":"2026-11-20",
+           "deadline":"2026-11-21 00:00:00","createdAt":"2026-11-18 10:00:00",
+           "opponent":{"id":1,"nickname":"우건","profileImageUrl":null,"mission":"운동 1시간"},
+           "participantCount":4,"rejectRule":"CONTINUE",
+           "members":[
+             {"userId":42,"nickname":"민수","profileImageUrl":"https://cdn/u/42.jpg","isChallenger":false,"response":"SIGNED"},
+             {"userId":43,"nickname":"지연","profileImageUrl":null,"isChallenger":false,"response":"WAITING"}
+           ]}
+        ]}}
+    """.trimIndent()
 
     private fun response(vararg challenges: ReceivedChallengeDto) =
         ReceivedChallengesResponse(ReceivedChallengesData(challenges = challenges.toList()))
@@ -43,6 +75,38 @@ class ChallengeMappersTest {
         assertEquals("커피 사기", challenge.penalty)
         assertEquals(LocalDateTime(2026, 7, 28, 15, 4, 5), challenge.deadline)
         assertEquals(LocalDateTime(2026, 7, 28, 2, 11, 0), challenge.createdAt)
+        assertEquals(2, challenge.participantCount)
+        assertEquals(RejectRule.CANCEL_ALL, challenge.rejectRule)
+        assertEquals(emptyList(), challenge.members)
+    }
+
+    @Test
+    fun `members 는 서버 순서대로 매핑된다`() {
+        val members = listOf(
+            MemberDto(userId = 43L, nickname = "지연", isChallenger = false, response = ParticipantResponseDto.WAITING),
+            MemberDto(userId = 42L, nickname = "민수", isChallenger = false, response = ParticipantResponseDto.SIGNED),
+        )
+
+        val challenge = response(dto.copy(participantCount = 4, members = members)).toReceivedChallenges().items.single()
+
+        assertEquals(listOf(43L, 42L), challenge.members.map { it.userId })
+        assertEquals(4, challenge.participantCount)
+    }
+
+    @Test
+    fun `그룹 원문이 participantCount 와 rejectRule 과 members 로 도메인까지 온다`() {
+        val challenge = json.decodeFromString<ReceivedChallengesResponse>(groupWire).toReceivedChallenges().items.single()
+
+        assertEquals(1L, challenge.opponent.id)
+        assertEquals(4, challenge.participantCount)
+        assertEquals(RejectRule.CONTINUE, challenge.rejectRule)
+        assertEquals(
+            listOf(
+                ChallengeMember(42L, "민수", "https://cdn/u/42.jpg", isChallenger = false, response = ParticipantResponse.SIGNED),
+                ChallengeMember(43L, "지연", null, isChallenger = false, response = ParticipantResponse.WAITING),
+            ),
+            challenge.members,
+        )
     }
 
     @Test

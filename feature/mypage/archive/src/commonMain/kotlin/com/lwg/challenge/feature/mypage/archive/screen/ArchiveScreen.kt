@@ -10,6 +10,7 @@ import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.challenge.ChallengeHistory
 import com.lwg.challenge.feature.mypage.archive.PreviewArchiveHistories
+import com.lwg.challenge.feature.mypage.archive.PreviewGroupArchiveHistories
 import com.lwg.challenge.feature.mypage.archive.PreviewLongTextArchiveHistories
 import com.lwg.challenge.feature.mypage.archive.component.ArchiveChallengeList
 import com.lwg.challenge.feature.mypage.archive.component.ArchiveEmptyMonth
@@ -91,6 +92,13 @@ private fun ArchiveScreenNoArchiveEverPreview() {
 @Composable
 private fun ArchiveScreenNoArchiveEverPastMonthPreview() {
     ArchiveScreenPreviewContainer(previewData(selected = YearMonth(2026, 3), firstArchivedMonth = null))
+}
+
+/** 그룹 판이 1:1 사이에 섞인 달 — 3명 전원 패배, 5명 승리. */
+@ThemePreviews
+@Composable
+private fun ArchiveScreenGroupPreview() {
+    ArchiveScreenPreviewContainer(previewData(challenges = PreviewGroupArchiveHistories + PreviewArchiveHistories))
 }
 
 @ThemePreviews

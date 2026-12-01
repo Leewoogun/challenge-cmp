@@ -1,5 +1,6 @@
 package com.lwg.challenge.remote.model.friend
 
+import com.lwg.challenge.remote.model.challenge.ParticipantResponseDto
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -21,8 +22,8 @@ class FriendRecordResponseTest {
           "friend":{"userId":42,"nickname":"수아","profileImageUrl":null},
           "score":{"myWins":2,"friendWins":1,"draws":1,"bothLose":1},
           "ongoing":[
-            {"challengeId":31,"status":"IN_PROGRESS","sentByMe":true,"deadline":"2026-11-21 00:00:00","myMission":"책 한 권 읽기","friendMission":"러닝 5km","bet":"커피 사기"},
-            {"challengeId":33,"status":"PENDING","sentByMe":false,"deadline":"2026-11-23 00:00:00","myMission":null,"friendMission":"물 2L 마시기","bet":"밥 사기"}
+            {"challengeId":31,"status":"IN_PROGRESS","sentByMe":true,"deadline":"2026-11-21 00:00:00","myMission":"책 한 권 읽기","friendMission":"러닝 5km","bet":"커피 사기","participantCount":3,"myResponse":"SIGNED"},
+            {"challengeId":33,"status":"PENDING","sentByMe":false,"deadline":"2026-11-23 00:00:00","myMission":null,"friendMission":"물 2L 마시기","bet":"밥 사기","participantCount":2,"myResponse":"WAITING"}
           ]},
          "error":false,"code":200,"message":""}
     """.trimIndent()
@@ -49,6 +50,8 @@ class FriendRecordResponseTest {
         assertNull(pending.myMission)
         assertEquals("물 2L 마시기", pending.friendMission)
         assertEquals(LocalDateTime(2026, 11, 23, 0, 0, 0), pending.deadline)
+        assertEquals(2, pending.participantCount)
+        assertEquals(ParticipantResponseDto.WAITING, pending.myResponse)
     }
 
     @Test
@@ -60,6 +63,16 @@ class FriendRecordResponseTest {
         assertEquals("책 한 권 읽기", inProgress.myMission)
         assertEquals("러닝 5km", inProgress.friendMission)
         assertEquals("커피 사기", inProgress.bet)
+        assertEquals(3, inProgress.participantCount)
+        assertEquals(ParticipantResponseDto.SIGNED, inProgress.myResponse)
+    }
+
+    /** 키 누락을 기본값으로 흡수하면 탭 목적지(맹세/상세)가 조용히 바뀐다. */
+    @Test
+    fun `myResponse 키가 없으면 역직렬화가 실패한다`() {
+        val missingMyResponse = wire.replace(",\"myResponse\":\"WAITING\"", "")
+
+        assertFailsWith<SerializationException> { decode(missingMyResponse) }
     }
 
     /** 키 누락이 false 로 흡수되면 받은 도전장이 상세로 열린다 — 조용히 넘어가지 않고 응답째 실패해야 한다. */

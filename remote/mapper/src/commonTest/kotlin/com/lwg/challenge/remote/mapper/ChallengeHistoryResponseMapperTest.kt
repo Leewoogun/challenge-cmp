@@ -3,6 +3,7 @@ package com.lwg.challenge.remote.mapper
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.remote.model.challenge.ChallengeHistoryDto
 import com.lwg.challenge.remote.model.challenge.ChallengeHistoryListData
+import com.lwg.challenge.remote.model.challenge.ChallengeHistoryOtherDto
 import com.lwg.challenge.remote.model.challenge.ChallengeHistoryResponse
 import com.lwg.challenge.remote.model.challenge.ChallengeOutcomeDto
 import kotlinx.datetime.LocalDate
@@ -10,8 +11,10 @@ import kotlinx.datetime.YearMonth
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -32,10 +35,11 @@ class ChallengeHistoryResponseMapperTest {
  "month":"2026-08",
  "firstArchivedMonth":"2026-03",
  "histories":[
-  {"challengeId":42,"challengeDate":"2026-08-14","opponentNickname":"준혁",
-   "myMission":"헬스장 가기","opponentMission":"금주","bet":"치킨 한 마리","myResult":"WIN"},
-  {"challengeId":41,"challengeDate":"2026-08-02","opponentNickname":"민수",
-   "myMission":"책 30페이지","opponentMission":"러닝 3km","bet":"커피","myResult":"LOSE"}
+  {"challengeId":42,"challengeDate":"2026-08-14","myMission":"헬스장 가기",
+   "others":[{"nickname":"준혁","mission":"금주"}],"bet":"치킨 한 마리","myResult":"WIN"},
+  {"challengeId":41,"challengeDate":"2026-08-02","myMission":"책 30페이지",
+   "others":[{"nickname":"민수","mission":"러닝 3km"},{"nickname":"지연","mission":"물 2L"},{"nickname":"탈퇴한 사용자","mission":"독서"}],
+   "bet":"커피","myResult":"BOTH_LOSE"}
  ]}}"""
 
     // 기록이 0건인 사용자. 계약상 firstArchivedMonth 는 값이 null 이어도 키가 항상 실린다(서버 실측).
@@ -46,9 +50,8 @@ class ChallengeHistoryResponseMapperTest {
     private val dto = ChallengeHistoryDto(
         challengeId = 42L,
         challengeDate = LocalDate(2026, 8, 14),
-        opponentNickname = "준혁",
         myMission = "헬스장 가기",
-        opponentMission = "금주",
+        others = listOf(ChallengeHistoryOtherDto(nickname = "준혁", mission = "금주")),
         bet = "치킨 한 마리",
         myResult = ChallengeOutcomeDto.WIN,
     )
@@ -69,9 +72,9 @@ class ChallengeHistoryResponseMapperTest {
         val first = archive.histories.first()
         assertEquals(42L, first.challengeId)
         assertEquals(LocalDate(2026, 8, 14), first.challengeDate)
-        assertEquals("준혁", first.opponentNickname)
         assertEquals("헬스장 가기", first.myMission)
-        assertEquals("금주", first.opponentMission)
+        assertEquals(listOf("준혁"), first.others.map { it.nickname })
+        assertEquals(listOf("금주"), first.others.map { it.mission })
         assertEquals("치킨 한 마리", first.bet)
         assertEquals(ChallengeOutcome.WIN, first.myResult)
     }
@@ -81,6 +84,32 @@ class ChallengeHistoryResponseMapperTest {
         val archive = parse(wireResponse).toChallengeArchive()
 
         assertEquals(listOf(42L, 41L), archive.histories.map { it.challengeId })
+    }
+
+    @Test
+    fun `그룹 기록의 others 는 서버가 준 순서 그대로다`() {
+        val group = parse(wireResponse).toChallengeArchive().histories.last()
+
+        assertEquals(listOf("민수", "지연", "탈퇴한 사용자"), group.others.map { it.nickname })
+        assertEquals(listOf("러닝 3km", "물 2L", "독서"), group.others.map { it.mission })
+        assertEquals(ChallengeOutcome.BOTH_LOSE, group.myResult)
+    }
+
+    @Test
+    fun `others 가 빈 기록은 제외된다`() {
+        val archive = response(histories = listOf(dto, dto.copy(challengeId = 41L, others = emptyList())))
+            .toChallengeArchive()
+
+        assertEquals(listOf(42L), archive.histories.map { it.challengeId })
+    }
+
+    @Test
+    fun `예전 opponentNickname shape 이 오면 파싱이 실패한다`() {
+        val legacy = """{"error":false,"code":200,"message":"","data":{"firstArchivedMonth":"2026-03","histories":[
+  {"challengeId":42,"challengeDate":"2026-08-14","opponentNickname":"준혁",
+   "myMission":"헬스장 가기","opponentMission":"금주","bet":"치킨 한 마리","myResult":"WIN"}]}}"""
+
+        assertFailsWith<SerializationException> { parse(legacy) }
     }
 
     /** zero-padding 이 빠진 `2026-8` 은 직렬화기가 null 로 떨어뜨리고, 매퍼는 그것을 결측과 똑같이 다룬다. */

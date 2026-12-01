@@ -31,6 +31,7 @@ class GetFriendChallengesUseCaseTest {
         friendMission = "책 30페이지",
         bet = bet,
         myResult = ChallengeOutcome.WIN,
+        participantCount = 2,
     )
 
     private fun page(ids: List<Long>, nextChallengeId: Long?) = FriendChallengePage(

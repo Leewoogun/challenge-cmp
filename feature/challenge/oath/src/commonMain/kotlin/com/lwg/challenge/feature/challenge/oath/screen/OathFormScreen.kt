@@ -3,7 +3,6 @@ package com.lwg.challenge.feature.challenge.oath.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeToolTip
@@ -26,8 +26,10 @@ import com.lwg.challenge.designsystem.components.VerticalSpacer
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
+import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.Contract
-import com.lwg.challenge.domain.model.challenge.ContractUserInfo
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
+import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
@@ -35,8 +37,8 @@ import com.lwg.challenge.feature.challenge.oath.contract.OathUiState
 import com.lwg.challenge.ui.components.ContractCard
 import com.lwg.challenge.ui.components.LabeledInputField
 import com.lwg.challenge.ui.components.LoadingIconButton
+import com.lwg.challenge.ui.components.SignerList
 import com.lwg.challenge.ui.components.signature.SignatureField
-import com.lwg.challenge.ui.components.signature.SignatureSlot
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 
@@ -54,27 +56,6 @@ internal fun OathFormScreen(
     modifier: Modifier = Modifier,
 ) {
     var isSigning by remember { mutableStateOf(false) }
-    val opponentSignature = uiState.detail.contract?.opponentSignature
-    val opponentSignatureFooter: (@Composable ColumnScope.() -> Unit)? =
-        if (opponentSignature == null) {
-            null
-        } else {
-            {
-                Text(
-                    text = uiState.opponentSignatureLabel,
-                    style = ChallengeTheme.typography.medium12,
-                    color = ChallengeTheme.colorScheme.text.secondary,
-                )
-
-                VerticalSpacer(6.dp)
-
-                // 상세 화면의 서명 칸과 같은 껍데기를 쓴다 — 왕복해도 같은 서명이 같아 보여야 한다.
-                SignatureSlot(
-                    signature = opponentSignature,
-                    modifier = Modifier.fillMaxWidth(0.5f),
-                )
-            }
-        }
 
     Column(modifier = modifier.fillMaxSize()) {
         Column(
@@ -103,13 +84,23 @@ internal fun OathFormScreen(
 
             // 입력 중인 미션을 실시간으로 되비춰 서명할 문서가 눈앞에서 완성되게 한다.
             ContractCard(
-                opponentNickname = uiState.detail.opponent.nickname,
+                opponentNickname = uiState.partyText,
+                partyLabel = uiState.partyLabel,
+                challengerNickname = uiState.challengerNickname,
                 myMission = uiState.myMission,
                 penalty = uiState.detail.betContent,
                 deadlineText = uiState.deadlineText,
-                opponentMission = uiState.detail.opponent.mission.orEmpty(),
-                opponentMissionLabel = uiState.opponentMissionLabel,
-                footer = opponentSignatureFooter,
+                extraMissionRows = uiState.missionRows,
+                ruleSentence = uiState.detail.ruleSentence,
+                footer = {
+                    // 내 서명은 카드 밖 패드가 받으므로 명단엔 나를 넣지 않는다. 미션은 바로 위 행에 이미 있다.
+                    SignerList(
+                        participants = uiState.signers,
+                        showMission = false,
+                        showChallengerCrown = uiState.isGroupLayout,
+                        rejectedNicknames = uiState.rejectedNicknames,
+                    )
+                },
             )
 
             VerticalSpacer(16.dp)
@@ -152,6 +143,19 @@ internal fun OathFormScreen(
             VerticalSpacer(16.dp)
         }
 
+        uiState.startNoticeText?.let { notice ->
+            Text(
+                text = notice,
+                style = ChallengeTheme.typography.medium12,
+                color = ChallengeTheme.colorScheme.text.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 8.dp),
+            )
+        }
+
         LoadingIconButton(
             text = "맹세한다! 🔥",
             icon = Icons.Filled.Check,
@@ -168,62 +172,71 @@ internal fun OathFormScreen(
 @ThemePreviews
 @Composable
 private fun OathFormScreenEmptyPreview() {
-    ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
-            OathFormScreen(
-                uiState = previewOathData(),
-                onMyMissionChange = {},
-                onSignatureChange = {},
-                onSubmit = {},
-            )
-        }
-    }
+    OathFormPreviewBox(uiState = previewOathData())
 }
 
 @ThemePreviews
 @Composable
 private fun OathFormScreenFilledPreview() {
-    ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
-            OathFormScreen(
-                uiState = previewOathData(
-                    myMission = "책 30페이지 읽기",
-                    signature = previewSignature(),
-                ),
-                onMyMissionChange = {},
-                onSignatureChange = {},
-                onSubmit = {},
-            )
-        }
-    }
+    OathFormPreviewBox(
+        uiState = previewOathData(
+            myMission = "책 30페이지 읽기",
+            signature = previewSignature(),
+        ),
+    )
 }
 
 @ThemePreviews
 @Composable
 private fun OathFormScreenSubmittingPreview() {
-    ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
-            OathFormScreen(
-                uiState = previewOathData(
-                    myMission = "책 30페이지 읽기",
-                    signature = previewSignature(),
-                    isSubmitting = true,
-                ),
-                onMyMissionChange = {},
-                onSignatureChange = {},
-                onSubmit = {},
-            )
-        }
-    }
+    OathFormPreviewBox(
+        uiState = previewOathData(
+            myMission = "책 30페이지 읽기",
+            signature = previewSignature(),
+            isSubmitting = true,
+        ),
+    )
 }
 
 @ThemePreviews
 @Composable
-private fun OathFormScreenNoOpponentSignaturePreview() {
+private fun OathFormScreenGroupThreePreview() {
+    OathFormPreviewBox(
+        uiState = previewOathData(
+            participants = listOf(
+                previewMe,
+                previewChallenger,
+                previewParticipant(3, "지연"),
+            ),
+            ruleSentence = PREVIEW_RULE_SENTENCE,
+        ),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun OathFormScreenGroupFiveRejectedPreview() {
+    OathFormPreviewBox(
+        uiState = previewOathData(
+            participants = listOf(
+                previewMe,
+                previewChallenger,
+                previewParticipant(3, "지연", mission = "물 2리터 마시기", signature = previewSignature()),
+                previewParticipant(4, "현우"),
+                previewParticipant(5, "소영", response = ParticipantResponse.REJECTED),
+            ),
+            rejectRule = RejectRule.CONTINUE,
+            ruleSentence = PREVIEW_RULE_SENTENCE,
+        ),
+    )
+}
+
+@Composable
+private fun OathFormPreviewBox(uiState: OathUiState.Data) {
     ChallengeTheme {
         Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             OathFormScreen(
-                uiState = previewOathData(opponentSignature = null),
+                uiState = uiState,
                 onMyMissionChange = {},
                 onSignatureChange = {},
                 onSubmit = {},
@@ -247,30 +260,60 @@ private fun previewSignature() = Signature(
 
 private val PREVIEW_NOW = LocalDateTime(2026, 7, 28, 18, 28, 0)
 
+private const val PREVIEW_RULE_SENTENCE = "미리보기 문장 — 서버 값이 들어간다"
+
+private fun previewParticipant(
+    userId: Long,
+    nickname: String,
+    isMe: Boolean = false,
+    isChallenger: Boolean = false,
+    mission: String? = null,
+    signature: Signature? = null,
+    response: ParticipantResponse = if (signature == null) ParticipantResponse.WAITING else ParticipantResponse.SIGNED,
+) = ChallengeParticipant(
+    userId = userId,
+    nickname = nickname,
+    profileImageUrl = null,
+    isMe = isMe,
+    isChallenger = isChallenger,
+    response = response,
+    mission = mission,
+    signature = signature,
+    signedAt = PREVIEW_NOW.takeIf { signature != null },
+    forfeited = false,
+    outcome = null,
+    verification = null,
+)
+
+private val previewMe = previewParticipant(1, "나", isMe = true)
+
+private val previewChallenger = previewParticipant(
+    userId = 2,
+    nickname = "우건",
+    isChallenger = true,
+    mission = "오늘 운동 1시간 하기",
+    signature = previewSignature(),
+)
+
 private fun previewOathData(
     myMission: String = "",
     signature: Signature = Signature.Empty,
-    opponentSignature: Signature? = previewSignature(),
+    participants: List<ChallengeParticipant> = listOf(previewMe, previewChallenger),
+    rejectRule: RejectRule = RejectRule.CANCEL_ALL,
+    ruleSentence: String? = null,
     isSubmitting: Boolean = false,
 ) = OathUiState.Data(
     detail = ChallengeDetail(
         challengeId = 1L,
         status = "PENDING",
-        myResult = null,
-        forfeitedBy = null,
         challengeDate = LocalDate(2026, 7, 28),
         deadline = LocalDateTime(2026, 7, 29, 0, 0, 0),
         betContent = "커피 사기",
-        me = ContractUserInfo(nickname = "나", profileImageUrl = null, mission = null),
-        opponent = ContractUserInfo(nickname = "우건", profileImageUrl = null, mission = "오늘 운동 1시간 하기"),
-        contract = Contract(
-            content = "영혼의 맹세",
-            isFinalized = false,
-            mySignature = null,
-            mySignedAt = null,
-            opponentSignature = opponentSignature,
-            opponentSignedAt = PREVIEW_NOW.takeIf { opponentSignature != null },
-        ),
+        rejectRule = rejectRule,
+        ruleSentence = ruleSentence,
+        canStartNow = false,
+        participants = participants,
+        contract = Contract(content = "영혼의 맹세", isFinalized = false),
     ),
     now = PREVIEW_NOW,
     myMission = myMission,

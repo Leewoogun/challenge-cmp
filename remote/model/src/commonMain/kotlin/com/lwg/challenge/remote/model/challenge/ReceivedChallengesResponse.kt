@@ -35,7 +35,13 @@ data class ReceivedChallengeDto(
     /** "yyyy-MM-dd HH:mm:ss" (KST). 포맷이 어긋나면 null. */
     @Serializable(with = WireLocalDateTimeSerializer::class)
     val createdAt: LocalDateTime? = null,
+    /** 이름은 opponent 지만 뜻은 **신청자**다. */
     val opponent: ReceivedChallengeOpponentDto,
+    /** 나 포함, `REJECTED` 제외 인원. 1:1 = 2. */
+    val participantCount: Int,
+    val rejectRule: RejectRuleDto,
+    /** 신청자·나·`REJECTED` 를 뺀 다른 초대자. 1:1 = 빈 목록. */
+    val members: List<MemberDto> = emptyList(),
 )
 
 @Serializable

@@ -5,6 +5,7 @@ import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
+import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.repository.ChallengeRepository
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,10 @@ class ChallengeRepositoryImpl(
     override fun getReceivedChallenges(
         onError: (String) -> Unit,
     ): Flow<List<ReceivedChallenge>> = challengeRemoteDataSource.getReceivedChallenges(onError)
+
+    override fun getWaitingChallenges(
+        onError: (String) -> Unit,
+    ): Flow<List<WaitingChallenge>> = challengeRemoteDataSource.getWaitingChallenges(onError)
 
     override fun getChallengeArchive(
         month: YearMonth,
@@ -54,6 +59,14 @@ class ChallengeRepositoryImpl(
         onError: (String) -> Unit,
     ) {
         challengeRemoteDataSource.rejectChallenge(challengeId, onSuccess, onError)
+    }
+
+    override suspend fun startChallenge(
+        challengeId: Long,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        challengeRemoteDataSource.startChallenge(challengeId, onSuccess, onError)
     }
 
     override suspend fun forfeitChallenge(

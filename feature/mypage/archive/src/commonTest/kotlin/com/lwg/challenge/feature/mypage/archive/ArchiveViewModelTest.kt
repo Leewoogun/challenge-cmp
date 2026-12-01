@@ -3,6 +3,7 @@ package com.lwg.challenge.feature.mypage.archive
 import app.cash.turbine.test
 import com.lwg.challenge.domain.model.challenge.ChallengeHistory
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
+import com.lwg.challenge.domain.model.challenge.HistoryParticipant
 import com.lwg.challenge.domain.usecase.GetChallengeArchiveUseCase
 import com.lwg.challenge.feature.mypage.archive.contract.ArchiveUiEffect
 import com.lwg.challenge.feature.mypage.archive.contract.ArchiveUiState
@@ -80,12 +81,32 @@ class ArchiveViewModelTest {
     ) = ChallengeHistory(
         challengeId = challengeId,
         challengeDate = challengeDate,
-        opponentNickname = opponentNickname,
         myMission = "헬스장 가기",
-        opponentMission = "금주",
+        others = listOf(HistoryParticipant(nickname = opponentNickname, mission = "금주")),
         bet = "치킨 한 마리",
         myResult = ChallengeOutcome.WIN,
     )
+
+    @Test
+    fun `그룹 판은 참가자 전원과 내 결과가 그대로 흐른다`() = runTest {
+        val group = ChallengeHistory(
+            challengeId = 11L,
+            challengeDate = LocalDate(2026, 8, 21),
+            myMission = "물 2L 마시기",
+            others = listOf(
+                HistoryParticipant(nickname = "지연", mission = "책 30페이지"),
+                HistoryParticipant(nickname = "현우", mission = "러닝 5km"),
+            ),
+            bet = "커피 사기",
+            myResult = ChallengeOutcome.BOTH_LOSE,
+        )
+        fakeChallenge.histories = listOf(group, history(1L))
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+
+        assertEquals(listOf(group, history(1L)), viewModel.uiState.value.data.challenges)
+    }
 
     @Test
     fun `첫 진입은 기기 시계의 이번 달을 조회한다`() = runTest {

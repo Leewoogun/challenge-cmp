@@ -1,6 +1,7 @@
 package com.lwg.challenge.remote.model.friend
 
 import com.lwg.challenge.remote.model.BaseResponse
+import com.lwg.challenge.remote.model.challenge.ParticipantResponseDto
 import com.lwg.challenge.remote.model.serializer.WireLocalDateTimeSerializer
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
@@ -46,6 +47,10 @@ data class FriendOngoingChallengeDto(
     val myMission: String? = null,
     val friendMission: String? = null,
     val bet: String = "",
+    /** 나 포함, 거절자 제외 인원. */
+    val participantCount: Int,
+    /** `WAITING` 이면 맹세 화면, 그 외는 상세로 간다. */
+    val myResponse: ParticipantResponseDto,
 )
 
 /** 서버가 이 두 상태만 싣는 닫힌 집합이다. */

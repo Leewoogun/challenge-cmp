@@ -25,26 +25,31 @@ import com.lwg.challenge.designsystem.components.HorizontalDivider
 import com.lwg.challenge.designsystem.components.VerticalSpacer
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.Contract
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
+import com.lwg.challenge.ui.components.SignerList
 import kotlinx.datetime.LocalDateTime
 
 /**
  * 계약 조건 + 서명을 한 장으로 압축한 계약서 카드.
  *
+ * @param ruleSentence 계약서 본문에 실린 거절 규칙 문장. `null` 이면 `거절 시` 블록을 뺀다.
  * @param contract 계약서가 없는 챌린지(soul-oath 이전 생성)면 `null` 이고 서명 블록을 통째로 뺀다.
+ * @param signers 서명자 명단에 그릴 사람. 거절자는 [rejectedNicknames] 로만 남는다.
  */
 @Composable
 internal fun OathSummaryCard(
     betContent: String,
     deadlineText: String,
+    ruleSentence: String?,
     contract: Contract?,
-    mySignatureHint: String,
-    opponentSignatureHint: String,
-    myLabel: String,
-    opponentLabel: String,
+    signers: List<ChallengeParticipant>,
+    showChallengerCrown: Boolean,
+    rejectedNicknames: List<String>,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -94,36 +99,23 @@ internal fun OathSummaryCard(
                     valueColor = ChallengeTheme.colorScheme.text.primary,
                 )
 
+                if (ruleSentence != null) {
+                    OathField(
+                        label = "거절 시",
+                        value = ruleSentence,
+                        valueColor = ChallengeTheme.colorScheme.text.primary,
+                    )
+                }
+
                 if (contract != null) {
                     HorizontalDivider()
 
-                    Column {
-                        Text(
-                            text = "서명",
-                            style = ChallengeTheme.typography.medium10,
-                            color = ChallengeTheme.colorScheme.text.secondary,
-                        )
-
-                        VerticalSpacer(8.dp)
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            SignatureColumn(
-                                signature = contract.mySignature,
-                                emptyHint = mySignatureHint,
-                                label = myLabel,
-                                modifier = Modifier.weight(1f),
-                            )
-                            SignatureColumn(
-                                signature = contract.opponentSignature,
-                                emptyHint = opponentSignatureHint,
-                                label = opponentLabel,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
+                    SignerList(
+                        participants = signers,
+                        showMission = true,
+                        showChallengerCrown = showChallengerCrown,
+                        rejectedNicknames = rejectedNicknames,
+                    )
                 }
             }
         }
@@ -153,47 +145,57 @@ private fun OathField(
     }
 }
 
+/** 1:1 — 서명자 명단 2줄(G17). */
 @ThemePreviews
 @Composable
-private fun OathSummaryCardBothSignedPreview() {
-    ChallengeTheme {
-        Box(
-            modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background.screen)
-                .padding(20.dp),
-        ) {
-            OathSummaryCard(
-                betContent = "커피 사기",
-                deadlineText = "7월 28일 (월) 24:00",
-                contract = oathPreviewContract(),
-                mySignatureHint = "서명 대기 중",
-                opponentSignatureHint = "서명 대기 중",
-                myLabel = "나",
-                opponentLabel = "우건",
-            )
-        }
+private fun OathSummaryCardTwoPreview() {
+    OathSummaryCardPreviewBox {
+        OathSummaryCard(
+            betContent = "커피 사기",
+            deadlineText = "7월 28일 (월) 24:00",
+            ruleSentence = null,
+            contract = oathPreviewContract,
+            signers = oathPreviewSigners.take(2),
+            showChallengerCrown = false,
+            rejectedNicknames = emptyList(),
+        )
     }
 }
 
+/** 1:1 · 상대 서명 전 — 상대 줄의 서명 자리가 `대기`. */
 @ThemePreviews
 @Composable
 private fun OathSummaryCardOpponentNotSignedPreview() {
-    ChallengeTheme {
-        Box(
-            modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background.screen)
-                .padding(20.dp),
-        ) {
-            OathSummaryCard(
-                betContent = "커피 사기",
-                deadlineText = "7월 28일 (월) 24:00",
-                contract = oathPreviewContract(opponentSignature = null),
-                mySignatureHint = "서명 대기 중",
-                opponentSignatureHint = "서명 대기 중",
-                myLabel = "나",
-                opponentLabel = "우건",
-            )
-        }
+    OathSummaryCardPreviewBox {
+        OathSummaryCard(
+            betContent = "커피 사기",
+            deadlineText = "7월 28일 (월) 24:00",
+            ruleSentence = null,
+            contract = oathPreviewContract.copy(isFinalized = false),
+            signers = listOf(
+                oathPreviewSigners[0],
+                oathPreviewSigner(2, "우건", isChallenger = true),
+            ),
+            showChallengerCrown = false,
+            rejectedNicknames = emptyList(),
+        )
+    }
+}
+
+/** 그룹 — `거절 시` 블록 + 왕관 + 거절자 줄. */
+@ThemePreviews
+@Composable
+private fun OathSummaryCardGroupPreview() {
+    OathSummaryCardPreviewBox {
+        OathSummaryCard(
+            betContent = "치킨 사기",
+            deadlineText = "11월 20일 (금) 24:00",
+            ruleSentence = "거절하거나 시작 전까지 응답하지 않은 사람은 빠지고, 남은 사람끼리 맹세를 지킨다.",
+            contract = oathPreviewContract,
+            signers = oathPreviewSigners,
+            showChallengerCrown = true,
+            rejectedNicknames = listOf("소영"),
+        )
     }
 }
 
@@ -201,36 +203,62 @@ private fun OathSummaryCardOpponentNotSignedPreview() {
 @ThemePreviews
 @Composable
 private fun OathSummaryCardNoContractPreview() {
+    OathSummaryCardPreviewBox {
+        OathSummaryCard(
+            betContent = "커피 사기",
+            deadlineText = "7월 28일 (월) 24:00",
+            ruleSentence = null,
+            contract = null,
+            signers = oathPreviewSigners.take(2),
+            showChallengerCrown = false,
+            rejectedNicknames = emptyList(),
+        )
+    }
+}
+
+@Composable
+private fun OathSummaryCardPreviewBox(content: @Composable () -> Unit) {
     ChallengeTheme {
         Box(
             modifier = Modifier
                 .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(20.dp),
         ) {
-            OathSummaryCard(
-                betContent = "커피 사기",
-                deadlineText = "7월 28일 (월) 24:00",
-                contract = null,
-                mySignatureHint = "서명 대기 중",
-                opponentSignatureHint = "서명 대기 중",
-                myLabel = "나",
-                opponentLabel = "우건",
-            )
+            content()
         }
     }
 }
 
 private val OATH_PREVIEW_SIGNED_AT = LocalDateTime(2026, 7, 27, 21, 0, 0)
 
-private fun oathPreviewContract(
-    opponentSignature: Signature? = oathPreviewSignature(),
-) = Contract(
-    content = "영혼의 맹세",
-    isFinalized = opponentSignature != null,
-    mySignature = oathPreviewSignature(),
-    mySignedAt = OATH_PREVIEW_SIGNED_AT,
-    opponentSignature = opponentSignature,
-    opponentSignedAt = OATH_PREVIEW_SIGNED_AT.takeIf { opponentSignature != null },
+private val oathPreviewContract = Contract(content = "영혼의 맹세", isFinalized = true)
+
+private fun oathPreviewSigner(
+    userId: Long,
+    nickname: String,
+    isMe: Boolean = false,
+    isChallenger: Boolean = false,
+    mission: String? = null,
+    signedAt: LocalDateTime? = null,
+) = ChallengeParticipant(
+    userId = userId,
+    nickname = nickname,
+    profileImageUrl = null,
+    isMe = isMe,
+    isChallenger = isChallenger,
+    response = if (signedAt == null) ParticipantResponse.WAITING else ParticipantResponse.SIGNED,
+    mission = mission,
+    signature = signedAt?.let { oathPreviewSignature() },
+    signedAt = signedAt,
+    forfeited = false,
+    outcome = null,
+    verification = null,
+)
+
+private val oathPreviewSigners = listOf(
+    oathPreviewSigner(1, "이우건", isMe = true, mission = "책 30페이지 읽기", signedAt = OATH_PREVIEW_SIGNED_AT),
+    oathPreviewSigner(2, "우건", isChallenger = true, mission = "오늘 운동 1시간 하기", signedAt = OATH_PREVIEW_SIGNED_AT),
+    oathPreviewSigner(3, "지연", mission = "물 2리터 마시기", signedAt = OATH_PREVIEW_SIGNED_AT),
 )
 
 private fun oathPreviewSignature() = Signature(

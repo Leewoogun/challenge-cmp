@@ -11,11 +11,14 @@ import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.VerificationStatus
 import com.lwg.challenge.domain.model.challenge.ChallengeCardInfo
+import com.lwg.challenge.domain.model.challenge.ChallengeCardParticipant
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.ui.components.ChallengePenaltyArea
 import com.lwg.challenge.ui.components.card.component.ChallengeCardHeader
 import com.lwg.challenge.ui.components.card.component.ChallengeCardMyMissionRow
 import com.lwg.challenge.ui.components.card.component.ChallengeCardOpponentMissionRow
+import com.lwg.challenge.ui.components.card.component.ChallengeCardOthersNamesRow
+import com.lwg.challenge.ui.components.card.component.ChallengeCardOthersStackRow
 import kotlinx.datetime.LocalDate
 
 /**
@@ -37,7 +40,11 @@ fun ChallengeCard(
     ) {
         ChallengeCardHeader(deadlineTimeText = deadlineTimeText)
         ChallengeCardMyMissionRow()
-        ChallengeCardOpponentMissionRow()
+        when {
+            cardInfo.showsOthersStack -> ChallengeCardOthersStackRow()
+            cardInfo.showsOthersNames -> ChallengeCardOthersNamesRow()
+            else -> ChallengeCardOpponentMissionRow()
+        }
         ChallengePenaltyArea(text = "내기: ${cardInfo.penalty}")
     }
 }
@@ -109,6 +116,39 @@ private fun ChallengeCardArchivePreview() {
     }
 }
 
+/** 3명 이상 홈 — 상대 미션 대신 함께하는 사람 스택과 인증 요약. 최근 결과면 남은 시간 자리에 결과. */
+@ThemePreviews
+@Composable
+private fun ChallengeCardGroupHomePreview() {
+    ChallengeCardPreviewContainer {
+        ChallengeCard(
+            cardInfo = previewGroupCardInfo(),
+            deadlineTimeText = "3시간 10분",
+            onClick = {},
+        )
+        ChallengeCard(
+            cardInfo = previewGroupCardInfo(outcome = ChallengeOutcome.BOTH_LOSE, myVerification = VerificationStatus.FAILED),
+            onClick = {},
+        )
+    }
+}
+
+/** 3명 이상 보관함 — 함께한 사람 이름 나열, 양측 패배 대신 전원 패배. */
+@ThemePreviews
+@Composable
+private fun ChallengeCardGroupArchivePreview() {
+    ChallengeCardPreviewContainer {
+        ChallengeCard(
+            cardInfo = previewGroupCardInfo(outcome = ChallengeOutcome.WIN, challengeDate = LocalDate(2026, 8, 21)),
+            onClick = {},
+        )
+        ChallengeCard(
+            cardInfo = previewGroupCardInfo(outcome = ChallengeOutcome.BOTH_LOSE, challengeDate = LocalDate(2026, 8, 14)),
+            onClick = {},
+        )
+    }
+}
+
 /** 긴 닉네임만 말줄임되고 날짜·결과는 밀리지 않는다. */
 @ThemePreviews
 @Composable
@@ -138,14 +178,50 @@ private fun previewCardInfo(
     myVerification: VerificationStatus? = null,
     opponentVerification: VerificationStatus? = null,
 ) = ChallengeCardInfo(
-    opponentNickname = opponentNickname,
     myMission = myMission,
-    opponentMission = opponentMission,
+    others = listOf(
+        ChallengeCardParticipant(
+            nickname = opponentNickname,
+            profileImageUrl = null,
+            mission = opponentMission,
+            verification = opponentVerification,
+            forfeited = false,
+        ),
+    ),
     penalty = penalty,
     outcome = outcome,
     challengeDate = challengeDate,
     myVerification = myVerification,
-    opponentVerification = opponentVerification,
+)
+
+private fun previewGroupCardInfo(
+    outcome: ChallengeOutcome? = null,
+    challengeDate: LocalDate? = null,
+    myVerification: VerificationStatus? = VerificationStatus.PENDING,
+) = ChallengeCardInfo(
+    myMission = "스트레칭 30분",
+    others = listOf(
+        previewParticipant("민수", VerificationStatus.VERIFIED),
+        previewParticipant("지연", VerificationStatus.PENDING),
+        previewParticipant("현우", VerificationStatus.PENDING, forfeited = true),
+        previewParticipant("소영", VerificationStatus.VERIFIED),
+    ).map { if (challengeDate != null) it.copy(verification = null) else it },
+    penalty = "커피 사기 ☕",
+    outcome = outcome,
+    challengeDate = challengeDate,
+    myVerification = if (challengeDate != null) null else myVerification,
+)
+
+private fun previewParticipant(
+    nickname: String,
+    verification: VerificationStatus?,
+    forfeited: Boolean = false,
+) = ChallengeCardParticipant(
+    nickname = nickname,
+    profileImageUrl = null,
+    mission = "$nickname 미션",
+    verification = verification,
+    forfeited = forfeited,
 )
 
 @Composable

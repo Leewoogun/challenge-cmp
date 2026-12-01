@@ -40,11 +40,23 @@ class ActiveChallengeWireFixtureTest {
  {"challengeId":30,"status":"IN_PROGRESS","myResult":null,
   "deadline":"2026-08-26 00:00:00","bet":"사진",
   "me":{"mission":"책","verificationStatus":"VERIFIED"},
-  "opponent":{"nickname":"이우건","mission":"사진 테스크","verificationStatus":"VERIFIED"}},
+  "others":[{"userId":1,"nickname":"이우건","mission":"사진 테스크","verificationStatus":"VERIFIED","forfeited":false}]},
  {"challengeId":29,"status":"COMPLETED","myResult":"BOTH_LOSE",
   "deadline":"2026-08-19 00:00:00","bet":"커피",
   "me":{"mission":"인증22","verificationStatus":"FAILED"},
-  "opponent":{"nickname":"이우건","mission":"인증 테스트","verificationStatus":"FAILED"}}
+  "others":[{"userId":1,"nickname":"이우건","mission":"인증 테스트","verificationStatus":"FAILED","forfeited":false}]}
+]},"error":false,"code":200,"message":""}"""
+
+    // api-contract §10 예시 그대로 — 3명 그룹, others 2명 중 1명 기권.
+    private val groupWireResponse =
+        """{"data":{"activeChallenges":[
+ {"challengeId":24,"status":"IN_PROGRESS","myResult":null,
+  "deadline":"2026-11-21 00:00:00","bet":"치킨 사기",
+  "me":{"mission":"운동 1시간","verificationStatus":"PENDING"},
+  "others":[
+    {"userId":42,"nickname":"민수","profileImageUrl":"https://cdn/u/42.jpg","mission":"책 30쪽","verificationStatus":"VERIFIED","forfeited":false},
+    {"userId":43,"nickname":"지연","profileImageUrl":null,"mission":"물 2L","verificationStatus":"PENDING","forfeited":true}
+  ]}
 ]},"error":false,"code":200,"message":""}"""
 
     private fun parse(): ActiveChallengeResponse = json.decodeFromString(wireResponse)
@@ -76,7 +88,7 @@ class ActiveChallengeWireFixtureTest {
     }
 
     @Test
-    fun `IN_PROGRESS 항목 - me 와 opponent 객체가 도메인으로 그대로 매핑된다`() {
+    fun `IN_PROGRESS 1대1 항목 - me 와 others 1명이 도메인으로 그대로 매핑된다`() {
         val challenge = parse().toActiveChallenges().first()
 
         assertEquals(30L, challenge.challengeId)
@@ -85,9 +97,11 @@ class ActiveChallengeWireFixtureTest {
         assertEquals(LocalDateTime(2026, 8, 26, 0, 0, 0), challenge.deadline)
         assertEquals("책", challenge.me.mission)
         assertEquals(VerificationStatus.VERIFIED, challenge.me.verificationStatus)
-        assertEquals("이우건", challenge.opponent.nickname)
-        assertEquals("사진 테스크", challenge.opponent.mission)
-        assertEquals(VerificationStatus.VERIFIED, challenge.opponent.verificationStatus)
+        val other = challenge.others.single()
+        assertEquals(1L, other.userId)
+        assertEquals("이우건", other.nickname)
+        assertEquals("사진 테스크", other.mission)
+        assertEquals(VerificationStatus.VERIFIED, other.verificationStatus)
         assertEquals("사진", challenge.penalty)
     }
 
@@ -99,7 +113,7 @@ class ActiveChallengeWireFixtureTest {
         assertEquals(ActiveChallengeStatus.COMPLETED, challenge.status)
         assertEquals(ChallengeOutcome.BOTH_LOSE, challenge.outcome)
         assertEquals(VerificationStatus.FAILED, challenge.me.verificationStatus)
-        assertEquals(VerificationStatus.FAILED, challenge.opponent.verificationStatus)
+        assertEquals(VerificationStatus.FAILED, challenge.others.single().verificationStatus)
     }
 
     @Test
@@ -108,6 +122,37 @@ class ActiveChallengeWireFixtureTest {
 
         val challenge = assertNotNull(parse().toActiveChallenges().firstOrNull())
         assertNull(challenge.outcome)
+    }
+
+    @Test
+    fun `그룹 원문 - others 가 서버 순서대로 오고 기권자가 표시된다`() {
+        val challenge = json.decodeFromString<ActiveChallengeResponse>(groupWireResponse).toActiveChallenges().single()
+
+        assertEquals(listOf(42L, 43L), challenge.others.map { it.userId })
+        assertEquals(listOf("민수", "지연"), challenge.others.map { it.nickname })
+        assertEquals(listOf(false, true), challenge.others.map { it.forfeited })
+        assertEquals(VerificationStatus.VERIFIED, challenge.others[0].verificationStatus)
+    }
+
+    @Test
+    fun `그룹 원문 - others 의 profileImageUrl 이 값과 null 그대로 온다`() {
+        val challenge = json.decodeFromString<ActiveChallengeResponse>(groupWireResponse).toActiveChallenges().single()
+
+        assertEquals(listOf("https://cdn/u/42.jpg", null), challenge.others.map { it.profileImageUrl })
+    }
+
+    @Test
+    fun `예전 opponent 단일 shape 이 오면 빈 값으로 넘어가지 않고 파싱이 실패한다`() {
+        val legacyOpponent = """{"data":{"activeChallenges":[
+ {"challengeId":30,"status":"IN_PROGRESS","myResult":null,
+  "deadline":"2026-08-26 00:00:00","bet":"사진",
+  "me":{"mission":"책","verificationStatus":"VERIFIED"},
+  "opponent":{"nickname":"이우건","mission":"사진 테스크","verificationStatus":"VERIFIED"}}
+]},"error":false,"code":200,"message":""}"""
+
+        assertFailsWith<SerializationException> {
+            json.decodeFromString<ActiveChallengeResponse>(legacyOpponent)
+        }
     }
 
     @Test

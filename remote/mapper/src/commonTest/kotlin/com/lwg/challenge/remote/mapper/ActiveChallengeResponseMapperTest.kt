@@ -6,7 +6,7 @@ import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeDto
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeListData
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeMeDto
-import com.lwg.challenge.remote.model.challenge.ActiveChallengeOpponentDto
+import com.lwg.challenge.remote.model.challenge.ActiveChallengeOtherDto
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeResponse
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeStatusDto
 import com.lwg.challenge.remote.model.challenge.ChallengeOutcomeDto
@@ -28,12 +28,19 @@ class ActiveChallengeResponseMapperTest {
             mission = "오늘 운동 1시간 하기",
             verificationStatus = VerificationStatusDto.PENDING,
         ),
-        opponent = ActiveChallengeOpponentDto(
-            nickname = "민수",
-            mission = "책 30페이지 읽기",
-            verificationStatus = VerificationStatusDto.VERIFIED,
+        others = listOf(
+            ActiveChallengeOtherDto(
+                userId = 42L,
+                nickname = "민수",
+                profileImageUrl = null,
+                mission = "책 30페이지 읽기",
+                verificationStatus = VerificationStatusDto.VERIFIED,
+                forfeited = false,
+            ),
         ),
     )
+
+    private val opponent = dto.others.single()
 
     private val completedDto = dto.copy(
         challengeId = 2001L,
@@ -50,11 +57,14 @@ class ActiveChallengeResponseMapperTest {
         val challenge = result.single()
         assertEquals(1001L, challenge.challengeId)
         assertEquals("오늘 운동 1시간 하기", challenge.me.mission)
-        assertEquals("민수", challenge.opponent.nickname)
-        assertEquals("책 30페이지 읽기", challenge.opponent.mission)
+        val other = challenge.others.single()
+        assertEquals(42L, other.userId)
+        assertEquals("민수", other.nickname)
+        assertEquals("책 30페이지 읽기", other.mission)
+        assertEquals(false, other.forfeited)
         assertEquals(LocalDateTime(2026, 7, 28, 15, 4, 5), challenge.deadline)
         assertEquals(VerificationStatus.PENDING, challenge.me.verificationStatus)
-        assertEquals(VerificationStatus.VERIFIED, challenge.opponent.verificationStatus)
+        assertEquals(VerificationStatus.VERIFIED, other.verificationStatus)
         assertEquals("커피 사기 ☕", challenge.penalty)
         assertEquals(ActiveChallengeStatus.IN_PROGRESS, challenge.status)
         assertNull(challenge.outcome)
@@ -130,15 +140,25 @@ class ActiveChallengeResponseMapperTest {
     }
 
     @Test
+    fun `others 가 빈 항목 - 해당 항목 제외`() {
+        val result = response(
+            dto,
+            dto.copy(challengeId = 1002L, others = emptyList()),
+        ).toActiveChallenges()
+
+        assertEquals(listOf(1001L), result.map { it.challengeId })
+    }
+
+    @Test
     fun `VerificationStatusDto - 도메인 3종 모두 매핑`() {
         val result = response(
             dto.copy(
                 me = dto.me.copy(verificationStatus = VerificationStatusDto.PENDING),
-                opponent = dto.opponent.copy(verificationStatus = VerificationStatusDto.VERIFIED),
+                others = listOf(opponent.copy(verificationStatus = VerificationStatusDto.VERIFIED)),
             ),
             dto.copy(
                 me = dto.me.copy(verificationStatus = VerificationStatusDto.FAILED),
-                opponent = dto.opponent.copy(verificationStatus = VerificationStatusDto.PENDING),
+                others = listOf(opponent.copy(verificationStatus = VerificationStatusDto.PENDING)),
             ),
         ).toActiveChallenges()
 
@@ -148,7 +168,38 @@ class ActiveChallengeResponseMapperTest {
         )
         assertEquals(
             listOf(VerificationStatus.VERIFIED, VerificationStatus.PENDING),
-            result.map { it.opponent.verificationStatus },
+            result.map { it.others.single().verificationStatus },
         )
+    }
+
+    @Test
+    fun `others 3명 - 서버가 준 순서와 기권 여부가 그대로 매핑된다`() {
+        val group = dto.copy(
+            others = listOf(
+                opponent,
+                opponent.copy(userId = 43L, nickname = "지연", forfeited = true),
+                opponent.copy(userId = 44L, nickname = "소영", verificationStatus = VerificationStatusDto.FAILED),
+            ),
+        )
+
+        val others = response(group).toActiveChallenges().single().others
+
+        assertEquals(listOf(42L, 43L, 44L), others.map { it.userId })
+        assertEquals(listOf(false, true, false), others.map { it.forfeited })
+        assertEquals(VerificationStatus.FAILED, others[2].verificationStatus)
+    }
+
+    @Test
+    fun `others profileImageUrl - 값은 그대로 null 은 null 로 매핑된다`() {
+        val group = dto.copy(
+            others = listOf(
+                opponent.copy(profileImageUrl = "https://cdn/u/42.jpg"),
+                opponent.copy(userId = 43L, profileImageUrl = null),
+            ),
+        )
+
+        val others = response(group).toActiveChallenges().single().others
+
+        assertEquals(listOf("https://cdn/u/42.jpg", null), others.map { it.profileImageUrl })
     }
 }

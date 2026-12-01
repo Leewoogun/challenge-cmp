@@ -45,7 +45,7 @@ fun FriendRecordRoute(
         listState = listState,
         onBack = navigator::popBackStack,
         onChallengeClick = navigator::navigateTo,
-        onSendChallengeClick = { navigator.navigateTo(Route.Challenge.Create(opponentId = friendId)) },
+        onSendChallengeClick = { navigator.navigateTo(Route.Challenge.Create(preselectedFriendId = friendId)) },
         onRetryClick = viewModel::retry,
     )
 

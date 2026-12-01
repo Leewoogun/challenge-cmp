@@ -1,10 +1,12 @@
 package com.lwg.challenge.remote.mapper
 
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.friend.FriendChallengeStatus
 import com.lwg.challenge.domain.model.friend.FriendScore
 import com.lwg.challenge.domain.model.friend.UserBrief
 import com.lwg.challenge.remote.model.challenge.ChallengeOutcomeDto
+import com.lwg.challenge.remote.model.challenge.ParticipantResponseDto
 import com.lwg.challenge.remote.model.friend.FriendChallengeStatusDto
 import com.lwg.challenge.remote.model.friend.FriendChallengesData
 import com.lwg.challenge.remote.model.friend.FriendChallengesResponse
@@ -31,6 +33,8 @@ class FriendRecordMappersTest {
         myMission = null,
         friendMission = "물 2L 마시기",
         bet = "밥 사기",
+        participantCount = 2,
+        myResponse = ParticipantResponseDto.WAITING,
     )
 
     private fun record(ongoing: List<FriendOngoingChallengeDto>) = FriendRecordResponse(
@@ -48,6 +52,7 @@ class FriendRecordMappersTest {
         friendMission = "책 30페이지",
         bet = "커피 사기",
         myResult = myResult,
+        participantCount = 2,
     )
 
     @Test
@@ -69,6 +74,28 @@ class FriendRecordMappersTest {
         assertEquals("물 2L 마시기", ongoing.friendMission)
         assertEquals(LocalDateTime(2026, 11, 23, 0, 0, 0), ongoing.deadline)
         assertEquals("밥 사기", ongoing.bet)
+        assertEquals(2, ongoing.participantCount)
+        assertEquals(ParticipantResponse.WAITING, ongoing.myResponse)
+    }
+
+    @Test
+    fun `그룹 진행 중은 participantCount 와 myResponse SIGNED 가 그대로 간다`() {
+        val signedGroup = receivedPending.copy(participantCount = 4, myResponse = ParticipantResponseDto.SIGNED, myMission = "운동")
+
+        val ongoing = record(listOf(signedGroup)).toFriendRecord().ongoing.single()
+
+        assertEquals(4, ongoing.participantCount)
+        assertEquals(ParticipantResponse.SIGNED, ongoing.myResponse)
+        assertFalse(ongoing.sentByMe)
+    }
+
+    @Test
+    fun `지난 챌린지의 participantCount 가 그대로 간다`() {
+        val challenges = FriendChallengesResponse(
+            FriendChallengesData(challenges = listOf(past(19L, ChallengeOutcomeDto.DRAW).copy(participantCount = 3))),
+        ).toFriendChallengePage().challenges
+
+        assertEquals(3, challenges.single().participantCount)
     }
 
     @Test

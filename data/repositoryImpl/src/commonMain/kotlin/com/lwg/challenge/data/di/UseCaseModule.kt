@@ -8,7 +8,6 @@ import com.lwg.challenge.domain.repository.NotificationRepository
 import com.lwg.challenge.domain.repository.RecordRepository
 import com.lwg.challenge.domain.repository.ThemeRepository
 import com.lwg.challenge.domain.repository.UserInfoRepository
-import com.lwg.challenge.domain.repository.VerificationRepository
 import com.lwg.challenge.domain.repository.WithdrawRepository
 import com.lwg.challenge.domain.usecase.CreateChallengeUseCase
 import com.lwg.challenge.domain.usecase.GetChallengeArchiveUseCase
@@ -95,8 +94,7 @@ class UseCaseModule {
     @Factory
     fun provideGetChallengeDetailDataUseCase(
         challengeRepository: ChallengeRepository,
-        verificationRepository: VerificationRepository,
-    ): GetChallengeDetailDataUseCase = GetChallengeDetailDataUseCase(challengeRepository, verificationRepository)
+    ): GetChallengeDetailDataUseCase = GetChallengeDetailDataUseCase(challengeRepository)
 
     @Factory
     fun provideGetNotificationsUseCase(

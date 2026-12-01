@@ -21,12 +21,12 @@ class FriendChallengesResponseTest {
 
     /** 다음 값은 이번 쪽 마지막 항목(17)이 아니라 다음 쪽 첫 항목(12)의 id 다. */
     @Test
-    fun `중간 쪽은 카드 여섯 필드와 nextChallengeId 와 isPageEnd false 로 들어온다`() {
+    fun `중간 쪽은 카드 일곱 필드와 nextChallengeId 와 isPageEnd false 로 들어온다`() {
         val data = decode(
             """
             {"data":{"challenges":[
-              {"challengeId":19,"challengeDate":"2026-11-02","myMission":"운동 1시간","friendMission":"책 30페이지","bet":"커피 사기","myResult":"WIN"},
-              {"challengeId":17,"challengeDate":"2026-11-05","myMission":"a","friendMission":"b","bet":"c","myResult":"BOTH_LOSE"}
+              {"challengeId":19,"challengeDate":"2026-11-02","myMission":"운동 1시간","friendMission":"책 30페이지","bet":"커피 사기","myResult":"WIN","participantCount":2},
+              {"challengeId":17,"challengeDate":"2026-11-05","myMission":"a","friendMission":"b","bet":"c","myResult":"BOTH_LOSE","participantCount":3}
              ],"nextChallengeId":12,"isPageEnd":false},
              "error":false,"code":200,"message":""}
             """.trimIndent(),
@@ -39,7 +39,9 @@ class FriendChallengesResponseTest {
         assertEquals("책 30페이지", first.friendMission)
         assertEquals("커피 사기", first.bet)
         assertEquals(ChallengeOutcomeDto.WIN, first.myResult)
+        assertEquals(2, first.participantCount)
         assertEquals(ChallengeOutcomeDto.BOTH_LOSE, data.challenges[1].myResult)
+        assertEquals(3, data.challenges[1].participantCount)
         assertEquals(12L, data.nextChallengeId)
         assertFalse(data.isPageEnd)
     }

@@ -22,6 +22,7 @@ import org.koin.ksp.generated.module
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 // nullable @InjectedParam 이 KSP 생성 정의를 거쳐 런타임에 해석되는지 본다 — 기존 진입은 parametersOf(null) 에 의존한다.
@@ -66,22 +67,24 @@ class ChallengeCreateViewModelKoinTest {
     )
 
     @Test
-    fun `생성된 모듈에서 parametersOf null 로 꺼내면 상대 선택 단계로 진입한다`() = runTest {
+    fun `생성된 모듈에서 parametersOf null 로 꺼내면 빈 선택의 친구 선택 단계로 진입한다`() = runTest {
         fakeFriendsRepository.friends = listOf(sampleFriend(1), sampleFriend(7))
 
         val viewModel = koinApp.koin.get<ChallengeCreateViewModel> { parametersOf(null) }
         subscribeUiState(viewModel)
 
-        assertIs<ChallengeCreateUiState.FriendPick>(viewModel.uiState.value)
+        val state = assertIs<ChallengeCreateUiState.FriendPick>(viewModel.uiState.value)
+        assertEquals(emptyList<Long>(), state.selectedFriendIds)
     }
 
     @Test
-    fun `생성된 모듈에서 상대 id 로 꺼내면 그 상대가 선택된 미션 입력 단계로 진입한다`() = runTest {
+    fun `생성된 모듈에서 친구 id 로 꺼내면 그 친구가 미리 골라진 친구 선택 단계로 진입한다`() = runTest {
         fakeFriendsRepository.friends = listOf(sampleFriend(1), sampleFriend(7))
 
         val viewModel = koinApp.koin.get<ChallengeCreateViewModel> { parametersOf(7L) }
         subscribeUiState(viewModel)
 
-        assertIs<ChallengeCreateUiState.MissionInput>(viewModel.uiState.value)
+        val state = assertIs<ChallengeCreateUiState.FriendPick>(viewModel.uiState.value)
+        assertEquals(listOf(7L), state.selectedFriendIds)
     }
 }

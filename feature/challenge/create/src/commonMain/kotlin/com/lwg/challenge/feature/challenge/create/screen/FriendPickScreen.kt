@@ -6,14 +6,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SportsKabaddi
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
 import com.lwg.challenge.designsystem.preview.ThemePreviews
@@ -23,25 +28,31 @@ import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.component.FriendPickItem
 import com.lwg.challenge.feature.challenge.create.component.FriendPickPlaceholderCard
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
+import com.lwg.challenge.feature.challenge.create.contract.MAX_INVITEES
+import com.lwg.challenge.ui.components.LoadingIconButton
 import kotlinx.datetime.LocalDateTime
+
+private const val BAR_BACKGROUND_ALPHA = 0.9f
 
 @Composable
 internal fun FriendPickScreen(
     uiState: ChallengeCreateUiState.FriendPick,
-    onSelectFriend: (Friend) -> Unit,
+    onToggleFriend: (Friend) -> Unit,
+    onConfirmFriends: () -> Unit,
     onClickAddFriend: () -> Unit,
     onRetryLoadFriends: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 하단 바 구분선이 전체 폭에 걸쳐야 해서 좌우 패딩은 자식마다 준다
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp)
             .padding(top = 16.dp),
     ) {
         StepHeader(
             title = "누구에게 걸래? 🔥",
-            subtitle = "대결 상대를 선택하세요",
+            subtitle = "함께할 친구를 골라 · 최대 ${MAX_INVITEES}명",
+            modifier = Modifier.padding(horizontal = 20.dp),
         )
 
         VerticalSpacer(24.dp)
@@ -53,6 +64,7 @@ internal fun FriendPickScreen(
                 ctaLabel = "다시 시도",
                 ctaIcon = Icons.Filled.Refresh,
                 onClickCta = onRetryLoadFriends,
+                modifier = Modifier.padding(horizontal = 20.dp),
             )
 
             uiState.isFriendsEmpty -> FriendPickPlaceholderCard(
@@ -61,24 +73,70 @@ internal fun FriendPickScreen(
                 ctaLabel = "친구 추가하기",
                 ctaIcon = Icons.Filled.PersonAdd,
                 onClickCta = onClickAddFriend,
+                modifier = Modifier.padding(horizontal = 20.dp),
             )
 
-            else -> LazyColumn(
-                contentPadding = PaddingValues(bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(
-                    items = uiState.friends,
-                    key = { it.userId },
-                ) { friend ->
-                    FriendPickItem(
-                        profileImageUrl = friend.profileImageUrl,
-                        nickname = friend.nickname,
-                        selected = uiState.isSelected(friend),
-                        onClick = { onSelectFriend(friend) },
-                    )
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(
+                        items = uiState.friends,
+                        key = { it.userId },
+                    ) { friend ->
+                        FriendPickItem(
+                            profileImageUrl = friend.profileImageUrl,
+                            nickname = friend.nickname,
+                            selected = uiState.isSelected(friend),
+                            enabled = uiState.isSelectable(friend),
+                            onClick = { onToggleFriend(friend) },
+                        )
+                    }
                 }
+
+                FriendPickBottomBar(
+                    uiState = uiState,
+                    onConfirmFriends = onConfirmFriends,
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun FriendPickBottomBar(
+    uiState: ChallengeCreateUiState.FriendPick,
+    onConfirmFriends: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ChallengeTheme.colorScheme.background.screen.copy(alpha = BAR_BACKGROUND_ALPHA)),
+    ) {
+        HorizontalDivider(thickness = 1.dp, color = ChallengeTheme.colorScheme.line.border)
+
+        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp)) {
+            if (uiState.isMaxReached) {
+                Text(
+                    text = "최대 ${MAX_INVITEES}명까지 함께할 수 있어 (나 포함 ${MAX_INVITEES + 1}명)",
+                    style = ChallengeTheme.typography.medium12,
+                    color = ChallengeTheme.colorScheme.warning,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                VerticalSpacer(8.dp)
+            }
+
+            LoadingIconButton(
+                text = uiState.ctaText,
+                icon = Icons.Filled.SportsKabaddi,
+                enabled = uiState.canProceed,
+                loading = false,
+                onClick = onConfirmFriends,
+            )
         }
     }
 }
@@ -91,9 +149,53 @@ private fun FriendPickScreenDataPreview() {
             FriendPickScreen(
                 uiState = previewState(
                     friends = listOf(previewFriend(1, "우건"), previewFriend(2, "도전왕")),
-                    selectedFriendId = 2L,
+                    selectedFriendIds = listOf(2L),
                 ),
-                onSelectFriend = {},
+                onToggleFriend = {},
+                onConfirmFriends = {},
+                onClickAddFriend = {},
+                onRetryLoadFriends = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun FriendPickScreenNoSelectionPreview() {
+    ChallengeTheme {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
+            FriendPickScreen(
+                uiState = previewState(
+                    friends = listOf(previewFriend(1, "우건"), previewFriend(2, "도전왕")),
+                ),
+                onToggleFriend = {},
+                onConfirmFriends = {},
+                onClickAddFriend = {},
+                onRetryLoadFriends = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun FriendPickScreenMaxReachedPreview() {
+    ChallengeTheme {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
+            FriendPickScreen(
+                uiState = previewState(
+                    friends = listOf(
+                        previewFriend(1, "민수"),
+                        previewFriend(2, "지연"),
+                        previewFriend(3, "현우"),
+                        previewFriend(4, "서윤"),
+                        previewFriend(5, "도전왕"),
+                    ),
+                    selectedFriendIds = listOf(1L, 2L, 3L, 4L),
+                ),
+                onToggleFriend = {},
+                onConfirmFriends = {},
                 onClickAddFriend = {},
                 onRetryLoadFriends = {},
             )
@@ -108,7 +210,8 @@ private fun FriendPickScreenEmptyPreview() {
         Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             FriendPickScreen(
                 uiState = previewState(friends = emptyList()),
-                onSelectFriend = {},
+                onToggleFriend = {},
+                onConfirmFriends = {},
                 onClickAddFriend = {},
                 onRetryLoadFriends = {},
             )
@@ -123,7 +226,8 @@ private fun FriendPickScreenLoadFailedPreview() {
         Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             FriendPickScreen(
                 uiState = previewState(friends = emptyList(), loadFailed = true),
-                onSelectFriend = {},
+                onToggleFriend = {},
+                onConfirmFriends = {},
                 onClickAddFriend = {},
                 onRetryLoadFriends = {},
             )
@@ -140,10 +244,10 @@ private fun previewFriend(id: Long, nickname: String) = Friend(
 
 private fun previewState(
     friends: List<Friend>,
-    selectedFriendId: Long? = null,
+    selectedFriendIds: List<Long> = emptyList(),
     loadFailed: Boolean = false,
 ) = ChallengeCreateUiState.FriendPick(
     friends = friends,
-    selectedFriendId = selectedFriendId,
+    selectedFriendIds = selectedFriendIds,
     loadFailed = loadFailed,
 )

@@ -1,8 +1,6 @@
 package com.lwg.challenge.remote.mapper
 
 import com.lwg.challenge.domain.model.VerificationStatus
-import com.lwg.challenge.remote.model.verification.ChallengeVerificationsData
-import com.lwg.challenge.remote.model.verification.ChallengeVerificationsResponse
 import com.lwg.challenge.remote.model.verification.SubmitVerificationData
 import com.lwg.challenge.remote.model.verification.SubmitVerificationResponse
 import com.lwg.challenge.remote.model.verification.VerificationResultDto
@@ -22,7 +20,7 @@ class VerificationMappersTest {
 
     private val verifiedParty = VerificationResultDto(
         status = "VERIFIED",
-        photoUrl = "/api/v1/challenges/7/photos/challenger",
+        photoUrl = "/api/v1/challenges/7/photos/1",
         verifiedAt = LocalDateTime(2026, 8, 14, 15, 32, 10),
     )
 
@@ -52,55 +50,40 @@ class VerificationMappersTest {
     }
 
     @Test
-    fun `양측 현황이 그대로 매핑된다`() {
-        val verifications = ChallengeVerificationsResponse(
-            ChallengeVerificationsData(
-                challengeId = 7L,
-                me = verifiedParty,
-                opponent = VerificationResultDto(status = "PENDING"),
-            ),
-        ).toChallengeVerifications(TEST_BASE_URL)
+    fun `참가자 인증 현황이 그대로 매핑된다`() {
+        val me = verifiedParty.toVerificationResult(TEST_BASE_URL)
+        val opponent = VerificationResultDto(status = "PENDING").toVerificationResult(TEST_BASE_URL)
 
         assertEquals(
-            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/challenger",
-            verifications.myVerification.photoUrl,
+            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/1",
+            me.photoUrl,
         )
-        assertEquals(LocalDateTime(2026, 8, 14, 15, 32, 10), verifications.myVerification.verifiedAt)
-        assertNull(verifications.opponentVerification.photoUrl)
+        assertEquals(LocalDateTime(2026, 8, 14, 15, 32, 10), me.verifiedAt)
+        assertNull(opponent.photoUrl)
     }
 
     @Test
     fun `탈퇴로 사진이 지워진 칸은 photoDeleted 가 도메인까지 그대로 간다`() {
-        val verifications = ChallengeVerificationsResponse(
-            ChallengeVerificationsData(
-                challengeId = 7L,
-                me = verifiedParty,
-                opponent = VerificationResultDto(
-                    status = "VERIFIED",
-                    photoUrl = null,
-                    photoDeleted = true,
-                ),
-            ),
-        ).toChallengeVerifications(TEST_BASE_URL)
+        val me = verifiedParty.toVerificationResult(TEST_BASE_URL)
+        val opponent = VerificationResultDto(
+            status = "VERIFIED",
+            photoUrl = null,
+            photoDeleted = true,
+        ).toVerificationResult(TEST_BASE_URL)
 
-        assertTrue(verifications.opponentVerification.photoDeleted)
-        assertNull(verifications.opponentVerification.photoUrl, "삭제된 칸은 조인할 대상이 없다")
-        assertEquals(VerificationStatus.VERIFIED, verifications.opponentVerification.status, "인증했다는 사실 자체는 남는다")
-        assertFalse(verifications.myVerification.photoDeleted)
+        assertTrue(opponent.photoDeleted)
+        assertNull(opponent.photoUrl, "삭제된 칸은 조인할 대상이 없다")
+        assertEquals(VerificationStatus.VERIFIED, opponent.status, "인증했다는 사실 자체는 남는다")
+        assertFalse(me.photoDeleted)
     }
 
     @Test
     fun `photoDeleted 를 주지 않는 응답은 false 로 매핑된다`() {
-        val verifications = ChallengeVerificationsResponse(
-            ChallengeVerificationsData(
-                challengeId = 7L,
-                me = verifiedParty,
-                opponent = VerificationResultDto(status = "PENDING"),
-            ),
-        ).toChallengeVerifications(TEST_BASE_URL)
+        val me = verifiedParty.toVerificationResult(TEST_BASE_URL)
+        val opponent = VerificationResultDto(status = "PENDING").toVerificationResult(TEST_BASE_URL)
 
-        assertFalse(verifications.myVerification.photoDeleted)
-        assertFalse(verifications.opponentVerification.photoDeleted)
+        assertFalse(me.photoDeleted)
+        assertFalse(opponent.photoDeleted)
     }
 
     /**
@@ -109,40 +92,29 @@ class VerificationMappersTest {
      */
     @Test
     fun `AI 가 반려한 칸은 사유와 사진이 함께 도메인까지 간다`() {
-        val verifications = ChallengeVerificationsResponse(
-            ChallengeVerificationsData(
-                challengeId = 7L,
-                me = VerificationResultDto(
-                    status = "FAILED",
-                    photoUrl = "/api/v1/challenges/7/photos/challenger",
-                    verifiedAt = LocalDateTime(2026, 9, 22, 21, 14, 3),
-                    aiReason = AI_REASON,
-                ),
-                opponent = VerificationResultDto(status = "PENDING"),
-            ),
-        ).toChallengeVerifications(TEST_BASE_URL)
+        val me = VerificationResultDto(
+            status = "FAILED",
+            photoUrl = "/api/v1/challenges/7/photos/1",
+            verifiedAt = LocalDateTime(2026, 9, 22, 21, 14, 3),
+            aiReason = AI_REASON,
+        ).toVerificationResult(TEST_BASE_URL)
 
-        assertEquals(VerificationStatus.FAILED, verifications.myVerification.status)
-        assertEquals(AI_REASON, verifications.myVerification.aiReason)
+        assertEquals(VerificationStatus.FAILED, me.status)
+        assertEquals(AI_REASON, me.aiReason)
         assertEquals(
-            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/challenger",
-            verifications.myVerification.photoUrl,
+            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/1",
+            me.photoUrl,
             "반려됐다고 사진을 버리지 않는다",
         )
     }
 
     @Test
     fun `aiReason 이 null 이면 도메인에서도 null 로 남는다`() {
-        val verifications = ChallengeVerificationsResponse(
-            ChallengeVerificationsData(
-                challengeId = 7L,
-                me = verifiedParty,
-                opponent = VerificationResultDto(status = "PENDING", aiReason = null),
-            ),
-        ).toChallengeVerifications(TEST_BASE_URL)
+        val me = verifiedParty.toVerificationResult(TEST_BASE_URL)
+        val opponent = VerificationResultDto(status = "PENDING", aiReason = null).toVerificationResult(TEST_BASE_URL)
 
-        assertNull(verifications.myVerification.aiReason, "판정이 없는 칸은 빈 문자열로 뭉개지 않는다")
-        assertNull(verifications.opponentVerification.aiReason)
+        assertNull(me.aiReason, "판정이 없는 칸은 빈 문자열로 뭉개지 않는다")
+        assertNull(opponent.aiReason)
     }
 
     @Test
@@ -164,35 +136,35 @@ class VerificationMappersTest {
     @Test
     fun `baseUrl 끝 슬래시와 path 앞 슬래시가 겹쳐도 슬래시는 하나다`() {
         assertEquals(
-            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/challenger",
-            joinPhotoUrl("https://api.woo-challenge.shop/", "/api/v1/challenges/7/photos/challenger"),
+            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/1",
+            joinPhotoUrl("https://api.woo-challenge.shop/", "/api/v1/challenges/7/photos/1"),
         )
     }
 
     @Test
     fun `baseUrl 이 슬래시 없이 끝나도 결과가 같다`() {
         assertEquals(
-            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/challenger",
-            joinPhotoUrl("https://api.woo-challenge.shop", "/api/v1/challenges/7/photos/challenger"),
+            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/1",
+            joinPhotoUrl("https://api.woo-challenge.shop", "/api/v1/challenges/7/photos/1"),
         )
     }
 
     @Test
     fun `path 가 슬래시 없이 시작해도 결과가 같다`() {
         assertEquals(
-            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/challenger",
-            joinPhotoUrl("https://api.woo-challenge.shop/", "api/v1/challenges/7/photos/challenger"),
+            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/1",
+            joinPhotoUrl("https://api.woo-challenge.shop/", "api/v1/challenges/7/photos/1"),
         )
         assertEquals(
-            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/challenger",
-            joinPhotoUrl("https://api.woo-challenge.shop", "api/v1/challenges/7/photos/challenger"),
+            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/1",
+            joinPhotoUrl("https://api.woo-challenge.shop", "api/v1/challenges/7/photos/1"),
         )
     }
 
     @Test
     fun `조립된 URL 에는 스킴을 뺀 나머지에 연속 슬래시가 없다`() {
         val bases = listOf("https://api.woo-challenge.shop/", "https://api.woo-challenge.shop")
-        val paths = listOf("/api/v1/challenges/7/photos/challenger", "api/v1/challenges/7/photos/challenger")
+        val paths = listOf("/api/v1/challenges/7/photos/1", "api/v1/challenges/7/photos/1")
 
         for (base in bases) {
             for (path in paths) {
@@ -212,18 +184,13 @@ class VerificationMappersTest {
 
     @Test
     fun `매퍼를 통과해도 photoUrl 은 절대 URL 이고 미인증측은 null 로 남는다`() {
-        val verifications = ChallengeVerificationsResponse(
-            ChallengeVerificationsData(
-                challengeId = 7L,
-                me = verifiedParty,
-                opponent = VerificationResultDto(status = "PENDING"),
-            ),
-        ).toChallengeVerifications("https://api.woo-challenge.shop")
+        val me = verifiedParty.toVerificationResult("https://api.woo-challenge.shop")
+        val opponent = VerificationResultDto(status = "PENDING").toVerificationResult("https://api.woo-challenge.shop")
 
         assertEquals(
-            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/challenger",
-            verifications.myVerification.photoUrl,
+            "https://api.woo-challenge.shop/api/v1/challenges/7/photos/1",
+            me.photoUrl,
         )
-        assertNull(verifications.opponentVerification.photoUrl)
+        assertNull(opponent.photoUrl)
     }
 }

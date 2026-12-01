@@ -18,4 +18,6 @@ fun PushEvent.toRoute(): Route = when (this) {
     // 트레이 탭은 상세로 보내지만 **알림 목록에서는 이동하지 않는다** — 두 경로가 다른 것이 의도다.
     // 목록 게이트는 NotificationState 의 isTappableInList 가 따로 판정한다.
     is PushEvent.ChallengeForfeited -> Route.Challenge.Detail(challengeId)
+    // 지금 시작으로 빠진 사람도 상세를 열 수 있다.
+    is PushEvent.ChallengeStarted -> Route.Challenge.Detail(challengeId)
 }

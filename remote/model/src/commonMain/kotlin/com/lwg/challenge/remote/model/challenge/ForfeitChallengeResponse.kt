@@ -22,13 +22,11 @@ data class ForfeitChallengeResponse(
 @Serializable
 data class ForfeitChallengeData(
     val challengeId: Long = 0L,
-    /** 기권은 즉시 확정이라 항상 `COMPLETED`. */
+    /** 남은 사람이 1명이면 `COMPLETED`, 2명 이상이면 `IN_PROGRESS`. */
     val status: String = "",
-    /** 역할 기준 판정 결과. enum 이 아니라 String 인 이유는 [ChallengeDetailData.result] 참조. */
-    val result: String = "",
-    /** 요청자 시점 결과. [result] 와 같은 이유로 String 이다. */
+    /** 요청자 시점 결과. 항상 `LOSE`. */
     val myResult: String = "",
-    /** "yyyy-MM-dd HH:mm:ss" (KST). 포맷이 어긋나면 null. */
+    /** "yyyy-MM-dd HH:mm:ss" (KST). `COMPLETED` 일 때만 non-null. */
     @Serializable(with = WireLocalDateTimeSerializer::class)
     val completedAt: LocalDateTime? = null,
 )

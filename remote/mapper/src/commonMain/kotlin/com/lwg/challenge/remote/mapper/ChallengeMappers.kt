@@ -4,6 +4,7 @@ import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
 import com.lwg.challenge.remote.model.challenge.ChallengeCreateBody
+import com.lwg.challenge.remote.model.challenge.MemberDto
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengeDto
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengesResponse
 
@@ -35,13 +36,17 @@ fun ReceivedChallengeDto.toReceivedChallenge(): ReceivedChallenge? {
         penalty = betContent,
         deadline = deadline,
         createdAt = createdAt,
+        participantCount = participantCount,
+        rejectRule = rejectRule.toDomain(),
+        members = members.map(MemberDto::toChallengeMember),
     )
 }
 
 fun ChallengeCreateInput.toBody(): ChallengeCreateBody = ChallengeCreateBody(
-    opponentId = opponentId,
+    opponentIds = opponentIds,
     myMission = myMission,
     betContent = penalty,
     challengeDate = challengeDate.toString(),
     signature = SignatureCodec.encode(signature),
+    rejectRule = rejectRule.toDto(),
 )

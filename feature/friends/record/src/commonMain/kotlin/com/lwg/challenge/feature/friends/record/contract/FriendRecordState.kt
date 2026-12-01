@@ -4,6 +4,7 @@ package com.lwg.challenge.feature.friends.record.contract
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.friend.FriendChallengeStatus
 import com.lwg.challenge.domain.model.friend.FriendOngoingChallenge
 import com.lwg.challenge.domain.model.friend.FriendPastChallenge
@@ -70,11 +71,15 @@ sealed interface FriendRecordUiState {
         val isPastEmpty: Boolean get() = pastChallenges.isEmpty()
         val hasNextPage: Boolean get() = !isPageEnd
 
+        // 그룹에선 친구가 아닌 제3자가 신청자일 수 있지만 라벨은 신청자가 누구인지 보지 않는다.
         fun statusLabelOf(challenge: FriendOngoingChallenge): String = when {
             challenge.status == FriendChallengeStatus.IN_PROGRESS -> "진행 중"
+            challenge.myResponse == ParticipantResponse.WAITING -> "받은 도전장"
             challenge.sentByMe -> "보낸 도전장"
-            else -> "받은 도전장"
+            else -> "시작 대기"
         }
+
+        fun groupLabelOf(challenge: FriendOngoingChallenge): String? = groupLabelOf(challenge.participantCount)
 
         fun deadlineTextOf(challenge: FriendOngoingChallenge): String =
             challenge.deadline.toRelativeKoreanString(now)
@@ -83,9 +88,9 @@ sealed interface FriendRecordUiState {
         fun isUrgent(challenge: FriendOngoingChallenge): Boolean =
             (challenge.deadline.toInstant(KST) - now.toInstant(KST)) <= 1.hours
 
-        // 받은 도전장은 수락+서명이 한 요청이라 맹세 화면을 거쳐야 시작된다. 방향은 미션 null 이 아니라 sentByMe 로 가른다.
+        // 수락+서명이 한 요청이라 아직 응답 전이면 맹세 화면으로 간다. 그룹에선 신청자가 아니어도 이미 서명했을 수 있어 sentByMe 로 가르지 않는다.
         fun routeOf(challenge: FriendOngoingChallenge): Route =
-            if (challenge.status == FriendChallengeStatus.PENDING && !challenge.sentByMe) {
+            if (challenge.myResponse == ParticipantResponse.WAITING) {
                 Route.Challenge.Oath(challenge.challengeId)
             } else {
                 Route.Challenge.Detail(challenge.challengeId)
@@ -95,5 +100,11 @@ sealed interface FriendRecordUiState {
 
         fun dateTextOf(challenge: FriendPastChallenge): String =
             "${challenge.challengeDate.month.number}월 ${challenge.challengeDate.day}일"
+
+        /** 3명 이상 판만. 결과 pill 이 쌍 결과라 그룹 결과와 다를 수 있는 이유를 보인다. */
+        fun groupLabelOf(challenge: FriendPastChallenge): String? = groupLabelOf(challenge.participantCount)
+
+        private fun groupLabelOf(participantCount: Int): String? =
+            participantCount.takeIf { it >= 3 }?.let { "${it}명 챌린지" }
     }
 }

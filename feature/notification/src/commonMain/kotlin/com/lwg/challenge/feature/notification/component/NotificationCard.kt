@@ -110,7 +110,7 @@ internal fun NotificationCard(
     }
 }
 
-/** 아는 타입 4종의 아이콘·색이 서로 갈리는지 본다. */
+/** 아는 타입의 아이콘·색이 서로 갈리는지 본다. STARTED 는 ACCEPTED 와 같은 모양이어야 한다. */
 @ThemePreviews
 @Composable
 private fun NotificationCardTypesPreview() {
@@ -142,6 +142,14 @@ private fun NotificationCardTypesPreview() {
                 notificationId = 4L,
                 type = PushEvent.TYPE_OPPONENT_VERIFIED,
                 body = "민지님이 인증 사진을 올렸습니다",
+                referencePending = null,
+            ),
+        )
+        PreviewCard(
+            notificationPreviewItem(
+                notificationId = 5L,
+                type = PushEvent.TYPE_CHALLENGE_STARTED,
+                body = "계약 완료. 지연님 외 2명과의 맹세가 시작됐습니다",
                 referencePending = null,
             ),
         )
