@@ -96,6 +96,14 @@ class ChallengeHistoryResponseMapperTest {
     }
 
     @Test
+    fun `others 가 빈 기록은 제외된다`() {
+        val archive = response(histories = listOf(dto, dto.copy(challengeId = 41L, others = emptyList())))
+            .toChallengeArchive()
+
+        assertEquals(listOf(42L), archive.histories.map { it.challengeId })
+    }
+
+    @Test
     fun `예전 opponentNickname shape 이 오면 파싱이 실패한다`() {
         val legacy = """{"error":false,"code":200,"message":"","data":{"firstArchivedMonth":"2026-03","histories":[
   {"challengeId":42,"challengeDate":"2026-08-14","opponentNickname":"준혁",

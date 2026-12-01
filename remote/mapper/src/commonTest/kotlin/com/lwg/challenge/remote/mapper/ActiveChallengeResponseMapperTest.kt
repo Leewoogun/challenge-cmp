@@ -140,6 +140,16 @@ class ActiveChallengeResponseMapperTest {
     }
 
     @Test
+    fun `others 가 빈 항목 - 해당 항목 제외`() {
+        val result = response(
+            dto,
+            dto.copy(challengeId = 1002L, others = emptyList()),
+        ).toActiveChallenges()
+
+        assertEquals(listOf(1001L), result.map { it.challengeId })
+    }
+
+    @Test
     fun `VerificationStatusDto - 도메인 3종 모두 매핑`() {
         val result = response(
             dto.copy(

@@ -16,13 +16,14 @@ import com.lwg.challenge.remote.model.challenge.VerificationStatusDto
 /**
  * Active challenge DTO → Domain 매핑. 서버가 준 순서(목록·`others`)를 그대로 보존한다.
  *
- * `deadline` 을 못 읽은 항목은 카드를 그릴 수 없어 제외한다.
+ * `deadline` 을 못 읽었거나 `others` 가 빈 항목은 카드를 그릴 수 없어 제외한다.
  */
 fun ActiveChallengeResponse.toActiveChallenges(): List<ActiveChallenge> =
     data.activeChallenges.mapNotNull(ActiveChallengeDto::toActiveChallenge)
 
 private fun ActiveChallengeDto.toActiveChallenge(): ActiveChallenge? {
     val deadline = deadline ?: return null
+    if (others.isEmpty()) return null
     return ActiveChallenge(
         challengeId = challengeId,
         me = MyChallengeInfo(

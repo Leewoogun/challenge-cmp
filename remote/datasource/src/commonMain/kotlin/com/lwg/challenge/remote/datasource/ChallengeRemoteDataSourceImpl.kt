@@ -79,7 +79,7 @@ class ChallengeRemoteDataSourceImpl(
     ): Flow<ChallengeDetail> = flow {
         challengeApi.getChallengeDetail(challengeId)
             .suspendOnSuccess {
-                // deadline 이 없으면 매퍼가 null 을 준다. 계약서를 그릴 수 없으니 성공으로 위장하지 않는다.
+                // 매퍼가 null 이면 계약서를 그릴 수 없으니 성공으로 위장하지 않는다.
                 val detail = response.toChallengeDetail(Constants.BASE_URL)
                 if (detail == null) onError("챌린지 정보를 불러오지 못했어요") else this@flow.emit(detail)
             }

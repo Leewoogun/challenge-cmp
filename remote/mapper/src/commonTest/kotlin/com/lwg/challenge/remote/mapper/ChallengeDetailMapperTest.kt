@@ -250,6 +250,35 @@ class ChallengeDetailMapperTest {
     }
 
     @Test
+    fun `isMe 인 참가자가 없으면 전체가 null`() {
+        val participants = listOf(me.copy(isMe = false), signedFriend)
+        assertNull(response(data.copy(participants = participants)).toChallengeDetail(TEST_BASE_URL))
+    }
+
+    @Test
+    fun `isMe 인 참가자가 둘이면 전체가 null`() {
+        val participants = listOf(me, signedFriend.copy(isMe = true))
+        assertNull(response(data.copy(participants = participants)).toChallengeDetail(TEST_BASE_URL))
+    }
+
+    @Test
+    fun `신청자가 없으면 전체가 null`() {
+        val participants = listOf(me.copy(isChallenger = false), signedFriend)
+        assertNull(response(data.copy(participants = participants)).toChallengeDetail(TEST_BASE_URL))
+    }
+
+    @Test
+    fun `나 말고 참가자가 없으면 전체가 null`() {
+        assertNull(response(data.copy(participants = listOf(me))).toChallengeDetail(TEST_BASE_URL))
+    }
+
+    @Test
+    fun `신청자가 남이어도 역할이 맞으면 매핑된다`() {
+        val participants = listOf(me.copy(isChallenger = false), signedFriend.copy(isChallenger = true))
+        assertEquals(42L, map(data.copy(participants = participants)).participants.single { it.isChallenger }.userId)
+    }
+
+    @Test
     fun `challengeDate 만 null - 매핑 성공하고 challengeDate 는 null`() {
         val detail = map(data.copy(challengeDate = null))
 

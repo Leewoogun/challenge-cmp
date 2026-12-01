@@ -10,7 +10,7 @@ import com.lwg.challenge.remote.model.challenge.RejectRuleDto
 import com.lwg.challenge.remote.model.challenge.WaitingChallengeDto
 import com.lwg.challenge.remote.model.challenge.WaitingChallengesResponse
 
-/** `deadline` 을 못 읽은 항목은 제외하고 [MappedList.droppedCount] 에 집계한다. 서버 순서(`id DESC`)를 보존한다. */
+/** `deadline` 을 못 읽었거나 `members` 가 빈 항목은 제외하고 [MappedList.droppedCount] 에 집계한다. 서버 순서(`id DESC`)를 보존한다. */
 fun WaitingChallengesResponse.toWaitingChallenges(): MappedList<WaitingChallenge> {
     val mapped = data.challenges.map(WaitingChallengeDto::toWaitingChallenge)
     return MappedList(mapped.filterNotNull(), mapped.count { it == null })
@@ -18,6 +18,7 @@ fun WaitingChallengesResponse.toWaitingChallenges(): MappedList<WaitingChallenge
 
 private fun WaitingChallengeDto.toWaitingChallenge(): WaitingChallenge? {
     val deadline = deadline ?: return null
+    if (members.isEmpty()) return null
     return WaitingChallenge(
         challengeId = challengeId,
         sentByMe = sentByMe,

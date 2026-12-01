@@ -108,6 +108,20 @@ class WaitingChallengeMapperTest {
     }
 
     @Test
+    fun `members 가 빈 항목은 제외하고 droppedCount 에 센다`() {
+        val emptyMembersItem = """
+            {
+              "challengeId": 30, "sentByMe": true, "rejectRule": "CANCEL_ALL", "canStartNow": false,
+              "myMission": "물 2L", "bet": "커피", "deadline": "2026-11-23 00:00:00", "members": []
+            },
+        """.trimIndent()
+        val mapped = parse(groupWire.replace("\"challenges\": [", "\"challenges\": [$emptyMembersItem")).toWaitingChallenges()
+
+        assertEquals(listOf(24L, 20L), mapped.items.map { it.challengeId })
+        assertEquals(1, mapped.droppedCount)
+    }
+
+    @Test
     fun `빈 목록이면 items 가 비고 droppedCount 0`() {
         val mapped = parse("""{"error":false,"code":200,"message":"","data":{"challenges":[]}}""").toWaitingChallenges()
 
