@@ -1,20 +1,20 @@
 package com.lwg.challenge.remote.mapper
 
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.challenge.SignatureSlotState
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
+import com.lwg.challenge.remote.model.challenge.BetTypeDto
 import com.lwg.challenge.remote.model.challenge.ChallengeDetailData
 import com.lwg.challenge.remote.model.challenge.ChallengeDetailResponse
 import com.lwg.challenge.remote.model.challenge.ChallengeOutcomeDto
 import com.lwg.challenge.remote.model.challenge.ContractDto
 import com.lwg.challenge.remote.model.challenge.ParticipantDto
 import com.lwg.challenge.remote.model.challenge.ParticipantResponseDto
-import com.lwg.challenge.remote.model.challenge.RejectRuleDto
 import com.lwg.challenge.remote.model.verification.VerificationResultDto
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -78,8 +78,8 @@ class ChallengeDetailMapperTest {
         status = "PENDING",
         challengeDate = LocalDate(2026, 8, 3),
         deadline = LocalDateTime(2026, 8, 4, 0, 0, 0),
+        betType = BetTypeDto.TEXT,
         betContent = "커피 사기",
-        rejectRule = RejectRuleDto.CONTINUE,
         ruleSentence = "거절하거나 시작 전까지 응답하지 않은 사람은 빠지고, 남은 사람끼리 맹세를 지킨다.",
         canStartNow = true,
         participants = listOf(me, signedFriend, waitingFriend, rejectedFriend),
@@ -98,8 +98,7 @@ class ChallengeDetailMapperTest {
         assertEquals("PENDING", detail.status)
         assertEquals(LocalDate(2026, 8, 3), detail.challengeDate)
         assertEquals(LocalDateTime(2026, 8, 4, 0, 0, 0), detail.deadline)
-        assertEquals("커피 사기", detail.betContent)
-        assertEquals(RejectRule.CONTINUE, detail.rejectRule)
+        assertEquals(Bet.Text("커피 사기"), detail.bet)
         assertEquals(true, detail.canStartNow)
         assertEquals("영혼의 맹세", assertNotNull(detail.contract).content)
         assertEquals(false, assertNotNull(detail.contract).isFinalized)
@@ -139,11 +138,6 @@ class ChallengeDetailMapperTest {
             ),
             map().participants.map { it.response },
         )
-    }
-
-    @Test
-    fun `rejectRule CANCEL_ALL 이 매핑된다`() {
-        assertEquals(RejectRule.CANCEL_ALL, map(data.copy(rejectRule = RejectRuleDto.CANCEL_ALL)).rejectRule)
     }
 
     @Test
@@ -218,6 +212,14 @@ class ChallengeDetailMapperTest {
     }
 
     @Test
+    fun `settlementSentence 가 있으면 그대로 오고 없으면 null 이다`() {
+        val sentence = "판돈은 이기거나 비긴 사람이 나눠 갖고, 그런 사람이 없으면 사라진다. 기권하면 건 포인트를 돌려받지 못한다."
+
+        assertEquals(sentence, map(data.copy(settlementSentence = sentence)).settlementSentence)
+        assertNull(map().settlementSentence)
+    }
+
+    @Test
     fun `ruleSentence 가 있으면 그대로 오고 없으면 null 이다`() {
         assertEquals(
             "거절하거나 시작 전까지 응답하지 않은 사람은 빠지고, 남은 사람끼리 맹세를 지킨다.",
@@ -289,5 +291,35 @@ class ChallengeDetailMapperTest {
     @Test
     fun `contract 가 null 이면 도메인도 null 이다`() {
         assertNull(map(data.copy(contract = null)).contract)
+    }
+
+    @Test
+    fun `포인트 내기 - 내기와 판돈과 참가자별 지급액이 그대로 간다`() {
+        val data = data.copy(
+            betType = BetTypeDto.POINT,
+            betContent = null,
+            betPoint = 10_000,
+            pot = 20_000,
+            participants = listOf(me.copy(payout = 20_000), signedFriend.copy(payout = 0), waitingFriend),
+        )
+
+        val detail = map(data)
+
+        assertEquals(Bet.Point(10_000), detail.bet)
+        assertEquals(20_000L, detail.pot)
+        assertEquals(listOf(20_000L, 0L, null), detail.participants.map { it.payout })
+    }
+
+    @Test
+    fun `텍스트 내기 - 판돈과 지급액이 null 이다`() {
+        val detail = map()
+
+        assertNull(detail.pot)
+        assertEquals(listOf(null, null, null, null), detail.participants.map { it.payout })
+    }
+
+    @Test
+    fun `내기 필드 조합이 어긋나면 전체가 null`() {
+        assertNull(response(data.copy(betType = BetTypeDto.POINT)).toChallengeDetail(TEST_BASE_URL))
     }
 }

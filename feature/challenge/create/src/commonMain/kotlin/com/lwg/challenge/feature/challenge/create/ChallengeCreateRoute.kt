@@ -7,7 +7,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeTopBar
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.feature.challenge.create.component.ChallengeCreateLoading
@@ -16,6 +15,7 @@ import com.lwg.challenge.feature.challenge.create.component.WizardProgressBar
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateModalEffect
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateStep
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiEffect
+import com.lwg.challenge.feature.challenge.create.contract.BetType
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.feature.challenge.create.screen.FriendPickScreen
 import com.lwg.challenge.feature.challenge.create.screen.MissionInputScreen
@@ -68,7 +68,8 @@ fun ChallengeCreateRoute(
         onPenaltyChange = viewModel::updatePenalty,
         onChallengeDateChange = viewModel::selectChallengeDate,
         onOpenDeadlineCalendar = viewModel::openDeadlineCalendar,
-        onRejectRuleSelect = viewModel::selectRejectRule,
+        onBetTypeSelect = viewModel::selectBetType,
+        onBetPointChange = viewModel::updateBetPoint,
         onNext = viewModel::goToOathStep,
         onSignatureChange = viewModel::updateSignature,
         onSubmit = viewModel::submit,
@@ -94,7 +95,8 @@ private fun ChallengeCreateContent(
     onPenaltyChange: (String) -> Unit,
     onChallengeDateChange: (LocalDate) -> Unit,
     onOpenDeadlineCalendar: () -> Unit,
-    onRejectRuleSelect: (RejectRule) -> Unit,
+    onBetTypeSelect: (BetType) -> Unit,
+    onBetPointChange: (String) -> Unit,
     onNext: () -> Unit,
     onSignatureChange: (Signature) -> Unit,
     onSubmit: () -> Unit,
@@ -126,7 +128,8 @@ private fun ChallengeCreateContent(
                 onPenaltyChange = onPenaltyChange,
                 onChallengeDateChange = onChallengeDateChange,
                 onOpenDeadlineCalendar = onOpenDeadlineCalendar,
-                onRejectRuleSelect = onRejectRuleSelect,
+                onBetTypeSelect = onBetTypeSelect,
+                onBetPointChange = onBetPointChange,
                 onNext = onNext,
             )
 

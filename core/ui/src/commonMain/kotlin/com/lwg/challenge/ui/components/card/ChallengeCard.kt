@@ -10,15 +10,18 @@ import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeCardInfo
 import com.lwg.challenge.domain.model.challenge.ChallengeCardParticipant
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.ui.components.ChallengePenaltyArea
+import com.lwg.challenge.ui.components.PayoutTrailing
 import com.lwg.challenge.ui.components.card.component.ChallengeCardHeader
 import com.lwg.challenge.ui.components.card.component.ChallengeCardMyMissionRow
 import com.lwg.challenge.ui.components.card.component.ChallengeCardOpponentMissionRow
 import com.lwg.challenge.ui.components.card.component.ChallengeCardOthersNamesRow
 import com.lwg.challenge.ui.components.card.component.ChallengeCardOthersStackRow
+import com.lwg.challenge.ui.components.text
 import kotlinx.datetime.LocalDate
 
 /**
@@ -45,7 +48,10 @@ fun ChallengeCard(
             cardInfo.showsOthersNames -> ChallengeCardOthersNamesRow()
             else -> ChallengeCardOpponentMissionRow()
         }
-        ChallengePenaltyArea(text = "내기: ${cardInfo.penalty}")
+        ChallengePenaltyArea(
+            text = "내기: ${cardInfo.bet.text}",
+            trailing = cardInfo.myPayout?.let { payout -> { PayoutTrailing(payout = payout) } },
+        )
     }
 }
 
@@ -116,6 +122,33 @@ private fun ChallengeCardArchivePreview() {
     }
 }
 
+/** 포인트 내기 결과 — 홈·보관함 모두 띠 오른쪽에 받은 포인트. */
+@ThemePreviews
+@Composable
+private fun ChallengeCardPointPayoutPreview() {
+    ChallengeCardPreviewContainer {
+        ChallengeCard(
+            cardInfo = previewCardInfo(
+                outcome = ChallengeOutcome.WIN,
+                myVerification = VerificationStatus.VERIFIED,
+                opponentVerification = VerificationStatus.FAILED,
+                bet = Bet.Point(10_000),
+                myPayout = 20_000,
+            ),
+            onClick = {},
+        )
+        ChallengeCard(
+            cardInfo = previewCardInfo(
+                outcome = ChallengeOutcome.BOTH_LOSE,
+                challengeDate = LocalDate(2026, 8, 14),
+                bet = Bet.Point(10_000),
+                myPayout = 0,
+            ),
+            onClick = {},
+        )
+    }
+}
+
 /** 3명 이상 홈 — 상대 미션 대신 함께하는 사람 스택과 인증 요약. 최근 결과면 남은 시간 자리에 결과. */
 @ThemePreviews
 @Composable
@@ -177,6 +210,8 @@ private fun previewCardInfo(
     challengeDate: LocalDate? = null,
     myVerification: VerificationStatus? = null,
     opponentVerification: VerificationStatus? = null,
+    bet: Bet = Bet.Text(penalty),
+    myPayout: Long? = null,
 ) = ChallengeCardInfo(
     myMission = myMission,
     others = listOf(
@@ -188,10 +223,11 @@ private fun previewCardInfo(
             forfeited = false,
         ),
     ),
-    penalty = penalty,
+    bet = bet,
     outcome = outcome,
     challengeDate = challengeDate,
     myVerification = myVerification,
+    myPayout = myPayout,
 )
 
 private fun previewGroupCardInfo(
@@ -206,10 +242,11 @@ private fun previewGroupCardInfo(
         previewParticipant("현우", VerificationStatus.PENDING, forfeited = true),
         previewParticipant("소영", VerificationStatus.VERIFIED),
     ).map { if (challengeDate != null) it.copy(verification = null) else it },
-    penalty = "커피 사기 ☕",
+    bet = Bet.Text("커피 사기 ☕"),
     outcome = outcome,
     challengeDate = challengeDate,
     myVerification = if (challengeDate != null) null else myVerification,
+    myPayout = null,
 )
 
 private fun previewParticipant(

@@ -7,7 +7,6 @@ import kotlinx.datetime.LocalDateTime
  *
  * @property challengeId 챌린지 식별자 (수락 / 거절 요청에 사용)
  * @property opponent 도전장을 보낸 신청자
- * @property penalty 진 쪽이 해야 하는 벌칙
  * @property deadline 마감 시각 (KST). 마감 임박 표시는 표시 시점에 계산
  * @property createdAt 도전장 생성 시각 (KST). 파싱 실패 시 null
  * @property participantCount 나 포함, `REJECTED` 제외 인원. 1:1 = 2
@@ -16,11 +15,10 @@ import kotlinx.datetime.LocalDateTime
 data class ReceivedChallenge(
     val challengeId: Long,
     val opponent: ReceivedOpponentInfo,
-    val penalty: String,
+    val bet: Bet,
     val deadline: LocalDateTime,
     val createdAt: LocalDateTime?,
     val participantCount: Int,
-    val rejectRule: RejectRule,
     val members: List<ChallengeMember>,
 )
 

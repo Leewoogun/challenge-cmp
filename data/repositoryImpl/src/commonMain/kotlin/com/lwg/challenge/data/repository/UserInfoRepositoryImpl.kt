@@ -31,6 +31,9 @@ class UserInfoRepositoryImpl(
         CacheStrategy.NETWORK_ONLY -> fetchAndCache(onError)
     }
 
+    override fun getMyPoints(onError: (String) -> Unit): Flow<Long> =
+        userInfoRemoteDataSource.getMyPoints(onError)
+
     override suspend fun clearUserInfoCache() {
         userInfoLocalDataSource.clear()
     }

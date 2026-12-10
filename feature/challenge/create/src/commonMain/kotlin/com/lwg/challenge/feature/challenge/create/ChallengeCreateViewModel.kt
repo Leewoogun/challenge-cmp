@@ -5,11 +5,12 @@ package com.lwg.challenge.feature.challenge.create
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.repository.FriendsRepository
+import com.lwg.challenge.domain.repository.UserInfoRepository
 import com.lwg.challenge.domain.usecase.CreateChallengeUseCase
+import com.lwg.challenge.feature.challenge.create.contract.BetType
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateModalEffect
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateStep
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiEffect
@@ -17,6 +18,7 @@ import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiStat
 import com.lwg.challenge.feature.challenge.create.contract.MAX_INPUT_LENGTH
 import com.lwg.challenge.feature.challenge.create.contract.MAX_INVITEES
 import com.lwg.challenge.feature.challenge.create.contract.UserInputState
+import com.lwg.challenge.feature.challenge.create.contract.sanitizePointInput
 import com.lwg.challenge.feature.challenge.create.contract.selectableDatesFrom
 import com.lwg.challenge.utils.datetime.endOfDayText
 import com.lwg.challenge.utils.datetime.nowKst
@@ -44,11 +46,13 @@ import org.koin.core.annotation.InjectedParam
 class ChallengeCreateViewModel(
     @InjectedParam preselectedFriendId: Long?,
     friendsRepository: FriendsRepository,
+    private val userInfoRepository: UserInfoRepository,
     private val createChallengeUseCase: CreateChallengeUseCase,
     private val now: () -> LocalDateTime = ::nowKst,
 ) : ViewModel() {
 
     private val _friendListLoadFailed = MutableStateFlow(false)
+    private val _myPoints = MutableStateFlow<Long?>(null)
     private val _userInputForm = MutableStateFlow(
         now().date.let { today ->
             UserInputState(today = today, challengeDate = today, pendingPreselectedFriendId = preselectedFriendId)
@@ -67,9 +71,9 @@ class ChallengeCreateViewModel(
         .onEach { friends -> resolvePreselectedFriend(friends) }
 
     val uiState: TriggerStateFlow<ChallengeCreateUiState> =
-        combine(friendsFlow, _userInputForm, _friendListLoadFailed) { friends, form, friendListLoadFailed ->
-            form.toUiState(friends, friendListLoadFailed)
-        }.triggerStateIn(
+        combine(friendsFlow, _userInputForm, _friendListLoadFailed, _myPoints) { friends, form, friendListLoadFailed, myPoints ->
+            form.toUiState(friends, friendListLoadFailed, myPoints)
+        }.onStart { refreshMyPoints() }.triggerStateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(0),
             initialValue = ChallengeCreateUiState.Loading,
@@ -105,13 +109,9 @@ class ChallengeCreateViewModel(
         }
     }
 
-    fun selectRejectRule(rule: RejectRule) {
-        _userInputForm.update { it.copy(rejectRule = rule) }
-    }
-
     fun goToOathStep() {
         _userInputForm.update { form ->
-            if (form.step == ChallengeCreateStep.MISSION_INPUT && form.canProceedToOath) {
+            if (form.step == ChallengeCreateStep.MISSION_INPUT && form.canProceedToOath(_myPoints.value)) {
                 form.copy(step = ChallengeCreateStep.OATH)
             } else {
                 form
@@ -136,6 +136,14 @@ class ChallengeCreateViewModel(
 
     fun updatePenalty(value: String) {
         _userInputForm.update { it.copy(penalty = value.take(MAX_INPUT_LENGTH)) }
+    }
+
+    fun selectBetType(type: BetType) {
+        _userInputForm.update { it.copy(betType = type) }
+    }
+
+    fun updateBetPoint(value: String) {
+        _userInputForm.update { it.copy(betPointInput = sanitizePointInput(value)) }
     }
 
     fun selectChallengeDate(date: LocalDate) {
@@ -177,10 +185,9 @@ class ChallengeCreateViewModel(
                 input = ChallengeCreateInput(
                     opponentIds = form.selectedFriends.map { it.userId },
                     myMission = form.myMission.trim(),
-                    penalty = form.penalty.trim(),
+                    bet = form.bet,
                     challengeDate = form.challengeDate,
                     signature = form.signature,
-                    rejectRule = form.rejectRule,
                 ),
                 onSuccess = { navigateBack() },
                 onError = { message ->
@@ -194,8 +201,17 @@ class ChallengeCreateViewModel(
                         )
                     }
                     showMessage(message)
+                    // 잔액 부족 거부면 다른 기기에서 잔액이 바뀐 것이라 화면 잔액이 낡았다
+                    refreshMyPoints()
                 },
             )
+        }
+    }
+
+    // 잔액은 캐시하지 않는다. 실패하면 null 로 두고 상한 검사를 서버에 맡긴다
+    private fun refreshMyPoints() {
+        viewModelScope.launch {
+            userInfoRepository.getMyPoints(onError = {}).collect { points -> _myPoints.update { points } }
         }
     }
 
@@ -225,6 +241,7 @@ class ChallengeCreateViewModel(
     private fun UserInputState.toUiState(
         friends: List<Friend>,
         friendListLoadFailed: Boolean,
+        myPoints: Long?,
     ): ChallengeCreateUiState {
         // 대조 전에 아무도 안 고른 CTA 가 잠깐이라도 보이지 않게 한다
         if (pendingPreselectedFriendId != null) return ChallengeCreateUiState.Loading
@@ -242,16 +259,16 @@ class ChallengeCreateViewModel(
                 challengeDate = challengeDate,
                 today = today,
                 selectableDates = selectableDates,
-                invitedCount = selectedFriends.size,
-                rejectRule = rejectRule,
+                betType = betType,
+                betPointInput = betPointInput,
+                myPoints = myPoints,
             )
 
             ChallengeCreateStep.OATH -> ChallengeCreateUiState.Oath(
                 opponents = selectedFriends,
                 myMission = myMission,
-                penalty = penalty,
+                bet = bet,
                 deadlineText = endOfDayText(challengeDate),
-                rejectRule = rejectRule,
                 signature = signature,
                 isSubmitting = isSubmitting,
             )

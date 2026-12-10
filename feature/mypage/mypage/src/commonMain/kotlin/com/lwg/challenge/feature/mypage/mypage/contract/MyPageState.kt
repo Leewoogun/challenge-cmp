@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import com.lwg.challenge.domain.model.ThemeMode
 import com.lwg.challenge.domain.model.UserRecord
 import com.lwg.challenge.domain.model.user.UserInfo
+import com.lwg.challenge.ui.components.formatPoint
 import kotlin.math.floor
 
 @Stable
@@ -18,6 +19,7 @@ sealed interface MyPageUiState {
     data class Data(
         val record: UserRecord?,
         val userInfo: UserInfo? = null,
+        val myPoints: Long? = null,
         val isWithdrawing: Boolean = false,
         val themeMode: ThemeMode = ThemeMode.DARK,
     ) : MyPageUiState {
@@ -26,6 +28,8 @@ sealed interface MyPageUiState {
         val isLightThemeSelected: Boolean get() = themeMode == ThemeMode.LIGHT
 
         val isRecordMuted: Boolean get() = record?.isEmpty == true
+
+        val myPointsText: String get() = myPoints?.let(::formatPoint) ?: "—"
 
         /**
          * 랭킹 패율과 숫자가 갈리지 않게 분모에 무를 넣고 서버 `Math.round` 처럼 `floor(x + 0.5)` 로 반올림한다.

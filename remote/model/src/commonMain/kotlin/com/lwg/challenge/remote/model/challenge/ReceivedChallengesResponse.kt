@@ -25,7 +25,11 @@ data class ReceivedChallengesData(
 @Serializable
 data class ReceivedChallengeDto(
     val challengeId: Long = 0L,
-    val betContent: String = "",
+    val betType: BetTypeDto,
+    /** `TEXT` 면 non-null, `POINT` 면 null. */
+    val betContent: String? = null,
+    /** `POINT` 면 1인당 금액(1 이상), `TEXT` 면 null. */
+    val betPoint: Long? = null,
     /** "yyyy-MM-dd" (예: "2026-07-28"). 매핑하지 않고 버린다. */
     @Serializable(with = WireLocalDateSerializer::class)
     val challengeDate: LocalDate? = null,
@@ -39,7 +43,6 @@ data class ReceivedChallengeDto(
     val opponent: ReceivedChallengeOpponentDto,
     /** 나 포함, `REJECTED` 제외 인원. 1:1 = 2. */
     val participantCount: Int,
-    val rejectRule: RejectRuleDto,
     /** 신청자·나·`REJECTED` 를 뺀 다른 초대자. 1:1 = 빈 목록. */
     val members: List<MemberDto> = emptyList(),
 )

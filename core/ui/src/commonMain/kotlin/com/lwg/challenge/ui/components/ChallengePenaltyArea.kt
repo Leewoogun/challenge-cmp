@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,14 +19,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
+/** @param trailing 오른쪽 끝 값(보관함·홈 결과 카드의 `받은 포인트 +n`). 왼쪽 문구는 1줄 말줄임 */
 @Composable
 fun ChallengePenaltyArea(
     text: String,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val primary = ChallengeTheme.colorScheme.point
     Row(
@@ -52,8 +56,22 @@ fun ChallengePenaltyArea(
             text = text,
             style = ChallengeTheme.typography.medium12,
             color = primary,
+            maxLines = if (trailing != null) 1 else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (trailing != null) Modifier.weight(1f) else Modifier,
         )
+        trailing?.invoke()
     }
+}
+
+/** 띠 오른쪽 끝 `받은 포인트 +20,000`. 0 이면 보조색. */
+@Composable
+fun PayoutTrailing(payout: Long) {
+    Text(
+        text = "받은 포인트 ${payoutText(payout)}",
+        style = ChallengeTheme.typography.bold12,
+        color = if (payout > 0) ChallengeTheme.colorScheme.text.point else ChallengeTheme.colorScheme.text.secondary,
+    )
 }
 
 @ThemePreviews
@@ -66,6 +84,22 @@ private fun BetStripPreview() {
                 .padding(24.dp),
         ) {
             ChallengePenaltyArea(text = "내기: 커피 사기 ☕")
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BetStripPayoutPreview() {
+    ChallengeTheme {
+        Column(
+            modifier = Modifier
+                .background(ChallengeTheme.colorScheme.background.screen)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ChallengePenaltyArea(text = "내기: 10,000 포인트", trailing = { PayoutTrailing(payout = 20_000) })
+            ChallengePenaltyArea(text = "내기: 10,000 포인트", trailing = { PayoutTrailing(payout = 0) })
         }
     }
 }

@@ -27,16 +27,17 @@ import com.lwg.challenge.designsystem.components.button.IconTextButton
 import com.lwg.challenge.designsystem.components.button.IconTextButtonStyle
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeMember
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.ui.components.ChallengePenaltyArea
 import com.lwg.challenge.ui.components.ProfileImage
 import com.lwg.challenge.ui.components.card.component.MemberAvatar
 import com.lwg.challenge.ui.components.card.component.MemberAvatarDot
 import com.lwg.challenge.ui.components.card.component.MemberAvatarStackWithSummary
+import com.lwg.challenge.ui.components.text
 import kotlinx.datetime.LocalDateTime
 
 /**
@@ -103,7 +104,7 @@ internal fun ReceivedChallengeCard(
             }
 
             ChallengePenaltyArea(
-                text = "내기: ${challenge.penalty}",
+                text = "내기: ${challenge.bet.text}",
                 modifier = Modifier.padding(top = 10.dp),
             )
 
@@ -296,7 +297,6 @@ private fun ReceivedChallengeCardGroupPreview() {
             ReceivedChallengeCard(
                 challenge = previewReceivedChallenge(mission = "아침 6시 기상하기").copy(
                     participantCount = 4,
-                    rejectRule = RejectRule.CANCEL_ALL,
                     members = listOf(
                         previewMember(42L, "민수", ParticipantResponse.SIGNED),
                         previewMember(43L, "지연", ParticipantResponse.WAITING),
@@ -333,10 +333,9 @@ private fun previewReceivedChallenge(mission: String) = ReceivedChallenge(
         profileImageUrl = null,
         mission = mission,
     ),
-    penalty = "치킨 사기 🍗",
+    bet = Bet.Text("치킨 사기 🍗"),
     deadline = LocalDateTime.parse("2026-06-27T14:00:00"),
     createdAt = null,
     participantCount = 2,
-    rejectRule = RejectRule.CANCEL_ALL,
     members = emptyList(),
 )

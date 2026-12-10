@@ -1,12 +1,13 @@
 package com.lwg.challenge.feature.challenge.create
 
 import app.cash.turbine.test
-import com.lwg.challenge.domain.model.challenge.RejectRule
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
 import com.lwg.challenge.domain.usecase.CreateChallengeUseCase
+import com.lwg.challenge.feature.challenge.create.contract.BetType
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateModalEffect
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiEffect
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
@@ -35,6 +36,7 @@ class ChallengeCreateViewModelTest {
 
     private lateinit var fakeFriendsRepository: FakeFriendsRepository
     private lateinit var fakeChallengeRepository: FakeChallengeRepository
+    private lateinit var fakeUserInfoRepository: FakeUserInfoRepository
 
     // 자정 경계를 재현하려고 테스트 도중 바꾼다
     private var currentNow = LocalDateTime(2026, 11, 16, 12, 0, 0)
@@ -44,6 +46,7 @@ class ChallengeCreateViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakeFriendsRepository = FakeFriendsRepository()
         fakeChallengeRepository = FakeChallengeRepository()
+        fakeUserInfoRepository = FakeUserInfoRepository()
         currentNow = LocalDateTime(2026, 11, 16, 12, 0, 0)
     }
 
@@ -56,6 +59,7 @@ class ChallengeCreateViewModelTest {
         ChallengeCreateViewModel(
             preselectedFriendId = preselectedFriendId,
             friendsRepository = fakeFriendsRepository,
+            userInfoRepository = fakeUserInfoRepository,
             createChallengeUseCase = CreateChallengeUseCase(fakeChallengeRepository),
             now = { currentNow },
         )
@@ -408,41 +412,6 @@ class ChallengeCreateViewModelTest {
     }
 
     @Test
-    fun `거절 규칙은 친구를 2명 이상 골랐을 때만 보이고 기본값은 CANCEL_ALL 이다`() = runTest {
-        val viewModel = createViewModel()
-        subscribeUiState(viewModel)
-
-        viewModel.pickFriends(sampleFriend(1))
-        val single = viewModel.missionInput()
-        assertFalse(single.isRejectRuleVisible)
-        assertEquals(RejectRule.CANCEL_ALL, single.rejectRule)
-
-        viewModel.goToPreviousStep()
-        viewModel.pickFriends(sampleFriend(2))
-        assertTrue(viewModel.missionInput().isRejectRuleVisible)
-    }
-
-    @Test
-    fun `3명에서 1명으로 줄였다가 다시 늘리면 고른 거절 규칙이 복원된다`() = runTest {
-        val viewModel = createViewModel()
-        subscribeUiState(viewModel)
-        viewModel.pickFriends(sampleFriend(1), sampleFriend(2))
-        viewModel.selectRejectRule(RejectRule.CONTINUE)
-
-        viewModel.goToPreviousStep()
-        viewModel.pickFriends(sampleFriend(2))
-        val single = viewModel.missionInput()
-        assertFalse(single.isRejectRuleVisible)
-        assertEquals(RejectRule.CONTINUE, single.rejectRule)
-
-        viewModel.goToPreviousStep()
-        viewModel.pickFriends(sampleFriend(2))
-        val group = viewModel.missionInput()
-        assertTrue(group.isRejectRuleVisible)
-        assertEquals(RejectRule.CONTINUE, group.rejectRule)
-    }
-
-    @Test
     fun `맹세 단계는 1명이면 대결 상대 행이고 규칙 행이 없다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
@@ -459,7 +428,6 @@ class ChallengeCreateViewModelTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
         viewModel.pickFriends(sampleFriend(1, "민수"), sampleFriend(2, "지연"), sampleFriend(3, "현우"))
-        viewModel.selectRejectRule(RejectRule.CONTINUE)
         viewModel.updateMyMission("오늘 운동 1시간 하기")
         viewModel.updatePenalty("커피 사기")
         viewModel.goToOathStep()
@@ -468,44 +436,6 @@ class ChallengeCreateViewModelTest {
         assertEquals("함께하는 사람", state.partyLabel)
         assertEquals("민수·지연·현우", state.partyText)
         assertEquals("남은 사람끼리 진행", state.rejectRuleLabel)
-    }
-
-    @Test
-    fun `submit 은 고른 순서대로 opponentIds 를 보내고 고른 거절 규칙을 싣는다`() = runTest {
-        val viewModel = createViewModel()
-        subscribeUiState(viewModel)
-        viewModel.fillMissionAndGoToOath(listOf(sampleFriend(3), sampleFriend(1), sampleFriend(2)))
-        viewModel.goToPreviousStep()
-        viewModel.selectRejectRule(RejectRule.CONTINUE)
-        viewModel.goToOathStep()
-        viewModel.updateSignature(sampleSignature())
-
-        viewModel.submit()
-
-        val input = fakeChallengeRepository.createCalls.single()
-        assertEquals(listOf(3L, 1L, 2L), input.opponentIds)
-        assertEquals(RejectRule.CONTINUE, input.rejectRule)
-    }
-
-    @Test
-    fun `1명으로 줄여 숨겨진 거절 규칙도 기억된 값 그대로 보낸다`() = runTest {
-        val viewModel = createViewModel()
-        subscribeUiState(viewModel)
-        viewModel.pickFriends(sampleFriend(1), sampleFriend(2))
-        viewModel.selectRejectRule(RejectRule.CONTINUE)
-        viewModel.goToPreviousStep()
-        viewModel.toggleFriend(sampleFriend(2))
-        viewModel.goToMissionInputStep()
-        viewModel.updateMyMission("오늘 운동 1시간 하기")
-        viewModel.updatePenalty("커피 사기")
-        viewModel.goToOathStep()
-        viewModel.updateSignature(sampleSignature())
-
-        viewModel.submit()
-
-        val input = fakeChallengeRepository.createCalls.single()
-        assertEquals(listOf(1L), input.opponentIds)
-        assertEquals(RejectRule.CONTINUE, input.rejectRule)
     }
 
     @Test
@@ -692,9 +622,8 @@ class ChallengeCreateViewModelTest {
         assertEquals(1, fakeChallengeRepository.createCalls.size)
         val input = fakeChallengeRepository.createCalls.first()
         assertEquals(listOf(9L), input.opponentIds)
-        assertEquals(RejectRule.CANCEL_ALL, input.rejectRule)
         assertEquals("오늘 운동 1시간 하기", input.myMission)
-        assertEquals("커피 사기", input.penalty)
+        assertEquals(Bet.Text("커피 사기"), input.bet)
         assertEquals(LocalDate(2026, 12, 31), input.challengeDate)
         assertEquals(sampleSignature(), input.signature)
     }
@@ -720,7 +649,7 @@ class ChallengeCreateViewModelTest {
         val state = viewModel.oath()
         assertFalse(state.isSubmitting)
         assertEquals("오늘 운동 1시간 하기", state.myMission)
-        assertEquals("커피 사기", state.penalty)
+        assertEquals(Bet.Text("커피 사기"), state.bet)
     }
 
     @Test
@@ -753,5 +682,128 @@ class ChallengeCreateViewModelTest {
         viewModel.submit()
 
         assertEquals(1, fakeChallengeRepository.createCalls.size)
+    }
+
+    @Test
+    fun `submit 은 고른 순서대로 opponentIds 를 보낸다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.fillMissionAndGoToOath(listOf(sampleFriend(3), sampleFriend(1), sampleFriend(2)))
+        viewModel.updateSignature(sampleSignature())
+
+        viewModel.submit()
+
+        assertEquals(listOf(3L, 1L, 2L), fakeChallengeRepository.createCalls.single().opponentIds)
+    }
+
+    @Test
+    fun `내기 종류 기본값은 텍스트다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.pickFriends(sampleFriend(1))
+
+        assertEquals(BetType.TEXT, viewModel.missionInput().betType)
+    }
+
+    @Test
+    fun `포인트 입력은 숫자만 남기고 앞자리 0 을 지우고 9자리까지 받는다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.pickFriends(sampleFriend(1))
+        viewModel.selectBetType(BetType.POINT)
+
+        viewModel.updateBetPoint("0012,3a45 ")
+        assertEquals("12345", viewModel.missionInput().betPointInput)
+
+        viewModel.updateBetPoint("12345678901")
+        assertEquals("123456789", viewModel.missionInput().betPointInput)
+    }
+
+    @Test
+    fun `포인트 금액이 잔액 이하면 다음으로 넘어갈 수 있고 넘으면 막고 안내한다`() = runTest {
+        fakeUserInfoRepository.points = 5_000
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.pickFriends(sampleFriend(1))
+        viewModel.updateMyMission("오늘 운동 1시간 하기")
+        viewModel.selectBetType(BetType.POINT)
+
+        viewModel.updateBetPoint("5000")
+        assertTrue(viewModel.missionInput().canProceedToOath)
+        assertFalse(viewModel.missionInput().isPointOverBalance)
+
+        viewModel.updateBetPoint("5001")
+        val over = viewModel.missionInput()
+        assertFalse(over.canProceedToOath)
+        assertTrue(over.isPointOverBalance)
+        assertEquals("포인트가 부족해요. 내 포인트까지만 걸 수 있어요", over.pointHintText)
+
+        viewModel.goToOathStep()
+        assertIs<ChallengeCreateUiState.MissionInput>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun `포인트 금액이 비었거나 0 이면 안내 없이 비활성이다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.pickFriends(sampleFriend(1))
+        viewModel.updateMyMission("오늘 운동 1시간 하기")
+        viewModel.selectBetType(BetType.POINT)
+
+        assertFalse(viewModel.missionInput().canProceedToOath)
+        viewModel.updateBetPoint("0")
+        assertFalse(viewModel.missionInput().canProceedToOath)
+        assertFalse(viewModel.missionInput().isPointOverBalance)
+    }
+
+    @Test
+    fun `잔액 조회에 실패하면 잔액을 대시로 두고 금액이 1 이상이면 넘어간다`() = runTest {
+        fakeUserInfoRepository.points = null
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.pickFriends(sampleFriend(1))
+        viewModel.updateMyMission("오늘 운동 1시간 하기")
+        viewModel.selectBetType(BetType.POINT)
+        viewModel.updateBetPoint("99999999")
+
+        val state = viewModel.missionInput()
+        assertEquals("—", state.myPointsText)
+        assertTrue(state.canProceedToOath)
+    }
+
+    @Test
+    fun `내기 종류를 바꿔도 반대쪽 입력을 기억하고 고른 쪽만 보낸다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.pickFriends(sampleFriend(1))
+        viewModel.updateMyMission("오늘 운동 1시간 하기")
+        viewModel.updatePenalty("커피 사기")
+        viewModel.selectBetType(BetType.POINT)
+        viewModel.updateBetPoint("10000")
+        viewModel.selectBetType(BetType.TEXT)
+        assertEquals("커피 사기", viewModel.missionInput().penalty)
+        viewModel.selectBetType(BetType.POINT)
+        assertEquals("10000", viewModel.missionInput().betPointInput)
+
+        viewModel.goToOathStep()
+        assertEquals("1인당 10,000 포인트", viewModel.oath().betText)
+        viewModel.updateSignature(sampleSignature())
+        viewModel.submit()
+
+        assertEquals(Bet.Point(10_000), fakeChallengeRepository.createCalls.single().bet)
+    }
+
+    @Test
+    fun `신청에 실패하면 잔액을 다시 조회한다`() = runTest {
+        fakeChallengeRepository.createError = "포인트가 부족해요"
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.fillMissionAndGoToOath()
+        viewModel.updateSignature(sampleSignature())
+        val callsBeforeSubmit = fakeUserInfoRepository.getMyPointsCallCount
+
+        viewModel.submit()
+
+        assertEquals(callsBeforeSubmit + 1, fakeUserInfoRepository.getMyPointsCallCount)
     }
 }

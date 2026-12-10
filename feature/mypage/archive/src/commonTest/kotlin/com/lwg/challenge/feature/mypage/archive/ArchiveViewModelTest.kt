@@ -1,6 +1,7 @@
 package com.lwg.challenge.feature.mypage.archive
 
 import app.cash.turbine.test
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeHistory
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.HistoryParticipant
@@ -83,8 +84,9 @@ class ArchiveViewModelTest {
         challengeDate = challengeDate,
         myMission = "헬스장 가기",
         others = listOf(HistoryParticipant(nickname = opponentNickname, mission = "금주")),
-        bet = "치킨 한 마리",
+        bet = Bet.Text("치킨 한 마리"),
         myResult = ChallengeOutcome.WIN,
+        myPayout = null,
     )
 
     @Test
@@ -97,8 +99,9 @@ class ArchiveViewModelTest {
                 HistoryParticipant(nickname = "지연", mission = "책 30페이지"),
                 HistoryParticipant(nickname = "현우", mission = "러닝 5km"),
             ),
-            bet = "커피 사기",
+            bet = Bet.Text("커피 사기"),
             myResult = ChallengeOutcome.BOTH_LOSE,
+            myPayout = null,
         )
         fakeChallenge.histories = listOf(group, history(1L))
 

@@ -48,6 +48,7 @@ class MyPageViewModel(
         MyPageUiState.Data(
             record = data.record,
             userInfo = data.userInfo,
+            myPoints = data.myPoints,
             isWithdrawing = isWithdrawing,
             themeMode = themeMode,
         )

@@ -1,5 +1,6 @@
 package com.lwg.challenge.remote.model.friend
 
+import com.lwg.challenge.remote.model.challenge.BetTypeDto
 import com.lwg.challenge.remote.model.challenge.ParticipantResponseDto
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.SerializationException
@@ -22,8 +23,8 @@ class FriendRecordResponseTest {
           "friend":{"userId":42,"nickname":"수아","profileImageUrl":null},
           "score":{"myWins":2,"friendWins":1,"draws":1,"bothLose":1},
           "ongoing":[
-            {"challengeId":31,"status":"IN_PROGRESS","sentByMe":true,"deadline":"2026-11-21 00:00:00","myMission":"책 한 권 읽기","friendMission":"러닝 5km","bet":"커피 사기","participantCount":3,"myResponse":"SIGNED"},
-            {"challengeId":33,"status":"PENDING","sentByMe":false,"deadline":"2026-11-23 00:00:00","myMission":null,"friendMission":"물 2L 마시기","bet":"밥 사기","participantCount":2,"myResponse":"WAITING"}
+            {"challengeId":31,"status":"IN_PROGRESS","sentByMe":true,"deadline":"2026-11-21 00:00:00","myMission":"책 한 권 읽기","friendMission":"러닝 5km","betType":"TEXT","betContent":"커피 사기","participantCount":3,"myResponse":"SIGNED"},
+            {"challengeId":33,"status":"PENDING","sentByMe":false,"deadline":"2026-11-23 00:00:00","myMission":null,"friendMission":"물 2L 마시기","betType":"TEXT","betContent":"밥 사기","participantCount":2,"myResponse":"WAITING"}
           ]},
          "error":false,"code":200,"message":""}
     """.trimIndent()
@@ -62,7 +63,8 @@ class FriendRecordResponseTest {
         assertEquals(true, inProgress.sentByMe)
         assertEquals("책 한 권 읽기", inProgress.myMission)
         assertEquals("러닝 5km", inProgress.friendMission)
-        assertEquals("커피 사기", inProgress.bet)
+        assertEquals(BetTypeDto.TEXT, inProgress.betType)
+        assertEquals("커피 사기", inProgress.betContent)
         assertEquals(3, inProgress.participantCount)
         assertEquals(ParticipantResponseDto.SIGNED, inProgress.myResponse)
     }

@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.preview.ThemePreviews
@@ -81,6 +82,8 @@ fun ChallengeInputField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     focusRequester: FocusRequester? = null,
     onFocusChanged: (Boolean) -> Unit = {},
+    isError: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
     startContent: @Composable (() -> Unit)? = null,
     endContent: @Composable (() -> Unit)? = null,
 ) {
@@ -116,9 +119,10 @@ fun ChallengeInputField(
         ),
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
+        visualTransformation = visualTransformation,
         cursorBrush = SolidColor(ChallengeTheme.colorScheme.inputField.cursor),
         decorationBox = { innerTextField ->
-            InputFieldBox(focused = focused) {
+            InputFieldBox(focused = focused, isError = isError) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = if (alignTop) Alignment.Top else Alignment.CenterVertically,
@@ -156,6 +160,7 @@ fun ChallengeInputField(
 fun InputFieldBox(
     modifier: Modifier = Modifier,
     focused: Boolean = false,
+    isError: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
@@ -168,14 +173,18 @@ fun InputFieldBox(
                 shape = ChallengeInputFieldDefaults.Shape,
             )
             .then(
-                if (focused) {
-                    Modifier.border(
+                when {
+                    isError -> Modifier.border(
+                        width = ChallengeInputFieldDefaults.FocusBorderWidth,
+                        color = ChallengeTheme.colorScheme.error,
+                        shape = ChallengeInputFieldDefaults.Shape,
+                    )
+                    focused -> Modifier.border(
                         width = ChallengeInputFieldDefaults.FocusBorderWidth,
                         color = ChallengeTheme.colorScheme.inputField.focusedBorder,
                         shape = ChallengeInputFieldDefaults.Shape,
                     )
-                } else {
-                    Modifier
+                    else -> Modifier
                 },
             )
             .padding(
@@ -218,6 +227,24 @@ private fun ChallengeInputFieldFilledPreview() {
                 value = "커피 사기",
                 onValueChange = {},
                 placeholder = "예) 커피 사기",
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ChallengeInputFieldErrorPreview() {
+    ChallengeTheme {
+        Box(
+            modifier = Modifier
+                .background(ChallengeTheme.colorScheme.background.screen)
+                .padding(24.dp),
+        ) {
+            ChallengeInputField(
+                value = "50000",
+                onValueChange = {},
+                isError = true,
             )
         }
     }

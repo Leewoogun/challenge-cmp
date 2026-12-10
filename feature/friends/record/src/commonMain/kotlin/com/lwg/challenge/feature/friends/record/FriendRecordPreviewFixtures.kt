@@ -1,5 +1,6 @@
 package com.lwg.challenge.feature.friends.record
 
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.friend.FriendChallengeStatus
@@ -34,7 +35,7 @@ internal fun friendOngoingPreviewItem(
     deadline = deadline,
     myMission = myMission,
     friendMission = friendMission,
-    bet = bet,
+    bet = Bet.Text(bet),
     participantCount = participantCount,
     myResponse = myResponse,
 )
@@ -85,7 +86,7 @@ internal fun friendPastPreviewItem(
     challengeDate = challengeDate,
     myMission = "운동 1시간",
     friendMission = "책 30페이지",
-    bet = "커피 사기 ☕",
+    bet = Bet.Text("커피 사기 ☕"),
     myResult = myResult,
     participantCount = participantCount,
 )

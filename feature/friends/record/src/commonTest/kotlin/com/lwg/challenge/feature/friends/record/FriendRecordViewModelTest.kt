@@ -1,6 +1,7 @@
 package com.lwg.challenge.feature.friends.record
 
 import app.cash.turbine.test
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.friend.FriendChallengeStatus
@@ -86,7 +87,7 @@ class FriendRecordViewModelTest {
         deadline = LocalDateTime(2099, 1, 1, 0, 0),
         myMission = myMission,
         friendMission = friendMission,
-        bet = "커피 사기",
+        bet = Bet.Text("커피 사기"),
         participantCount = participantCount,
         myResponse = myResponse,
     )
@@ -100,7 +101,7 @@ class FriendRecordViewModelTest {
         challengeDate = LocalDate(2026, 11, 2),
         myMission = "운동 1시간",
         friendMission = "책 30페이지",
-        bet = "커피 사기",
+        bet = Bet.Text("커피 사기"),
         myResult = myResult,
         participantCount = participantCount,
     )

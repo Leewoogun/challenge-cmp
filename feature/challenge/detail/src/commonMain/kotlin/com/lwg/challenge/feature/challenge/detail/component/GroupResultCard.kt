@@ -35,12 +35,17 @@ import com.lwg.challenge.feature.challenge.detail.contract.NO_WINNER_BET_TEXT
 import com.lwg.challenge.ui.components.ChallengePenaltyArea
 import com.lwg.challenge.ui.components.challengeOutcomeVisualOf
 
-/** 그룹 판정 완료 — 이긴 사람 / 진 사람 칸 + 내기 방향 띠. 1:1 은 헤드라인이 같은 정보라 그리지 않는다. */
+/**
+ * 그룹 판정 완료 — 이긴 사람 / 진 사람 칸 + 내기 방향 띠. 1:1 은 헤드라인이 같은 정보라 그리지 않는다.
+ *
+ * @param payoutOf 포인트 내기에서 받은 사람 이름 옆 `+금액`. 사람마다 서버 값이라 한 숫자로 묶지 않는다
+ */
 @Composable
 internal fun GroupResultCard(
     result: GroupResult,
     nameOf: (ChallengeParticipant) -> String,
     modifier: Modifier = Modifier,
+    payoutOf: (ChallengeParticipant) -> String? = { null },
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -56,6 +61,7 @@ internal fun GroupResultCard(
                         outcome = ChallengeOutcome.WIN,
                         people = split.winners,
                         nameOf = nameOf,
+                        payoutOf = payoutOf,
                         modifier = Modifier.weight(1f),
                     )
                     OutcomeSection(
@@ -63,6 +69,7 @@ internal fun GroupResultCard(
                         outcome = ChallengeOutcome.LOSE,
                         people = split.losers,
                         nameOf = nameOf,
+                        payoutOf = payoutOf,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -73,8 +80,9 @@ internal fun GroupResultCard(
                         outcome = ChallengeOutcome.DRAW,
                         people = split.drawn,
                         nameOf = nameOf,
+                        payoutOf = payoutOf,
                     )
-                    ForfeitersSection(forfeiters = split.forfeiters, nameOf = nameOf)
+                    ForfeitersSection(forfeiters = split.forfeiters, nameOf = nameOf, payoutOf = payoutOf)
                 }
 
                 is GroupResultSplit.AllLose -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -83,8 +91,9 @@ internal fun GroupResultCard(
                         outcome = ChallengeOutcome.BOTH_LOSE,
                         people = split.losers,
                         nameOf = nameOf,
+                        payoutOf = payoutOf,
                     )
-                    ForfeitersSection(forfeiters = split.forfeiters, nameOf = nameOf)
+                    ForfeitersSection(forfeiters = split.forfeiters, nameOf = nameOf, payoutOf = payoutOf)
                 }
             }
 
@@ -99,6 +108,7 @@ internal fun GroupResultCard(
 private fun ForfeitersSection(
     forfeiters: List<ChallengeParticipant>,
     nameOf: (ChallengeParticipant) -> String,
+    payoutOf: (ChallengeParticipant) -> String?,
 ) {
     if (forfeiters.isEmpty()) return
     ResultSection(
@@ -107,6 +117,7 @@ private fun ForfeitersSection(
         accent = ChallengeTheme.colorScheme.error,
         people = forfeiters,
         nameOf = nameOf,
+        payoutOf = payoutOf,
     )
 }
 
@@ -116,6 +127,7 @@ private fun OutcomeSection(
     outcome: ChallengeOutcome,
     people: List<ChallengeParticipant>,
     nameOf: (ChallengeParticipant) -> String,
+    payoutOf: (ChallengeParticipant) -> String?,
     modifier: Modifier = Modifier,
 ) {
     val visual = challengeOutcomeVisualOf(outcome)
@@ -125,6 +137,7 @@ private fun OutcomeSection(
         accent = visual.accent,
         people = people,
         nameOf = nameOf,
+        payoutOf = payoutOf,
         modifier = modifier,
     )
 }
@@ -136,6 +149,7 @@ private fun ResultSection(
     accent: Color,
     people: List<ChallengeParticipant>,
     nameOf: (ChallengeParticipant) -> String,
+    payoutOf: (ChallengeParticipant) -> String?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -156,7 +170,7 @@ private fun ResultSection(
             )
         }
         VerticalSpacer(8.dp)
-        NameStack(people = people, nameOf = nameOf)
+        NameStack(people = people, nameOf = nameOf, payoutOf = payoutOf)
     }
 }
 
@@ -229,5 +243,24 @@ private fun GroupResultCardPreviewBox(content: @Composable () -> Unit) {
         ) {
             content()
         }
+    }
+}
+
+/** 포인트 내기 승패 갈림 — 받은 사람마다 서버 값 `+금액`, 띠는 판돈 문구. */
+@ThemePreviews
+@Composable
+private fun GroupResultCardPointPreview() {
+    GroupResultCardPreviewBox {
+        GroupResultCard(
+            result = GroupResult(
+                split = GroupResultSplit.WinLose(
+                    winners = listOf(previewPerson(1, "이우건", isMe = true), previewPerson(2, "민수"), previewPerson(3, "지연")),
+                    losers = listOf(previewPerson(4, "현우"), previewPerson(5, "소영", forfeited = true)),
+                ),
+                betDirectionText = "판돈 5,000 포인트를 나눠 가졌어요",
+            ),
+            nameOf = previewNameOf,
+            payoutOf = { if (it.isMe) "+1,668" else if (it.userId <= 3) "+1,666" else null },
+        )
     }
 }

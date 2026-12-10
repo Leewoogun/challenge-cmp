@@ -1,10 +1,12 @@
 package com.lwg.challenge.remote.mapper
 
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.friend.FriendChallengeStatus
 import com.lwg.challenge.domain.model.friend.FriendScore
 import com.lwg.challenge.domain.model.friend.UserBrief
+import com.lwg.challenge.remote.model.challenge.BetTypeDto
 import com.lwg.challenge.remote.model.challenge.ChallengeOutcomeDto
 import com.lwg.challenge.remote.model.challenge.ParticipantResponseDto
 import com.lwg.challenge.remote.model.friend.FriendChallengeStatusDto
@@ -32,7 +34,8 @@ class FriendRecordMappersTest {
         deadline = LocalDateTime(2026, 11, 23, 0, 0, 0),
         myMission = null,
         friendMission = "물 2L 마시기",
-        bet = "밥 사기",
+        betType = BetTypeDto.TEXT,
+        betContent = "밥 사기",
         participantCount = 2,
         myResponse = ParticipantResponseDto.WAITING,
     )
@@ -50,7 +53,8 @@ class FriendRecordMappersTest {
         challengeDate = LocalDate(2026, 11, 2),
         myMission = "운동 1시간",
         friendMission = "책 30페이지",
-        bet = "커피 사기",
+        betType = BetTypeDto.TEXT,
+        betContent = "커피 사기",
         myResult = myResult,
         participantCount = 2,
     )
@@ -73,7 +77,7 @@ class FriendRecordMappersTest {
         assertNull(ongoing.myMission)
         assertEquals("물 2L 마시기", ongoing.friendMission)
         assertEquals(LocalDateTime(2026, 11, 23, 0, 0, 0), ongoing.deadline)
-        assertEquals("밥 사기", ongoing.bet)
+        assertEquals(Bet.Text("밥 사기"), ongoing.bet)
         assertEquals(2, ongoing.participantCount)
         assertEquals(ParticipantResponse.WAITING, ongoing.myResponse)
     }
@@ -145,8 +149,36 @@ class FriendRecordMappersTest {
             assertEquals(LocalDate(2026, 11, 2), challengeDate)
             assertEquals("운동 1시간", myMission)
             assertEquals("책 30페이지", friendMission)
-            assertEquals("커피 사기", bet)
+            assertEquals(Bet.Text("커피 사기"), bet)
             assertEquals(ChallengeOutcome.WIN, myResult)
         }
+    }
+
+    @Test
+    fun `포인트 내기 진행 중·지난 챌린지는 Bet Point 로 매핑된다`() {
+        val ongoing = record(listOf(receivedPending.copy(betType = BetTypeDto.POINT, betContent = null, betPoint = 5_000)))
+            .toFriendRecord().ongoing.single()
+        val past = FriendChallengesResponse(
+            FriendChallengesData(
+                challenges = listOf(past(19L, ChallengeOutcomeDto.WIN).copy(betType = BetTypeDto.POINT, betContent = null, betPoint = 5_000)),
+            ),
+        ).toFriendChallengePage().challenges.single()
+
+        assertEquals(Bet.Point(5_000), ongoing.bet)
+        assertEquals(Bet.Point(5_000), past.bet)
+    }
+
+    @Test
+    fun `내기 필드 조합이 어긋난 진행 중·지난 항목은 제외된다`() {
+        val ongoing = record(listOf(receivedPending, receivedPending.copy(challengeId = 34L, betType = BetTypeDto.POINT)))
+            .toFriendRecord().ongoing
+        val page = FriendChallengesResponse(
+            FriendChallengesData(
+                challenges = listOf(past(19L, ChallengeOutcomeDto.WIN), past(17L, ChallengeOutcomeDto.LOSE).copy(betContent = null)),
+            ),
+        ).toFriendChallengePage()
+
+        assertEquals(listOf(33L), ongoing.map { it.challengeId })
+        assertEquals(listOf(19L), page.challenges.map { it.challengeId })
     }
 }

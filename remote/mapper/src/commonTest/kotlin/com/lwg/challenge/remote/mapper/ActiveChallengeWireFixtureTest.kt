@@ -2,6 +2,7 @@ package com.lwg.challenge.remote.mapper
 
 import com.lwg.challenge.domain.model.ActiveChallengeStatus
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeResponse
 import kotlinx.datetime.LocalDateTime
@@ -38,11 +39,11 @@ class ActiveChallengeWireFixtureTest {
     private val wireResponse =
         """{"data":{"activeChallenges":[
  {"challengeId":30,"status":"IN_PROGRESS","myResult":null,
-  "deadline":"2026-08-26 00:00:00","bet":"사진",
+  "deadline":"2026-08-26 00:00:00","betType":"TEXT","betContent":"사진",
   "me":{"mission":"책","verificationStatus":"VERIFIED"},
   "others":[{"userId":1,"nickname":"이우건","mission":"사진 테스크","verificationStatus":"VERIFIED","forfeited":false}]},
  {"challengeId":29,"status":"COMPLETED","myResult":"BOTH_LOSE",
-  "deadline":"2026-08-19 00:00:00","bet":"커피",
+  "deadline":"2026-08-19 00:00:00","betType":"TEXT","betContent":"커피",
   "me":{"mission":"인증22","verificationStatus":"FAILED"},
   "others":[{"userId":1,"nickname":"이우건","mission":"인증 테스트","verificationStatus":"FAILED","forfeited":false}]}
 ]},"error":false,"code":200,"message":""}"""
@@ -51,7 +52,7 @@ class ActiveChallengeWireFixtureTest {
     private val groupWireResponse =
         """{"data":{"activeChallenges":[
  {"challengeId":24,"status":"IN_PROGRESS","myResult":null,
-  "deadline":"2026-11-21 00:00:00","bet":"치킨 사기",
+  "deadline":"2026-11-21 00:00:00","betType":"TEXT","betContent":"치킨 사기",
   "me":{"mission":"운동 1시간","verificationStatus":"PENDING"},
   "others":[
     {"userId":42,"nickname":"민수","profileImageUrl":"https://cdn/u/42.jpg","mission":"책 30쪽","verificationStatus":"VERIFIED","forfeited":false},
@@ -102,7 +103,7 @@ class ActiveChallengeWireFixtureTest {
         assertEquals("이우건", other.nickname)
         assertEquals("사진 테스크", other.mission)
         assertEquals(VerificationStatus.VERIFIED, other.verificationStatus)
-        assertEquals("사진", challenge.penalty)
+        assertEquals(Bet.Text("사진"), challenge.bet)
     }
 
     @Test
@@ -145,7 +146,7 @@ class ActiveChallengeWireFixtureTest {
     fun `예전 opponent 단일 shape 이 오면 빈 값으로 넘어가지 않고 파싱이 실패한다`() {
         val legacyOpponent = """{"data":{"activeChallenges":[
  {"challengeId":30,"status":"IN_PROGRESS","myResult":null,
-  "deadline":"2026-08-26 00:00:00","bet":"사진",
+  "deadline":"2026-08-26 00:00:00","betType":"TEXT","betContent":"사진",
   "me":{"mission":"책","verificationStatus":"VERIFIED"},
   "opponent":{"nickname":"이우건","mission":"사진 테스크","verificationStatus":"VERIFIED"}}
 ]},"error":false,"code":200,"message":""}"""
@@ -161,7 +162,7 @@ class ActiveChallengeWireFixtureTest {
  {"challengeId":30,"status":"IN_PROGRESS","myResult":null,
   "myMission":"책","opponentNickname":"이우건","opponentMission":"사진 테스크",
   "deadline":"2026-08-26 00:00:00","myVerificationStatus":"VERIFIED",
-  "opponentVerificationStatus":"VERIFIED","bet":"사진"}
+  "opponentVerificationStatus":"VERIFIED","betType":"TEXT","betContent":"사진"}
 ]},"error":false,"code":200,"message":""}"""
 
         assertFailsWith<SerializationException> {

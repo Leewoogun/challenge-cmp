@@ -26,10 +26,17 @@ data class ChallengeDetailData(
     /** "yyyy-MM-dd HH:mm:ss" (KST). 포맷이 어긋나면 null. */
     @Serializable(with = WireLocalDateTimeSerializer::class)
     val deadline: LocalDateTime? = null,
-    val betContent: String = "",
-    val rejectRule: RejectRuleDto,
+    val betType: BetTypeDto,
+    /** `TEXT` 면 non-null, `POINT` 면 null. */
+    val betContent: String? = null,
+    /** `POINT` 면 1인당 금액(1 이상), `TEXT` 면 null. */
+    val betPoint: Long? = null,
+    /** `POINT` 면 지금 판돈, `TEXT` 면 null. */
+    val pot: Long? = null,
     /** 계약서 본문에 실린 거절 규칙 문장. 본문에 문장이 없으면 null. */
     val ruleSentence: String? = null,
+    /** 계약서 본문에 실린 정산 규칙 문장. `POINT` 면 non-null, `TEXT` 면 null. */
+    val settlementSentence: String? = null,
     val canStartNow: Boolean = false,
     /** 나 → 신청자 → 초대 순. 거절자 포함 전원이다. */
     val participants: List<ParticipantDto>,
@@ -58,6 +65,8 @@ data class ParticipantDto(
     val outcome: ChallengeOutcomeDto? = null,
     /** 인증 행이 있는 참가자만 non-null. */
     val verification: VerificationResultDto? = null,
+    /** 정산된 판의 `SIGNED` 는 non-null(0 포함). `TEXT`·정산 전·미서명은 null. */
+    val payout: Long? = null,
 )
 
 @Serializable

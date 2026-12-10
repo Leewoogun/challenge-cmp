@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.repository.ChallengeRepository
+import com.lwg.challenge.domain.repository.UserInfoRepository
 import com.lwg.challenge.feature.challenge.oath.contract.MAX_OATH_MISSION_LENGTH
 import com.lwg.challenge.feature.challenge.oath.contract.OathModalEffect
 import com.lwg.challenge.feature.challenge.oath.contract.OathUiEffect
@@ -34,12 +35,14 @@ private const val SUBMIT_SUCCESS_MESSAGE = "맹세가 완료됐어요 🔥"
 class OathViewModel(
     @InjectedParam private val challengeId: Long,
     private val challengeRepository: ChallengeRepository,
+    private val userInfoRepository: UserInfoRepository,
 ) : ViewModel() {
 
     // 조회 파이프라인 밖에 둬서 재조회해도 작성 중이던 미션·서명이 남는다.
     private val _myMission = MutableStateFlow("")
     private val _signature = MutableStateFlow(Signature.Empty)
     private val _isSubmitting = MutableStateFlow(false)
+    private val _myPoints = MutableStateFlow<Long?>(null)
 
     private val _modalEffect = MutableStateFlow<OathModalEffect>(OathModalEffect.Hidden)
     val modalEffect: StateFlow<OathModalEffect> = _modalEffect.asStateFlow()
@@ -87,6 +90,8 @@ class OathViewModel(
                     onError = { message ->
                         _isSubmitting.update { false }
                         showMessage(message)
+                        // 잔액 부족 거부면 다른 기기에서 잔액이 바뀐 것이라 화면 잔액이 낡았다
+                        refreshMyPoints()
                     },
                 )
             }
@@ -118,6 +123,7 @@ class OathViewModel(
 
     private fun oathFlow(): Flow<OathUiState> = channelFlow {
         uiState.withData<OathUiState.Error> { send(OathUiState.Loading) }
+        refreshMyPoints()
 
         challengeRepository.getChallengeDetail(
             challengeId = challengeId,
@@ -130,15 +136,23 @@ class OathViewModel(
             },
         ).collectLatest { detail ->
             val now = nowKst()
-            combine(_myMission, _signature, _isSubmitting) { myMission, signature, isSubmitting ->
+            combine(_myMission, _signature, _isSubmitting, _myPoints) { myMission, signature, isSubmitting, myPoints ->
                 OathUiState.Data(
                     detail = detail,
                     now = now,
                     myMission = myMission,
                     signature = signature,
                     isSubmitting = isSubmitting,
+                    myPoints = myPoints,
                 )
             }.collect(::send)
+        }
+    }
+
+    // 잔액은 캐시하지 않는다. 실패하면 null 로 두고 부족 판정을 서버(705)에 맡긴다
+    private fun refreshMyPoints() {
+        viewModelScope.launch {
+            userInfoRepository.getMyPoints(onError = {}).collect { points -> _myPoints.update { points } }
         }
     }
 

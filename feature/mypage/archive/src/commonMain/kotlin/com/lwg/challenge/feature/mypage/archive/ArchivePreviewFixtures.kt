@@ -1,5 +1,6 @@
 package com.lwg.challenge.feature.mypage.archive
 
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeHistory
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.HistoryParticipant
@@ -19,8 +20,9 @@ internal fun archivePreviewItem(
     challengeDate = challengeDate,
     myMission = myMission,
     others = listOf(HistoryParticipant(nickname = opponentNickname, mission = opponentMission)),
-    bet = bet,
+    bet = Bet.Text(bet),
     myResult = myResult,
+    myPayout = null,
 )
 
 /** 2026년 8월 한 달치. 결과 4종, 탈퇴한 상대, 말일(8/31) 건이 모두 들어 있다. */
@@ -42,8 +44,9 @@ internal val PreviewGroupArchiveHistories: List<ChallengeHistory> = listOf(
             HistoryParticipant(nickname = "지연", mission = "책 30페이지"),
             HistoryParticipant(nickname = "현우", mission = "러닝 5km"),
         ),
-        bet = "커피 사기 ☕",
+        bet = Bet.Text("커피 사기 ☕"),
         myResult = ChallengeOutcome.BOTH_LOSE,
+        myPayout = null,
     ),
     ChallengeHistory(
         challengeId = 12L,
@@ -55,8 +58,9 @@ internal val PreviewGroupArchiveHistories: List<ChallengeHistory> = listOf(
             HistoryParticipant(nickname = "현우", mission = "금주"),
             HistoryParticipant(nickname = "소영", mission = "야식 참기"),
         ),
-        bet = "치킨 사기 🍗",
+        bet = Bet.Text("치킨 사기 🍗"),
         myResult = ChallengeOutcome.WIN,
+        myPayout = null,
     ),
 )
 

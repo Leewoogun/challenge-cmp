@@ -26,13 +26,18 @@ import com.lwg.challenge.ui.components.ProfileImage
 
 private const val FORFEITED_TAG_TEXT = "기권"
 
-/** 아바타 32 + 이름을 줄바꿈하며 나열한다. 기권자는 아바타가 흐리고 이름 뒤에 `기권` 이 붙는다. */
+/**
+ * 아바타 32 + 이름을 줄바꿈하며 나열한다. 기권자는 아바타가 흐리고 이름 뒤에 `기권` 이 붙는다.
+ *
+ * @param payoutOf 이름(과 `기권`) 뒤에 붙는 받은 포인트. null 이면 붙이지 않는다
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NameStack(
     people: List<ChallengeParticipant>,
     nameOf: (ChallengeParticipant) -> String,
     modifier: Modifier = Modifier,
+    payoutOf: (ChallengeParticipant) -> String? = { null },
 ) {
     FlowRow(
         modifier = modifier,
@@ -61,6 +66,13 @@ internal fun NameStack(
                 )
                 if (participant.forfeited) {
                     ForfeitedTag()
+                }
+                payoutOf(participant)?.let { payout ->
+                    Text(
+                        text = payout,
+                        style = ChallengeTheme.typography.bold12,
+                        color = ChallengeTheme.colorScheme.text.point,
+                    )
                 }
             }
         }
@@ -109,6 +121,24 @@ private fun NameStackPreview() {
     }
 }
 
+@ThemePreviews
+@Composable
+private fun NameStackPayoutPreview() {
+    ChallengeTheme {
+        Box(
+            modifier = Modifier
+                .background(ChallengeTheme.colorScheme.background.screen)
+                .padding(24.dp),
+        ) {
+            NameStack(
+                people = listOf(previewPerson(1, "이우건", isMe = true), previewPerson(2, "민수")),
+                nameOf = { if (it.isMe) "나" else it.nickname },
+                payoutOf = { if (it.isMe) "+1,668" else "+1,666" },
+            )
+        }
+    }
+}
+
 internal fun previewPerson(
     userId: Long,
     nickname: String,
@@ -116,6 +146,7 @@ internal fun previewPerson(
     isChallenger: Boolean = false,
     response: ParticipantResponse = ParticipantResponse.SIGNED,
     forfeited: Boolean = false,
+    payout: Long? = null,
 ) = ChallengeParticipant(
     userId = userId,
     nickname = nickname,
@@ -129,4 +160,5 @@ internal fun previewPerson(
     forfeited = forfeited,
     outcome = null,
     verification = null,
+    payout = payout,
 )

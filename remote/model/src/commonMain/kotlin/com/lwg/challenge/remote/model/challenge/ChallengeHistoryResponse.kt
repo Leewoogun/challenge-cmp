@@ -38,9 +38,15 @@ data class ChallengeHistoryDto(
     val myMission: String = "",
     /** `SIGNED` 인 나머지 전원. 1:1 은 1명. */
     val others: List<ChallengeHistoryOtherDto>,
-    val bet: String = "",
+    val betType: BetTypeDto,
+    /** `TEXT` 면 non-null, `POINT` 면 null. */
+    val betContent: String? = null,
+    /** `POINT` 면 1인당 금액(1 이상), `TEXT` 면 null. */
+    val betPoint: Long? = null,
     /** **이미 내 시점**으로 뒤집혀 온다 — 역할(challenger/opponent) 기준 원본은 이 응답에 없다. */
     val myResult: ChallengeOutcomeDto,
+    /** 내가 받은 포인트(0 포함). `TEXT` 면 null. */
+    val myPayout: Long? = null,
 )
 
 @Serializable

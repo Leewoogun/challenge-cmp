@@ -2,12 +2,12 @@ package com.lwg.challenge.feature.challenge.detail
 
 import androidx.lifecycle.ViewModelStore
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.Contract
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.challenge.SignatureSlotState
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
@@ -145,17 +145,19 @@ class ChallengeDetailViewModelTest {
         participants: List<ChallengeParticipant> = listOf(me(), opponent()),
         ruleSentence: String? = null,
         contract: Contract? = Contract(content = "영혼의 맹세", isFinalized = true),
-        rejectRule: RejectRule = RejectRule.CANCEL_ALL,
         canStartNow: Boolean = false,
-        betContent: String = "커피 사기",
+        bet: Bet = Bet.Text("커피 사기"),
+        pot: Long? = null,
+        settlementSentence: String? = null,
     ) = ChallengeDetail(
         challengeId = CHALLENGE_ID,
         status = status,
         challengeDate = challengeDate,
         deadline = deadline,
-        betContent = betContent,
-        rejectRule = rejectRule,
+        bet = bet,
+        pot = pot,
         ruleSentence = ruleSentence,
+        settlementSentence = settlementSentence,
         canStartNow = canStartNow,
         participants = participants,
         contract = contract,
@@ -173,6 +175,7 @@ class ChallengeDetailViewModelTest {
         forfeited: Boolean = false,
         outcome: ChallengeOutcome? = null,
         verification: VerificationResult? = verification(),
+        payout: Long? = null,
     ) = ChallengeParticipant(
         userId = userId,
         nickname = nickname,
@@ -186,6 +189,7 @@ class ChallengeDetailViewModelTest {
         forfeited = forfeited,
         outcome = outcome,
         verification = verification,
+        payout = payout,
     )
 
     private fun me(
@@ -298,7 +302,7 @@ class ChallengeDetailViewModelTest {
 
         assertEquals(1, fakeChallengeRepository.detailCallCount)
         val state = viewModel.data()
-        assertEquals("커피 사기", state.detail.betContent)
+        assertEquals(Bet.Text("커피 사기"), state.detail.bet)
         assertEquals(MY_LABEL, state.displayNameOf(state.me))
         assertEquals(OPPONENT_NICKNAME, state.versusOpponent.nickname)
     }
@@ -434,7 +438,7 @@ class ChallengeDetailViewModelTest {
         assertNull(state.detail.contract, "없는 맹세를 서명 대기로 그리지 않도록 묶음 자체가 없어야 한다")
         assertEquals(MY_MISSION, state.me.mission)
         assertEquals(OPPONENT_MISSION, state.versusOpponent.mission)
-        assertEquals("커피 사기", state.detail.betContent)
+        assertEquals(Bet.Text("커피 사기"), state.detail.bet)
     }
 
     // endregion
@@ -1192,12 +1196,10 @@ class ChallengeDetailViewModelTest {
 
     private fun pendingDetail(
         participants: List<ChallengeParticipant> = challengerRoster(),
-        rejectRule: RejectRule = RejectRule.CONTINUE,
         canStartNow: Boolean = false,
     ) = sampleDetail(
         status = "PENDING",
         participants = participants,
-        rejectRule = rejectRule,
         canStartNow = canStartNow,
         contract = Contract(content = "영혼의 맹세", isFinalized = false),
     )
@@ -1285,20 +1287,7 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `파기 규칙이면 남은 대기 인원으로 시작 조건을 말한다`() = runTest {
-        fakeChallengeRepository.detail = pendingDetail(
-            participants = listOf(meAsChallenger(), signedInvitee(3, "민수"), waitingParticipant(4, "지연"), waitingParticipant(5, "현우")),
-            rejectRule = RejectRule.CANCEL_ALL,
-        )
-
-        val state = createViewModel().data()
-
-        assertEquals("거절 시 · 한 명이라도 거절하면 파기", state.rejectRuleText)
-        assertEquals("2명이 더 수락하면 시작돼요. 한 명이라도 거절하면 파기돼요.", state.startConditionText)
-    }
-
-    @Test
-    fun `남은 사람끼리 규칙에서 내가 신청자면 지금 시작할 수도 있다고 말한다`() = runTest {
+    fun `내가 신청자면 지금 시작할 수도 있다고 말한다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail()
 
         val state = createViewModel().data()
@@ -1308,7 +1297,7 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `남은 사람끼리 규칙에서 내가 수락자면 신청자 이름으로 말한다`() = runTest {
+    fun `내가 수락자면 신청자 이름으로 말한다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail(
             participants = listOf(me(verification = null), opponent(verification = null), waitingParticipant(3, "지연")),
         )
@@ -1320,17 +1309,17 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `1대1 보낸 도전장은 파기 문구로 상대 1명을 기다린다`() = runTest {
+    fun `1대1 보낸 도전장도 그룹과 같은 규칙과 시작 조건 문구를 쓴다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail(
             participants = listOf(meAsChallenger(), waitingParticipant(OPPONENT_USER_ID, OPPONENT_NICKNAME)),
-            rejectRule = RejectRule.CANCEL_ALL,
         )
 
         val state = createViewModel().data()
 
         assertTrue(state.isPending)
         assertEquals("1/2명 서명", state.participationCountText)
-        assertEquals("1명이 더 수락하면 시작돼요. 한 명이라도 거절하면 파기돼요.", state.startConditionText)
+        assertEquals("거절 시 · 남은 사람끼리 진행", state.rejectRuleText)
+        assertEquals(START_CONDITION_CHALLENGER_TEXT, state.startConditionText)
     }
 
     // endregion
@@ -1356,7 +1345,6 @@ class ChallengeDetailViewModelTest {
     fun `조건과 어긋나 보여도 canStartNow 가 참이면 바를 그린다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail(
             participants = listOf(me(verification = null), opponent(verification = null), waitingParticipant(3, "지연")),
-            rejectRule = RejectRule.CANCEL_ALL,
             canStartNow = true,
         )
 
@@ -1465,12 +1453,117 @@ class ChallengeDetailViewModelTest {
 
     // endregion
 
+    // region 포인트 내기
+
+    @Test
+    fun `포인트 내기 계약서는 1인당 금액과 판돈과 정산 문장을 그린다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000), pot = 20_000, settlementSentence = "정산 문장")
+
+        val state = createViewModel().data()
+
+        assertEquals("1인당 10,000 포인트", state.betText)
+        assertEquals("판돈", state.potLabelText)
+        assertEquals("20,000 포인트", state.potText)
+        assertEquals("정산 문장", state.detail.settlementSentence)
+    }
+
+    @Test
+    fun `시작 대기 판돈 라벨은 서명한 사람 몫이라고 말한다`() = runTest {
+        fakeChallengeRepository.detail = pendingDetail().copy(bet = Bet.Point(10_000), pot = 20_000)
+
+        assertEquals("지금 판돈 · 서명한 사람 몫", createViewModel().data().potLabelText)
+    }
+
+    @Test
+    fun `텍스트 내기는 판돈과 받은 포인트가 없다`() = runTest {
+        val state = createViewModel().data()
+
+        assertEquals("커피 사기", state.betText)
+        assertNull(state.potText)
+        assertNull(state.myPayoutText)
+    }
+
+    @Test
+    fun `정산 후 내가 받은 포인트는 양수면 부호를 붙이고 0 은 그대로다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            status = "COMPLETED",
+            bet = Bet.Point(10_000),
+            pot = 20_000,
+            participants = listOf(me(outcome = ChallengeOutcome.WIN).copy(payout = 20_000), opponent().copy(payout = 0)),
+        )
+        val winner = createViewModel().data()
+        assertEquals("+20,000", winner.myPayoutText)
+        assertTrue(winner.isMyPayoutPositive)
+
+        fakeChallengeRepository.detail = sampleDetail(
+            status = "COMPLETED",
+            bet = Bet.Point(10_000),
+            pot = 20_000,
+            participants = listOf(me(outcome = ChallengeOutcome.LOSE).copy(payout = 0), opponent().copy(payout = 20_000)),
+        )
+        val loser = createViewModel().data()
+        assertEquals("0", loser.myPayoutText)
+        assertFalse(loser.isMyPayoutPositive)
+    }
+
+    @Test
+    fun `포인트 내기 기권 다이얼로그는 돌려받지 못한다는 문장을 덧붙인다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000), pot = 20_000)
+
+        assertEquals(
+            "$FORFEIT_DIALOG_MESSAGE 걸었던 포인트는 돌려받지 못해요.",
+            createViewModel().data().forfeitDialogMessage,
+        )
+    }
+
+    @Test
+    fun `포인트 그룹 결과는 받은 사람마다 서버 금액을 붙이고 띠는 판돈을 나눴다고 말한다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            status = "COMPLETED",
+            bet = Bet.Point(1_000),
+            pot = 5_000,
+            participants = listOf(
+                me(outcome = ChallengeOutcome.WIN).copy(payout = 1_668),
+                opponent().copy(outcome = ChallengeOutcome.WIN, payout = 1_666),
+                participant(userId = 3, nickname = "소영", outcome = ChallengeOutcome.WIN, payout = 1_666),
+                participant(userId = 4, nickname = "현우", outcome = ChallengeOutcome.LOSE, payout = 0),
+                participant(userId = 5, nickname = "태호", outcome = ChallengeOutcome.LOSE, forfeited = true, payout = 0),
+            ),
+        )
+
+        val state = createViewModel().data()
+
+        assertEquals("판돈 5,000 포인트를 나눠 가졌어요", state.groupResult?.betDirectionText)
+        assertEquals(
+            listOf("+1,668", "+1,666", "+1,666", null, null),
+            state.parties.map(state::groupPayoutTextOf),
+        )
+    }
+
+    @Test
+    fun `포인트 그룹 결과에 받은 사람이 없으면 판돈이 사라졌다고 말한다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            status = "COMPLETED",
+            bet = Bet.Point(10_000),
+            pot = 30_000,
+            participants = listOf(
+                me(outcome = ChallengeOutcome.BOTH_LOSE).copy(payout = 0),
+                opponent().copy(outcome = ChallengeOutcome.BOTH_LOSE, payout = 0),
+                participant(userId = 3, nickname = "소영", outcome = ChallengeOutcome.BOTH_LOSE, payout = 0),
+            ),
+        )
+
+        assertEquals("받을 사람이 없어 판돈 30,000 포인트가 사라졌어요", createViewModel().data().groupResult?.betDirectionText)
+    }
+
+    // endregion
+
     // region 그룹 결과
 
     private fun completedGroupDetail(participants: List<ChallengeParticipant>) = sampleDetail(
         status = "COMPLETED",
         participants = participants,
-        betContent = "치킨 사기",
+        bet = Bet.Text("치킨 사기"),
     )
 
     @Test

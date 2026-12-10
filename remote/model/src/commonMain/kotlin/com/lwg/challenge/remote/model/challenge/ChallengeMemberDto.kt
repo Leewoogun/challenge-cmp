@@ -20,10 +20,3 @@ enum class ParticipantResponseDto {
     WAITING,
     REJECTED,
 }
-
-/** 거절 규칙. 계약상 닫힌 집합이다. */
-@Serializable
-enum class RejectRuleDto {
-    CANCEL_ALL,
-    CONTINUE,
-}

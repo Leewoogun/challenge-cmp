@@ -15,11 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeMember
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.UserRecord
 import com.lwg.challenge.feature.home.contract.HomeUiState
 import com.lwg.challenge.ui.components.card.component.MemberAvatar
@@ -129,11 +129,10 @@ private fun previewState(): HomeUiState.Data {
                 profileImageUrl = null,
                 mission = "아침 6시 기상하기",
             ),
-            penalty = "치킨 사기 🍗",
+            bet = Bet.Text("치킨 사기 🍗"),
             deadline = LocalDateTime.parse("2026-06-27T14:00:00"),
             createdAt = LocalDateTime.parse("2026-06-27T08:00:00"),
             participantCount = 4,
-            rejectRule = RejectRule.CANCEL_ALL,
             members = listOf(
                 ChallengeMember(42L, "민수", null, isChallenger = false, response = ParticipantResponse.SIGNED),
                 ChallengeMember(43L, "지연", null, isChallenger = false, response = ParticipantResponse.WAITING),
@@ -147,11 +146,10 @@ private fun previewState(): HomeUiState.Data {
                 profileImageUrl = null,
                 mission = "10000보 걷기",
             ),
-            penalty = "커피 사기 ☕",
+            bet = Bet.Text("커피 사기 ☕"),
             deadline = LocalDateTime.parse("2026-06-27T09:42:00"),
             createdAt = LocalDateTime.parse("2026-06-27T07:00:00"),
             participantCount = 2,
-            rejectRule = RejectRule.CANCEL_ALL,
             members = emptyList(),
         ),
     )

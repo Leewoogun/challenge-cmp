@@ -1,15 +1,15 @@
 package com.lwg.challenge.remote.mapper
 
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeMember
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
-import com.lwg.challenge.domain.model.challenge.RejectRule
+import com.lwg.challenge.remote.model.challenge.BetTypeDto
 import com.lwg.challenge.remote.model.challenge.MemberDto
 import com.lwg.challenge.remote.model.challenge.ParticipantResponseDto
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengeDto
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengeOpponentDto
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengesData
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengesResponse
-import com.lwg.challenge.remote.model.challenge.RejectRuleDto
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.json.Json
@@ -21,6 +21,7 @@ class ChallengeMappersTest {
 
     private val dto = ReceivedChallengeDto(
         challengeId = 7L,
+        betType = BetTypeDto.TEXT,
         betContent = "커피 사기",
         challengeDate = LocalDate(2026, 7, 28),
         deadline = LocalDateTime(2026, 7, 28, 15, 4, 5),
@@ -32,7 +33,6 @@ class ChallengeMappersTest {
             mission = "오늘 운동 1시간 하기",
         ),
         participantCount = 2,
-        rejectRule = RejectRuleDto.CANCEL_ALL,
         members = emptyList(),
     )
 
@@ -47,11 +47,10 @@ class ChallengeMappersTest {
     // api-contract §9 — 4명 그룹에 초대받은 나. 신청자는 opponent, 다른 초대자 둘이 members 다.
     private val groupWire = """
         {"error":false,"code":200,"message":"","data":{"challenges":[
-          {"challengeId":24,"betContent":"치킨 사기","challengeDate":"2026-11-20",
+          {"challengeId":24,"betType":"TEXT","betContent":"치킨 사기","challengeDate":"2026-11-20",
            "deadline":"2026-11-21 00:00:00","createdAt":"2026-11-18 10:00:00",
            "opponent":{"id":1,"nickname":"우건","profileImageUrl":null,"mission":"운동 1시간"},
-           "participantCount":4,"rejectRule":"CONTINUE",
-           "members":[
+           "participantCount":4,"members":[
              {"userId":42,"nickname":"민수","profileImageUrl":"https://cdn/u/42.jpg","isChallenger":false,"response":"SIGNED"},
              {"userId":43,"nickname":"지연","profileImageUrl":null,"isChallenger":false,"response":"WAITING"}
            ]}
@@ -72,11 +71,10 @@ class ChallengeMappersTest {
         assertEquals("민수", challenge.opponent.nickname)
         assertEquals("https://example.com/profile.jpg", challenge.opponent.profileImageUrl)
         assertEquals("오늘 운동 1시간 하기", challenge.opponent.mission)
-        assertEquals("커피 사기", challenge.penalty)
+        assertEquals(Bet.Text("커피 사기"), challenge.bet)
         assertEquals(LocalDateTime(2026, 7, 28, 15, 4, 5), challenge.deadline)
         assertEquals(LocalDateTime(2026, 7, 28, 2, 11, 0), challenge.createdAt)
         assertEquals(2, challenge.participantCount)
-        assertEquals(RejectRule.CANCEL_ALL, challenge.rejectRule)
         assertEquals(emptyList(), challenge.members)
     }
 
@@ -94,12 +92,11 @@ class ChallengeMappersTest {
     }
 
     @Test
-    fun `그룹 원문이 participantCount 와 rejectRule 과 members 로 도메인까지 온다`() {
+    fun `그룹 원문이 participantCount 와 members 로 도메인까지 온다`() {
         val challenge = json.decodeFromString<ReceivedChallengesResponse>(groupWire).toReceivedChallenges().items.single()
 
         assertEquals(1L, challenge.opponent.id)
         assertEquals(4, challenge.participantCount)
-        assertEquals(RejectRule.CONTINUE, challenge.rejectRule)
         assertEquals(
             listOf(
                 ChallengeMember(42L, "민수", "https://cdn/u/42.jpg", isChallenger = false, response = ParticipantResponse.SIGNED),
@@ -148,5 +145,20 @@ class ChallengeMappersTest {
 
         assertEquals(emptyList(), result.items)
         assertEquals(0, result.droppedCount)
+    }
+
+    @Test
+    fun `포인트 내기 받은 도전장 - Bet Point 로 매핑`() {
+        val point = dto.copy(betType = BetTypeDto.POINT, betContent = null, betPoint = 10_000)
+
+        assertEquals(Bet.Point(10_000), response(point).toReceivedChallenges().items.single().bet)
+    }
+
+    @Test
+    fun `내기 필드 조합이 어긋난 항목 - 제외되고 droppedCount 1`() {
+        val result = response(dto, dto.copy(challengeId = 8L, betContent = null)).toReceivedChallenges()
+
+        assertEquals(listOf(7L), result.items.map { it.challengeId })
+        assertEquals(1, result.droppedCount)
     }
 }

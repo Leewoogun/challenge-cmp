@@ -1,17 +1,6 @@
 package com.lwg.challenge.domain.model.challenge
 
 /**
- * 거절 규칙.
- *
- * - [CANCEL_ALL] : 한 명이라도 거절하면 파기 (기본)
- * - [CONTINUE] : 남은 사람끼리 진행 (최소 2명)
- */
-enum class RejectRule {
-    CANCEL_ALL,
-    CONTINUE,
-}
-
-/**
  * 참가자 응답. 계약 당사자는 [SIGNED] 인 사람뿐이다.
  *
  * - [SIGNED] : 수락 = 서명 완료. 신청자는 항상 [SIGNED]

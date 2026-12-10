@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 class FcmTokenRepositoryImplTest {
 
     @Test
-    fun `성공 - onSuccess 1회 호출, 원격 1회 호출, 토큰 그대로 전달`() = runTest {
+    fun `성공 - onSuccess 1회 호출 · 원격 1회 호출 · 토큰 그대로 전달`() = runTest {
         val remote = FakeFcmTokenRemoteDataSource(succeeds = true)
         val repository = FcmTokenRepositoryImpl(remote)
 
@@ -27,7 +27,7 @@ class FcmTokenRepositoryImplTest {
     }
 
     @Test
-    fun `실패 - onError 1회 호출, onSuccess 0회 호출`() = runTest {
+    fun `실패 - onError 1회 호출 · onSuccess 0회 호출`() = runTest {
         val remote = FakeFcmTokenRemoteDataSource(succeeds = false, errorMessage = "Unauthorized")
         val repository = FcmTokenRepositoryImpl(remote)
 
@@ -46,7 +46,7 @@ class FcmTokenRepositoryImplTest {
 
     /** 계약 §1 - 로그인 직후와 onNewToken 양쪽에서 부르므로 같은 토큰 중복 호출이 정상 경로다. */
     @Test
-    fun `같은 토큰 2회 호출 - 매번 onSuccess, 원격 2회 호출`() = runTest {
+    fun `같은 토큰 2회 호출 - 매번 onSuccess · 원격 2회 호출`() = runTest {
         val remote = FakeFcmTokenRemoteDataSource(succeeds = true)
         val repository = FcmTokenRepositoryImpl(remote)
 

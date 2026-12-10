@@ -28,24 +28,58 @@ class ChallengeCardInfoTest {
         forfeited = forfeited,
     )
 
-    private fun active(others: List<OtherChallengeInfo>) = ActiveChallenge(
+    private fun active(
+        others: List<OtherChallengeInfo>,
+        bet: Bet = Bet.Text("치킨 사기"),
+        myPayout: Long? = null,
+    ) = ActiveChallenge(
         challengeId = 1L,
         me = MyChallengeInfo(mission = "운동 1시간", verificationStatus = VerificationStatus.PENDING),
         others = others,
         deadline = LocalDateTime(2026, 11, 21, 0, 0),
-        penalty = "치킨 사기",
+        bet = bet,
         status = ActiveChallengeStatus.IN_PROGRESS,
         outcome = null,
+        myPayout = myPayout,
     )
 
-    private fun history(nicknames: List<String>) = ChallengeHistory(
+    private fun history(
+        nicknames: List<String>,
+        bet: Bet = Bet.Text("치킨 사기"),
+        myPayout: Long? = null,
+    ) = ChallengeHistory(
         challengeId = 1L,
         challengeDate = LocalDate(2026, 8, 21),
         myMission = "운동 1시간",
         others = nicknames.map { HistoryParticipant(nickname = it, mission = "$it 미션") },
-        bet = "치킨 사기",
+        bet = bet,
         myResult = ChallengeOutcome.BOTH_LOSE,
+        myPayout = myPayout,
     )
+
+    @Test
+    fun `홈 카드는 내기와 받은 포인트를 그대로 싣는다`() {
+        val info = ChallengeCardInfo(active(listOf(other("민수")), bet = Bet.Point(10_000), myPayout = 20_000))
+
+        assertEquals(Bet.Point(10_000), info.bet)
+        assertEquals(20_000L, info.myPayout)
+    }
+
+    @Test
+    fun `보관함 카드는 내기와 받은 포인트를 그대로 싣는다`() {
+        val info = ChallengeCardInfo(history(listOf("민수"), bet = Bet.Point(10_000), myPayout = 0))
+
+        assertEquals(Bet.Point(10_000), info.bet)
+        assertEquals(0L, info.myPayout)
+    }
+
+    @Test
+    fun `텍스트 내기 카드는 받은 포인트가 null 이다`() {
+        val info = ChallengeCardInfo(history(listOf("민수")))
+
+        assertEquals(Bet.Text("치킨 사기"), info.bet)
+        assertNull(info.myPayout)
+    }
 
     @Test
     fun `1대1 홈 카드는 그룹이 아니며 외 n명이 붙지 않는다`() {

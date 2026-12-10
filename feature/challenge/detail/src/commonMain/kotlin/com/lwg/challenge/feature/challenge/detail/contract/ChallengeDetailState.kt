@@ -3,12 +3,15 @@ package com.lwg.challenge.feature.challenge.detail.contract
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
-import com.lwg.challenge.domain.model.challenge.RejectRule
-import com.lwg.challenge.ui.components.label
+import com.lwg.challenge.ui.components.REJECT_RULE_TEXT
+import com.lwg.challenge.ui.components.contractText
+import com.lwg.challenge.ui.components.formatPoint
+import com.lwg.challenge.ui.components.payoutText
 import com.lwg.challenge.utils.datetime.deadlineAbsoluteText
 import kotlinx.datetime.LocalDateTime
 
@@ -34,6 +37,9 @@ internal const val FORFEIT_DIALOG_TITLE = "정말 기권하시겠어요?"
 /** 기권 취소 기능이 없으므로 되돌릴 수 없다는 것을 반드시 말한다. */
 internal const val FORFEIT_DIALOG_MESSAGE = "기권하면 이 챌린지는 바로 끝나고, 상대가 승리합니다. 되돌릴 수 없어요."
 
+/** 기권자 몫은 돌려받지 못한다(P10). 누르는 순간에 다시 말해 준다. */
+internal const val FORFEIT_POINT_SUFFIX = " 걸었던 포인트는 돌려받지 못해요."
+
 internal const val FORFEIT_CONFIRM_LABEL = "기권하기"
 
 internal const val FORFEIT_ENTRY_TEXT = "기권하기"
@@ -46,8 +52,6 @@ internal const val FORFEIT_BY_OTHER_SUFFIX = "님이 기권했어요"
 internal const val VERIFICATION_REJECTED_PREFIX = "인증이 인정되지 않았어요: "
 
 internal const val REJECT_RULE_PREFIX = "거절 시 · "
-
-internal const val START_CONDITION_CANCEL_ALL_SUFFIX = "명이 더 수락하면 시작돼요. 한 명이라도 거절하면 파기돼요."
 
 internal const val START_CONDITION_CHALLENGER_TEXT = "모두 응답하면 시작돼요. 기다리지 않고 지금 시작할 수도 있어요."
 
@@ -93,12 +97,28 @@ sealed interface ChallengeDetailUiState {
         /** 판정 결과의 표시 분류일 뿐 판정이 아니다 — 서버 `outcome` 만 본다. */
         val groupResult: GroupResult? =
             if (isGroupLayoutOf(parties) && detail.status == STATUS_COMPLETED && detail.me.outcome != null) {
-                groupResultOf(parties, detail.betContent)
+                groupResultOf(parties, detail.bet, detail.pot)
             } else {
                 null
             }
 
         val isGroupLayout: Boolean get() = isGroupLayoutOf(parties)
+
+        val betText: String get() = detail.bet.contractText
+
+        /** 시작 대기엔 서명이 늘수록 커지는 값이라 라벨이 그 뜻을 말한다. */
+        val potLabelText: String get() = if (isPending) "지금 판돈 · 서명한 사람 몫" else "판돈"
+
+        val potText: String? get() = detail.pot?.let { "${formatPoint(it)} 포인트" }
+
+        /** 정산 후에만 non-null. 진 사람에게 잃은 액수를 쓰지 않는다 — 건 포인트는 서명 때 이미 빠졌다. */
+        val myPayoutText: String? get() = me.payout?.let(::payoutText)
+
+        val isMyPayoutPositive: Boolean get() = (me.payout ?: 0) > 0
+
+        /** 받은 사람만 이름 옆에 붙인다. 0 을 붙이면 진 사람 칸이 `0` 으로 도배된다. */
+        fun groupPayoutTextOf(participant: ChallengeParticipant): String? =
+            participant.payout?.takeIf { it > 0 }?.let(::payoutText)
 
         val isPending: Boolean get() = detail.status == STATUS_PENDING
 
@@ -109,16 +129,13 @@ sealed interface ChallengeDetailUiState {
         val participationCountText: String
             get() = "${signedParticipants.size}/${detail.participants.size}명 서명"
 
-        val rejectRuleText: String get() = "$REJECT_RULE_PREFIX${detail.rejectRule.label}"
+        val rejectRuleText: String get() = "$REJECT_RULE_PREFIX$REJECT_RULE_TEXT"
 
-        /** 2명(1:1)은 서버가 항상 `CANCEL_ALL` 로 저장해 따로 가르지 않는다. */
         val startConditionText: String
-            get() = when {
-                detail.rejectRule == RejectRule.CANCEL_ALL ->
-                    "${waitingParticipants.size}$START_CONDITION_CANCEL_ALL_SUFFIX"
-
-                me.isChallenger -> START_CONDITION_CHALLENGER_TEXT
-                else -> "모두 응답하거나 ${challengerNickname}님이 시작하면 시작돼요."
+            get() = if (me.isChallenger) {
+                START_CONDITION_CHALLENGER_TEXT
+            } else {
+                "모두 응답하거나 ${challengerNickname}님이 시작하면 시작돼요."
             }
 
         private val challengerNickname: String
@@ -153,11 +170,12 @@ sealed interface ChallengeDetailUiState {
                 val remaining = parties.count {
                     it.response == ParticipantResponse.SIGNED && !it.forfeited && !it.isMe
                 }
-                return if (remaining >= 2) {
+                val message = if (remaining >= 2) {
                     "기권하면 나는 바로 패배로 확정되고, 나머지 ${remaining}명은 계속 진행해요. 되돌릴 수 없어요."
                 } else {
                     FORFEIT_DIALOG_MESSAGE
                 }
+                return if (detail.bet is Bet.Point) message + FORFEIT_POINT_SUFFIX else message
             }
 
         private val myVerification get() = me.verification
@@ -239,7 +257,7 @@ internal fun ChallengeParticipant.displayName(): String = if (isMe) MY_LABEL els
 private fun List<ChallengeParticipant>.joinedNames(): String = joinToString("·") { it.displayName() }
 
 /** 진 사람에는 기권자도 들어간다(기권자 = `LOSE`). 이긴 사람이 없으면 기권자도 면제된다. */
-private fun groupResultOf(parties: List<ChallengeParticipant>, betContent: String): GroupResult {
+private fun groupResultOf(parties: List<ChallengeParticipant>, bet: Bet, pot: Long?): GroupResult {
     val winners = parties.filter { it.outcome == ChallengeOutcome.WIN }
     val losers = parties.filter { it.outcome == ChallengeOutcome.LOSE || it.outcome == ChallengeOutcome.BOTH_LOSE }
     val drawn = parties.filter { it.outcome == ChallengeOutcome.DRAW }
@@ -250,10 +268,21 @@ private fun groupResultOf(parties: List<ChallengeParticipant>, betContent: Strin
         drawn.isNotEmpty() -> GroupResultSplit.Draw(drawn = drawn, forfeiters = forfeiters)
         else -> GroupResultSplit.AllLose(losers = losers.filterNot { it.forfeited }, forfeiters = forfeiters)
     }
-    val betDirectionText = if (winners.isNotEmpty()) {
-        "${losers.joinedNames()} → ${winners.joinedNames()} · $betContent"
-    } else {
-        NO_WINNER_BET_TEXT
+    val betDirectionText = when (bet) {
+        is Bet.Text -> if (winners.isNotEmpty()) {
+            "${losers.joinedNames()} → ${winners.joinedNames()} · ${bet.content}"
+        } else {
+            NO_WINNER_BET_TEXT
+        }
+        // 받은 사람이 있는지는 서버 payout 만 본다 — outcome 으로 정산 규칙을 다시 세우지 않는다
+        is Bet.Point -> {
+            val potText = "${formatPoint(pot ?: 0L)} 포인트"
+            if (parties.any { (it.payout ?: 0L) > 0L }) {
+                "판돈 ${potText}를 나눠 가졌어요"
+            } else {
+                "받을 사람이 없어 판돈 ${potText}가 사라졌어요"
+            }
+        }
     }
     return GroupResult(split = split, betDirectionText = betDirectionText)
 }

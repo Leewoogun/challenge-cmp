@@ -1,6 +1,7 @@
 package com.lwg.challenge.remote.model.friend
 
 import com.lwg.challenge.remote.model.BaseResponse
+import com.lwg.challenge.remote.model.challenge.BetTypeDto
 import com.lwg.challenge.remote.model.challenge.ParticipantResponseDto
 import com.lwg.challenge.remote.model.serializer.WireLocalDateTimeSerializer
 import kotlinx.datetime.LocalDateTime
@@ -46,7 +47,11 @@ data class FriendOngoingChallengeDto(
     val deadline: LocalDateTime? = null,
     val myMission: String? = null,
     val friendMission: String? = null,
-    val bet: String = "",
+    val betType: BetTypeDto,
+    /** `TEXT` 면 non-null, `POINT` 면 null. */
+    val betContent: String? = null,
+    /** `POINT` 면 1인당 금액(1 이상), `TEXT` 면 null. */
+    val betPoint: Long? = null,
     /** 나 포함, 거절자 제외 인원. */
     val participantCount: Int,
     /** `WAITING` 이면 맹세 화면, 그 외는 상세로 간다. */

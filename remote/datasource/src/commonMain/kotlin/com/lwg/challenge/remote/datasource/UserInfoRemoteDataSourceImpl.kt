@@ -20,4 +20,13 @@ class UserInfoRemoteDataSourceImpl(
             .suspendOnSuccess { this@flow.emit(response.toUserInfo()) }
             .suspendOnFailureWithErrorHandling(onError)
     }
+
+    override fun getMyPoints(onError: (String) -> Unit): Flow<Long> = flow {
+        userApi.getMe()
+            .suspendOnSuccess {
+                val points = response.data.points
+                if (points == null) onError("포인트를 불러오지 못했어요") else this@flow.emit(points)
+            }
+            .suspendOnFailureWithErrorHandling(onError)
+    }
 }

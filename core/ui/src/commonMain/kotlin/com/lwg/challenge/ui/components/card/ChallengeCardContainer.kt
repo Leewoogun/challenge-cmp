@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeCardInfo
 import com.lwg.challenge.domain.model.challenge.ChallengeCardParticipant
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
@@ -81,10 +82,11 @@ private fun ChallengeCardContainerPreview() {
                             forfeited = false,
                         ),
                     ),
-                    penalty = "치킨 한 마리",
+                    bet = Bet.Text("치킨 한 마리"),
                     outcome = ChallengeOutcome.WIN,
                     challengeDate = null,
                     myVerification = null,
+                    myPayout = null,
                 ),
                 onClick = {},
             ) {
