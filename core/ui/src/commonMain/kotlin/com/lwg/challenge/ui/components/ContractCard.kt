@@ -63,14 +63,15 @@ fun ContractCard(
         border = BorderStroke(width = 1.dp, color = ChallengeTheme.colorScheme.line.border),
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            // 계약서는 "문서"처럼 읽히게 다른 카드보다 여백·행 간격을 넓게 둔다
+            modifier = Modifier.padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ContractTitle()
 
             ContractDivider()
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (challengerNickname != null) {
                     ContractRow(label = "신청자", value = challengerNickname)
                 }
@@ -101,7 +102,6 @@ fun ContractCard(
                 ContractRow(
                     label = "내기",
                     value = penalty,
-                    valueColor = ChallengeTheme.colorScheme.text.point,
                 )
                 ContractRow(label = "마감", value = deadlineText)
                 if (rejectRuleLabel != null) {
@@ -132,7 +132,7 @@ private fun ContractTitle() {
         Text(
             text = "영혼의 맹세",
             style = ChallengeTheme.typography.bold18,
-            color = ChallengeTheme.colorScheme.text.point,
+            color = ChallengeTheme.colorScheme.text.primary,
         )
 
         VerticalSpacer(4.dp)
@@ -171,7 +171,7 @@ private fun ContractRow(
         )
         Text(
             text = value,
-            style = ChallengeTheme.typography.bold14,
+            style = ChallengeTheme.typography.medium14,
             color = valueColor,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
@@ -192,7 +192,7 @@ private fun ContractSentence(label: String, sentence: String) {
 
         Text(
             text = sentence,
-            style = ChallengeTheme.typography.bold14,
+            style = ChallengeTheme.typography.medium14,
             color = ChallengeTheme.colorScheme.text.primary,
         )
     }

@@ -11,10 +11,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
-import challenge.core.designsystem.generated.resources.GmarketSansTTFBold
-import challenge.core.designsystem.generated.resources.GmarketSansTTFLight
-import challenge.core.designsystem.generated.resources.GmarketSansTTFMedium
 import challenge.core.designsystem.generated.resources.Res
+import challenge.core.designsystem.generated.resources.pretendard_bold
+import challenge.core.designsystem.generated.resources.pretendard_extrabold
+import challenge.core.designsystem.generated.resources.pretendard_light
+import challenge.core.designsystem.generated.resources.pretendard_medium
 import org.jetbrains.compose.resources.Font
 
 /**
@@ -41,21 +42,14 @@ import org.jetbrains.compose.resources.Font
  * - `*22` (light22/medium22/bold22)는 Lovable 디자인에 대응하는 사이즈가 없다.
  *   호출부 보호를 위해 일단 유지하지만, 점진적 제거 후보.
  *
- * ## fontWeight 매핑 (GmarketSans Light/Medium/Bold 3종 자산만 보유)
+ * ## fontWeight 매핑 (Pretendard Light/Medium/Bold/ExtraBold 4종)
  *
- * | Lovable 클래스 | 무게 | 모바일 매핑 슬롯 |
- * |----------------|------|------------------|
- * | font-light     | 300  | light* (Light)   |
- * | font-normal    | 400  | light* (Light, Regular 자산 부재)   |
- * | font-medium    | 500  | medium* (Medium) |
- * | font-semibold  | 600  | medium* (Semi 자산 부재 → Medium)   |
- * | font-bold      | 700  | bold* (Bold)     |
- * | font-extrabold | 800  | bold* (Heavy 자산 부재 → Bold)      |
- * | font-black     | 900  | bold* (Black 자산 부재 → Bold)      |
- *
- * 결정 사유: semibold→Medium 매핑은 Bold로 떨어뜨리는 것보다 시각적 무게 차이가 작아
- * 디자인 의도(중간 강조) 보존에 유리. extrabold/black은 추가 자산 없이는 Bold가 최대치.
- * 폰트 자산 추가는 본 스코프 외.
+ * | 슬롯 | 굵기 |
+ * |------|------|
+ * | light* | Light(300) |
+ * | medium* | Medium(500) |
+ * | bold12 ~ bold18 | Bold(700) |
+ * | bold20 ~ bold48 | ExtraBold(800) — 화면 제목·큰 숫자. 슬롯 이름은 `bold*` 유지 |
  */
 val LocalTypography = staticCompositionLocalOf<ChallengeTypoGraphy> {
     error("ChallengeTypoGraphy를 provide 해야합니다.")
@@ -75,13 +69,14 @@ val TextStyle.nonScaledSp
     )
 
 @Composable
-fun gmarketSans() = FontFamily(
-    Font(Res.font.GmarketSansTTFLight, FontWeight.Light),
-    Font(Res.font.GmarketSansTTFMedium, FontWeight.Medium),
-    Font(Res.font.GmarketSansTTFBold, FontWeight.Bold),
+fun pretendard() = FontFamily(
+    Font(Res.font.pretendard_light, FontWeight.Light),
+    Font(Res.font.pretendard_medium, FontWeight.Medium),
+    Font(Res.font.pretendard_bold, FontWeight.Bold),
+    Font(Res.font.pretendard_extrabold, FontWeight.ExtraBold),
 )
 
-private fun gmarketSansStyle(fontFamily: FontFamily) = TextStyle(
+private fun pretendardStyle(fontFamily: FontFamily) = TextStyle(
     fontFamily = fontFamily,
     fontWeight = FontWeight.Normal,
     lineHeightStyle = LineHeightStyle(
@@ -132,15 +127,15 @@ data class ChallengeTypoGraphy(
 
 @Composable
 fun createTypography(): ChallengeTypoGraphy {
-    val gmarketSansFamily = gmarketSans()
-    val baseStyle = gmarketSansStyle(gmarketSansFamily)
+    val pretendardFamily = pretendard()
+    val baseStyle = pretendardStyle(pretendardFamily)
 
     return ChallengeTypoGraphy(
         // text-5xl (48) + Lovable이 leading-none 사용
         bold48 = baseStyle.copy(
             fontSize = 48.sp,
             lineHeight = 48.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
         ),
         // text-3xl (30 / 36)
         light30 = baseStyle.copy(
@@ -156,7 +151,7 @@ fun createTypography(): ChallengeTypoGraphy {
         bold30 = baseStyle.copy(
             fontSize = 30.sp,
             lineHeight = 36.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
         ),
         // text-2xl (24 / 32)
         light24 = baseStyle.copy(
@@ -172,7 +167,7 @@ fun createTypography(): ChallengeTypoGraphy {
         bold24 = baseStyle.copy(
             fontSize = 24.sp,
             lineHeight = 32.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
         ),
         light22 = baseStyle.copy(
             fontSize = 22.sp,
@@ -187,7 +182,7 @@ fun createTypography(): ChallengeTypoGraphy {
         bold22 = baseStyle.copy(
             fontSize = 22.sp,
             lineHeight = 30.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
         ),
         // text-xl (20 / 28)
         light20 = baseStyle.copy(
@@ -203,7 +198,7 @@ fun createTypography(): ChallengeTypoGraphy {
         bold20 = baseStyle.copy(
             fontSize = 20.sp,
             lineHeight = 28.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
         ),
         // text-lg (18 / 28)
         light18 = baseStyle.copy(

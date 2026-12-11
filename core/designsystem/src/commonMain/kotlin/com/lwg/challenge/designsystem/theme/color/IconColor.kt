@@ -8,8 +8,8 @@ import androidx.compose.ui.graphics.Color
  *
  * @property primary 기본 아이콘
  * @property secondary 보조 아이콘
- * @property point 브랜드 오렌지 강조 아이콘
- * @property onPoint 오렌지 배경 위 아이콘
+ * @property point 브랜드 주홍 강조 아이콘
+ * @property onPoint 주홍 배경 위 아이콘
  */
 @Immutable
 data class IconColor(

@@ -11,6 +11,6 @@ private const val UI_MODE_DARK = 0x21
  *
  * `ChallengeTheme { }` 의 기본값이 `isSystemInDarkTheme()` 이라 `uiMode` 에 따라 테마가 바뀐다.
  */
-@Preview(name = "1. Light", uiMode = UI_MODE_LIGHT, showBackground = true, backgroundColor = 0xFFF4F4F6)
-@Preview(name = "2. Dark", uiMode = UI_MODE_DARK, showBackground = true, backgroundColor = 0xFF26272F)
+@Preview(name = "1. Light", uiMode = UI_MODE_LIGHT, showBackground = true, backgroundColor = 0xFFF7F2EC)
+@Preview(name = "2. Dark", uiMode = UI_MODE_DARK, showBackground = true, backgroundColor = 0xFF181413)
 annotation class ThemePreviews
