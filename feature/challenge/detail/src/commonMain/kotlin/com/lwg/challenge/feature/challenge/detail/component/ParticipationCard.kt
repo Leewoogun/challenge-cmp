@@ -166,8 +166,8 @@ private fun ParticipationCardOneOnOnePreview() {
                 previewPerson(2, "수아", response = ParticipantResponse.WAITING),
             ),
             countText = "1/2명 서명",
-            rejectRuleText = "거절 시 · 한 명이라도 거절하면 파기",
-            startConditionText = "1명이 더 수락하면 시작돼요. 한 명이라도 거절하면 파기돼요.",
+            rejectRuleText = "거절 시 · 남은 사람끼리 진행",
+            startConditionText = "모두 응답하면 시작돼요. 기다리지 않고 지금 시작할 수도 있어요.",
             nameOf = { if (it.isMe) "나" else it.nickname },
             isRejected = { false },
         )

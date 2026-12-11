@@ -34,7 +34,7 @@ class LoginRemoteDataSourceImplTest {
     )
 
     @Test
-    fun `loginWithTestAccount 성공 - LoginResult emit, 요청 body 일치`() = runTest {
+    fun `loginWithTestAccount 성공 - LoginResult emit · 요청 body 일치`() = runTest {
         val api = FakeLoginApi(testResult = successResponse)
         val dataSource = LoginRemoteDataSourceImpl(api)
 
@@ -53,7 +53,7 @@ class LoginRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `loginWithTestAccount 404 - onUnsupported 1회, onError 0회, emit 0건`() = runTest {
+    fun `loginWithTestAccount 404 - onUnsupported 1회 · onError 0회 · emit 0건`() = runTest {
         val api = FakeLoginApi(
             testResult = ApiResult.Failure.HttpError(code = 404, message = "Not Found", body = ""),
         )
@@ -73,7 +73,7 @@ class LoginRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `loginWithTestAccount 401 - onUnsupported 1회, onError 0회, emit 0건`() = runTest {
+    fun `loginWithTestAccount 401 - onUnsupported 1회 · onError 0회 · emit 0건`() = runTest {
         val api = FakeLoginApi(
             testResult = ApiResult.Failure.HttpError(code = 401, message = "Unauthorized", body = ""),
         )
@@ -93,7 +93,7 @@ class LoginRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `loginWithTestAccount 비즈니스 에러(CustomError 700) - onError 1회, onUnsupported 0회`() = runTest {
+    fun `loginWithTestAccount 비즈니스 에러CustomError 700 - onError 1회 · onUnsupported 0회`() = runTest {
         val api = FakeLoginApi(
             testResult = ApiResult.Failure.CustomError(code = 700, message = "테스트 계정 번호는 1~3이에요"),
         )
@@ -113,7 +113,7 @@ class LoginRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `loginWithTestAccount 그 외 HttpError(500) - onUnsupported 아닌 onError 로 간다`() = runTest {
+    fun `loginWithTestAccount 그 외 HttpError500 - onUnsupported 아닌 onError 로 간다`() = runTest {
         val api = FakeLoginApi(
             testResult = ApiResult.Failure.HttpError(code = 500, message = "Internal Server Error", body = ""),
         )
@@ -133,7 +133,7 @@ class LoginRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `loginWithKakao 성공 - LoginResult emit, 요청 body 일치`() = runTest {
+    fun `loginWithKakao 성공 - LoginResult emit · 요청 body 일치`() = runTest {
         val api = FakeLoginApi(kakaoResult = successResponse)
         val dataSource = LoginRemoteDataSourceImpl(api)
 

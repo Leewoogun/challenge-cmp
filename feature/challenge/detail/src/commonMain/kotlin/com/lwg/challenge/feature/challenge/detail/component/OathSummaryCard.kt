@@ -37,13 +37,15 @@ import kotlinx.datetime.LocalDateTime
 /**
  * 계약 조건 + 서명을 한 장으로 압축한 계약서 카드.
  *
+ * @param potText 포인트 내기의 판돈. `null`(텍스트 내기)이면 판돈 행을 뺀다.
  * @param ruleSentence 계약서 본문에 실린 거절 규칙 문장. `null` 이면 `거절 시` 블록을 뺀다.
+ * @param settlementSentence 계약서 본문에 실린 정산 규칙 문장. `null` 이면 `정산` 블록을 뺀다.
  * @param contract 계약서가 없는 챌린지(soul-oath 이전 생성)면 `null` 이고 서명 블록을 통째로 뺀다.
  * @param signers 서명자 명단에 그릴 사람. 거절자는 [rejectedNicknames] 로만 남는다.
  */
 @Composable
 internal fun OathSummaryCard(
-    betContent: String,
+    betText: String,
     deadlineText: String,
     ruleSentence: String?,
     contract: Contract?,
@@ -51,6 +53,9 @@ internal fun OathSummaryCard(
     showChallengerCrown: Boolean,
     rejectedNicknames: List<String>,
     modifier: Modifier = Modifier,
+    potLabel: String = "판돈",
+    potText: String? = null,
+    settlementSentence: String? = null,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -88,9 +93,17 @@ internal fun OathSummaryCard(
             ) {
                 OathField(
                     label = "내기",
-                    value = betContent,
+                    value = betText,
                     valueColor = ChallengeTheme.colorScheme.text.point,
                 )
+
+                if (potText != null) {
+                    OathField(
+                        label = potLabel,
+                        value = potText,
+                        valueColor = ChallengeTheme.colorScheme.text.point,
+                    )
+                }
 
                 // 디자인에 없지만 의도적으로 둔 행이다. 상대 표기만으로는 마감 날짜를 알 수 없다.
                 OathField(
@@ -103,6 +116,14 @@ internal fun OathSummaryCard(
                     OathField(
                         label = "거절 시",
                         value = ruleSentence,
+                        valueColor = ChallengeTheme.colorScheme.text.primary,
+                    )
+                }
+
+                if (settlementSentence != null) {
+                    OathField(
+                        label = "정산",
+                        value = settlementSentence,
                         valueColor = ChallengeTheme.colorScheme.text.primary,
                     )
                 }
@@ -151,7 +172,7 @@ private fun OathField(
 private fun OathSummaryCardTwoPreview() {
     OathSummaryCardPreviewBox {
         OathSummaryCard(
-            betContent = "커피 사기",
+            betText = "커피 사기",
             deadlineText = "7월 28일 (월) 24:00",
             ruleSentence = null,
             contract = oathPreviewContract,
@@ -168,7 +189,7 @@ private fun OathSummaryCardTwoPreview() {
 private fun OathSummaryCardOpponentNotSignedPreview() {
     OathSummaryCardPreviewBox {
         OathSummaryCard(
-            betContent = "커피 사기",
+            betText = "커피 사기",
             deadlineText = "7월 28일 (월) 24:00",
             ruleSentence = null,
             contract = oathPreviewContract.copy(isFinalized = false),
@@ -188,7 +209,7 @@ private fun OathSummaryCardOpponentNotSignedPreview() {
 private fun OathSummaryCardGroupPreview() {
     OathSummaryCardPreviewBox {
         OathSummaryCard(
-            betContent = "치킨 사기",
+            betText = "치킨 사기",
             deadlineText = "11월 20일 (금) 24:00",
             ruleSentence = "거절하거나 시작 전까지 응답하지 않은 사람은 빠지고, 남은 사람끼리 맹세를 지킨다.",
             contract = oathPreviewContract,
@@ -205,7 +226,7 @@ private fun OathSummaryCardGroupPreview() {
 private fun OathSummaryCardNoContractPreview() {
     OathSummaryCardPreviewBox {
         OathSummaryCard(
-            betContent = "커피 사기",
+            betText = "커피 사기",
             deadlineText = "7월 28일 (월) 24:00",
             ruleSentence = null,
             contract = null,
@@ -253,6 +274,7 @@ private fun oathPreviewSigner(
     forfeited = false,
     outcome = null,
     verification = null,
+    payout = null,
 )
 
 private val oathPreviewSigners = listOf(
@@ -273,3 +295,22 @@ private fun oathPreviewSignature() = Signature(
         ),
     ),
 )
+
+/** 포인트 내기 — `1인당` 내기 · 판돈 · 정산 문장 행. */
+@ThemePreviews
+@Composable
+private fun OathSummaryCardPointPreview() {
+    OathSummaryCardPreviewBox {
+        OathSummaryCard(
+            betText = "1인당 10,000 포인트",
+            potText = "20,000 포인트",
+            deadlineText = "7월 28일 (월) 24:00",
+            ruleSentence = null,
+            settlementSentence = "판돈은 이기거나 비긴 사람이 나눠 갖고, 그런 사람이 없으면 사라진다. 기권하면 건 포인트를 돌려받지 못한다.",
+            contract = null,
+            signers = oathPreviewSigners.take(2),
+            showChallengerCrown = false,
+            rejectedNicknames = emptyList(),
+        )
+    }
+}

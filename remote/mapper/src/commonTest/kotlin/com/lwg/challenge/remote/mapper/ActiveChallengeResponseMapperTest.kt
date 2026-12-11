@@ -2,6 +2,7 @@ package com.lwg.challenge.remote.mapper
 
 import com.lwg.challenge.domain.model.ActiveChallengeStatus
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeDto
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeListData
@@ -9,6 +10,7 @@ import com.lwg.challenge.remote.model.challenge.ActiveChallengeMeDto
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeOtherDto
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeResponse
 import com.lwg.challenge.remote.model.challenge.ActiveChallengeStatusDto
+import com.lwg.challenge.remote.model.challenge.BetTypeDto
 import com.lwg.challenge.remote.model.challenge.ChallengeOutcomeDto
 import com.lwg.challenge.remote.model.challenge.VerificationStatusDto
 import kotlinx.datetime.LocalDateTime
@@ -21,7 +23,8 @@ class ActiveChallengeResponseMapperTest {
     private val dto = ActiveChallengeDto(
         challengeId = 1001L,
         deadline = LocalDateTime(2026, 7, 28, 15, 4, 5),
-        bet = "커피 사기 ☕",
+        betType = BetTypeDto.TEXT,
+        betContent = "커피 사기 ☕",
         status = ActiveChallengeStatusDto.IN_PROGRESS,
         myResult = null,
         me = ActiveChallengeMeDto(
@@ -65,7 +68,7 @@ class ActiveChallengeResponseMapperTest {
         assertEquals(LocalDateTime(2026, 7, 28, 15, 4, 5), challenge.deadline)
         assertEquals(VerificationStatus.PENDING, challenge.me.verificationStatus)
         assertEquals(VerificationStatus.VERIFIED, other.verificationStatus)
-        assertEquals("커피 사기 ☕", challenge.penalty)
+        assertEquals(Bet.Text("커피 사기 ☕"), challenge.bet)
         assertEquals(ActiveChallengeStatus.IN_PROGRESS, challenge.status)
         assertNull(challenge.outcome)
     }
@@ -201,5 +204,30 @@ class ActiveChallengeResponseMapperTest {
         val others = response(group).toActiveChallenges().single().others
 
         assertEquals(listOf("https://cdn/u/42.jpg", null), others.map { it.profileImageUrl })
+    }
+
+    @Test
+    fun `포인트 내기 - 내기와 내가 받은 포인트가 그대로 간다`() {
+        val point = completedDto.copy(betType = BetTypeDto.POINT, betContent = null, betPoint = 10_000, myPayout = 20_000)
+
+        val challenge = response(point).toActiveChallenges().single()
+
+        assertEquals(Bet.Point(10_000), challenge.bet)
+        assertEquals(20_000L, challenge.myPayout)
+    }
+
+    @Test
+    fun `텍스트 내기 - myPayout 은 null 이다`() {
+        assertNull(response(dto).toActiveChallenges().single().myPayout)
+    }
+
+    @Test
+    fun `내기 필드 조합이 어긋난 항목 - 해당 항목 제외`() {
+        val result = response(
+            dto,
+            dto.copy(challengeId = 1002L, betType = BetTypeDto.POINT),
+        ).toActiveChallenges()
+
+        assertEquals(listOf(1001L), result.map { it.challengeId })
     }
 }

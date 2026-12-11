@@ -9,17 +9,16 @@ import com.lwg.challenge.domain.model.ActiveChallengeStatus
 import com.lwg.challenge.domain.model.MyChallengeInfo
 import com.lwg.challenge.domain.model.UserRecord
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeCardInfo
 import com.lwg.challenge.domain.model.challenge.ChallengeMember
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.user.UserInfo
 import com.lwg.challenge.domain.usecase.GetHomeDataUseCase
-import com.lwg.challenge.feature.home.contract.HomeModalEffect
 import com.lwg.challenge.feature.home.contract.HomeUiEffect
 import com.lwg.challenge.feature.home.contract.HomeUiState
 import com.lwg.challenge.ui.components.card.component.MemberAvatarDot
@@ -108,7 +107,6 @@ class HomeViewModelTest {
         bet: String = "커피 사기",
         deadline: LocalDateTime = nowKst().plus(3.hours),
         participantCount: Int = 2,
-        rejectRule: RejectRule = RejectRule.CANCEL_ALL,
         members: List<ChallengeMember> = emptyList(),
     ) = ReceivedChallenge(
         challengeId = challengeId,
@@ -118,11 +116,10 @@ class HomeViewModelTest {
             profileImageUrl = null,
             mission = mission,
         ),
-        penalty = bet,
+        bet = Bet.Text(bet),
         deadline = deadline,
         createdAt = nowKst(),
         participantCount = participantCount,
-        rejectRule = rejectRule,
         members = members,
     )
 
@@ -146,10 +143,9 @@ class HomeViewModelTest {
     ) = WaitingChallenge(
         challengeId = challengeId,
         sentByMe = sentByMe,
-        rejectRule = RejectRule.CONTINUE,
         canStartNow = canStartNow,
         myMission = "오늘 운동 1시간 하기",
-        bet = "치킨 사기",
+        bet = Bet.Text("치킨 사기"),
         deadline = nowKst().plus(3.hours),
         members = members,
     )
@@ -190,9 +186,10 @@ class HomeViewModelTest {
         ),
         others = others,
         deadline = deadline,
-        penalty = penalty,
+        bet = Bet.Text(penalty),
         status = status,
         outcome = outcome,
+        myPayout = null,
     )
 
     private fun completedChallenge(
@@ -355,7 +352,7 @@ class HomeViewModelTest {
         val item = state.receivedChallenges.first()
         assertEquals(55L, item.challengeId)
         assertEquals("민수", item.opponent.nickname)
-        assertEquals("커피 사기", item.penalty)
+        assertEquals(Bet.Text("커피 사기"), item.bet)
     }
 
     @Test
@@ -860,94 +857,17 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `파기 규칙 그룹 거절은 요청 없이 확인 다이얼로그를 띄운다`() = runTest {
-        val challenge = receivedChallenge(
-            challengeId = 77L,
-            nickname = "도윤",
-            participantCount = 3,
-            rejectRule = RejectRule.CANCEL_ALL,
-            members = listOf(member("민수", ParticipantResponse.SIGNED)),
-        )
-        val (viewModel, state) = dataWith(received = listOf(challenge))
-
-        assertTrue(state.needsRejectConfirm(challenge))
-        viewModel.requestReject(challenge)
-        advanceUntilIdle()
-
-        val effect = assertIs<HomeModalEffect.ConfirmReject>(viewModel.modalEffect.value)
-        assertEquals(77L, effect.challenge.challengeId)
-        assertEquals(
-            "이 도전장은 한 명이라도 거절하면 파기돼요. 거절하면 도윤 포함 모두의 챌린지가 사라져요.",
-            effect.message,
-        )
-        assertEquals(0, fakeChallengeRepo.rejectCallCount)
-    }
-
-    @Test
-    fun `거절 확인 다이얼로그에서 확정하면 거절을 요청하고 다이얼로그를 닫는다`() = runTest {
-        val challenge = receivedChallenge(
-            challengeId = 78L,
-            participantCount = 3,
-            rejectRule = RejectRule.CANCEL_ALL,
-            members = listOf(member("민수", ParticipantResponse.SIGNED)),
-        )
-        val (viewModel, _) = dataWith(received = listOf(challenge))
-        viewModel.requestReject(challenge)
-        val effect = assertIs<HomeModalEffect.ConfirmReject>(viewModel.modalEffect.value)
-
-        viewModel.rejectChallenge(effect.challenge)
-        advanceUntilIdle()
-
-        assertEquals(1, fakeChallengeRepo.rejectCallCount)
-        assertEquals(78L, fakeChallengeRepo.lastRejectedId)
-        assertIs<HomeModalEffect.Hidden>(viewModel.modalEffect.value)
-    }
-
-    @Test
-    fun `거절 확인 다이얼로그를 취소하면 요청 없이 닫힌다`() = runTest {
-        val challenge = receivedChallenge(
-            participantCount = 3,
-            rejectRule = RejectRule.CANCEL_ALL,
-            members = listOf(member("민수", ParticipantResponse.SIGNED)),
-        )
-        val (viewModel, _) = dataWith(received = listOf(challenge))
-        viewModel.requestReject(challenge)
-
-        viewModel.dismiss()
-
-        assertIs<HomeModalEffect.Hidden>(viewModel.modalEffect.value)
-        assertEquals(0, fakeChallengeRepo.rejectCallCount)
-    }
-
-    @Test
-    fun `1대1 거절은 다이얼로그 없이 바로 요청한다`() = runTest {
-        val challenge = receivedChallenge(challengeId = 79L, participantCount = 2, rejectRule = RejectRule.CANCEL_ALL)
-        val (viewModel, state) = dataWith(received = listOf(challenge))
-
-        assertFalse(state.needsRejectConfirm(challenge))
-        viewModel.requestReject(challenge)
-        advanceUntilIdle()
-
-        assertIs<HomeModalEffect.Hidden>(viewModel.modalEffect.value)
-        assertEquals(1, fakeChallengeRepo.rejectCallCount)
-        assertEquals(79L, fakeChallengeRepo.lastRejectedId)
-    }
-
-    @Test
-    fun `남은 사람끼리 규칙 그룹 거절은 다이얼로그 없이 바로 요청한다`() = runTest {
+    fun `그룹 거절도 확인 없이 바로 요청한다`() = runTest {
         val challenge = receivedChallenge(
             challengeId = 80L,
             participantCount = 4,
-            rejectRule = RejectRule.CONTINUE,
             members = listOf(member("민수", ParticipantResponse.SIGNED), member("지연", ParticipantResponse.WAITING)),
         )
-        val (viewModel, state) = dataWith(received = listOf(challenge))
+        val (viewModel, _) = dataWith(received = listOf(challenge))
 
-        assertFalse(state.needsRejectConfirm(challenge))
-        viewModel.requestReject(challenge)
+        viewModel.rejectChallenge(challenge)
         advanceUntilIdle()
 
-        assertIs<HomeModalEffect.Hidden>(viewModel.modalEffect.value)
         assertEquals(1, fakeChallengeRepo.rejectCallCount)
         assertEquals(80L, fakeChallengeRepo.lastRejectedId)
     }

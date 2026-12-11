@@ -1,9 +1,9 @@
 package com.lwg.challenge.remote.mapper
 
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.challenge.SignatureSlotState
 import com.lwg.challenge.remote.model.challenge.ChallengeDetailResponse
 import kotlinx.datetime.LocalDate
@@ -42,8 +42,7 @@ class ChallengeDetailWireFixtureTest {
             "status": "PENDING",
             "challengeDate": "2026-11-20",
             "deadline": "2026-11-21 00:00:00",
-            "betContent": "치킨 사기",
-            "rejectRule": "CONTINUE",
+            "betType": "TEXT", "betContent": "치킨 사기",
             "ruleSentence": "거절하거나 시작 전까지 응답하지 않은 사람은 빠지고, 남은 사람끼리 맹세를 지킨다.",
             "canStartNow": true,
             "participants": [
@@ -89,8 +88,7 @@ class ChallengeDetailWireFixtureTest {
             "status": "COMPLETED",
             "challengeDate": "2026-11-20",
             "deadline": "2026-11-21 00:00:00",
-            "betContent": "커피",
-            "rejectRule": "CANCEL_ALL",
+            "betType": "TEXT", "betContent": "커피",
             "ruleSentence": null,
             "canStartNow": false,
             "participants": [
@@ -140,10 +138,9 @@ class ChallengeDetailWireFixtureTest {
         val detail = detailOf(pendingGroupWire)
         assertEquals(24L, detail.challengeId)
         assertEquals("PENDING", detail.status)
-        assertEquals("치킨 사기", detail.betContent)
+        assertEquals(Bet.Text("치킨 사기"), detail.bet)
         assertEquals(LocalDate(2026, 11, 20), detail.challengeDate)
         assertEquals(LocalDateTime(2026, 11, 21, 0, 0, 0), detail.deadline)
-        assertEquals(RejectRule.CONTINUE, detail.rejectRule)
         assertTrue(detail.canStartNow)
         assertEquals(
             "거절하거나 시작 전까지 응답하지 않은 사람은 빠지고, 남은 사람끼리 맹세를 지킨다.",
@@ -231,7 +228,6 @@ class ChallengeDetailWireFixtureTest {
 
         assertNull(detail.ruleSentence)
         assertNull(detail.contract)
-        assertEquals(RejectRule.CANCEL_ALL, detail.rejectRule)
         assertFalse(detail.canStartNow)
     }
 
@@ -249,7 +245,7 @@ class ChallengeDetailWireFixtureTest {
 
     @Test
     fun `예전 me 와 opponent shape 이 오면 빈 값으로 넘어가지 않고 파싱이 실패한다`() {
-        val legacy = """{"data":{"challengeId":33,"status":"IN_PROGRESS","myResult":null,"forfeitedBy":null,"challengeDate":"2026-10-07","deadline":"2026-10-08 00:00:00","betContent":"커피","me":{"nickname":"이우건","profileImageUrl":null,"mission":"미션입니다"},"opponent":{"userId":14,"nickname":"테스터1","profileImageUrl":null,"mission":"내 미션"},"contract":null},"error":false,"code":200,"message":""}"""
+        val legacy = """{"data":{"challengeId":33,"status":"IN_PROGRESS","myResult":null,"forfeitedBy":null,"challengeDate":"2026-10-07","deadline":"2026-10-08 00:00:00","betType":"TEXT","betContent":"커피","me":{"nickname":"이우건","profileImageUrl":null,"mission":"미션입니다"},"opponent":{"userId":14,"nickname":"테스터1","profileImageUrl":null,"mission":"내 미션"},"contract":null},"error":false,"code":200,"message":""}"""
 
         assertFailsWith<SerializationException> { parse(legacy) }
     }

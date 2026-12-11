@@ -15,6 +15,9 @@ class FakeUserInfoRepository : UserInfoRepository {
     var fetchResult: UserInfo? = null
     var error: String? = null
 
+    /** null 이면 잔액 조회 실패로 emit 없이 끝난다. */
+    var points: Long? = null
+
     var getUserInfoCallCount: Int = 0
         private set
 
@@ -45,6 +48,10 @@ class FakeUserInfoRepository : UserInfoRepository {
                 emit(fetched)
             }
         }
+    }
+
+    override fun getMyPoints(onError: (String) -> Unit): Flow<Long> = flow {
+        points?.let { emit(it) }
     }
 
     override suspend fun clearUserInfoCache() {

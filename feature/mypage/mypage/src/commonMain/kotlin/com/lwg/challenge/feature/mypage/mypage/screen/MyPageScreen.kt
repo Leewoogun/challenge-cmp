@@ -24,6 +24,7 @@ import com.lwg.challenge.domain.model.ThemeMode
 import com.lwg.challenge.domain.model.UserRecord
 import com.lwg.challenge.domain.model.user.UserInfo
 import com.lwg.challenge.feature.mypage.mypage.component.MyPageMenuCard
+import com.lwg.challenge.feature.mypage.mypage.component.MyPointsCard
 import com.lwg.challenge.feature.mypage.mypage.component.ThemeSettingCard
 import com.lwg.challenge.feature.mypage.mypage.component.ProfileCard
 import com.lwg.challenge.feature.mypage.mypage.component.WithdrawText
@@ -55,6 +56,10 @@ internal fun MyPageScreen(
         )
 
         VerticalSpacer(12.dp)
+
+        MyPointsCard(pointsText = uiState.myPointsText)
+
+        VerticalSpacer(8.dp)
 
         MyPageMenuCard(
             icon = Icons.Filled.Description,

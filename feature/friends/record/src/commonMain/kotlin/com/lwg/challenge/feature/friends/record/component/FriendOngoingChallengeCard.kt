@@ -19,6 +19,7 @@ import com.lwg.challenge.ui.components.ChallengePenaltyArea
 import com.lwg.challenge.ui.components.card.ChallengeCardContainer
 import com.lwg.challenge.ui.components.card.component.ChallengeCardHeader
 import com.lwg.challenge.ui.components.card.component.ChallengeCardMissionRow
+import com.lwg.challenge.ui.components.text
 
 /**
  * 진행 중 카드. 상대가 전부 같은 사람이라 `vs 닉네임` 대신 카드끼리 갈리는 상태를 첫 줄에 둔다.
@@ -59,7 +60,7 @@ internal fun FriendOngoingChallengeCard(
             verificationStatus = null,
             emptyMissionText = "수락하면 정해져요",
         )
-        ChallengePenaltyArea(text = "내기: ${challenge.bet}")
+        ChallengePenaltyArea(text = "내기: ${challenge.bet.text}")
     }
 }
 

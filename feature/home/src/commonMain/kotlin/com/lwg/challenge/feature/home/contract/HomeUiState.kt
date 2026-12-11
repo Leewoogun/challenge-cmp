@@ -10,7 +10,6 @@ import com.lwg.challenge.domain.model.UserRecord
 import com.lwg.challenge.domain.model.challenge.ChallengeMember
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.user.UserInfo
 import com.lwg.challenge.ui.components.card.component.MemberAvatar
@@ -96,14 +95,6 @@ sealed interface HomeUiState {
                 "${signed.size}명 수락 · ${waiting.size}명 대기"
             }
         }
-
-        /** 1:1 과 남은 사람끼리 규칙은 내 거절이 남의 판을 깨지 않아 바로 거절한다. */
-        fun needsRejectConfirm(challenge: ReceivedChallenge): Boolean =
-            challenge.rejectRule == RejectRule.CANCEL_ALL && challenge.participantCount >= 3
-
-        fun rejectConfirmMessageOf(challenge: ReceivedChallenge): String =
-            "이 도전장은 한 명이라도 거절하면 파기돼요. " +
-                "거절하면 ${challenge.opponent.nickname} 포함 모두의 챌린지가 사라져요."
 
         val isWaitingSectionVisible: Boolean get() = waitingChallenges.isNotEmpty()
 

@@ -24,10 +24,13 @@ data class WaitingChallengesData(
 data class WaitingChallengeDto(
     val challengeId: Long = 0L,
     val sentByMe: Boolean,
-    val rejectRule: RejectRuleDto,
     val canStartNow: Boolean = false,
     val myMission: String = "",
-    val bet: String = "",
+    val betType: BetTypeDto,
+    /** `TEXT` 면 non-null, `POINT` 면 null. */
+    val betContent: String? = null,
+    /** `POINT` 면 1인당 금액(1 이상), `TEXT` 면 null. */
+    val betPoint: Long? = null,
     /** "yyyy-MM-dd HH:mm:ss" (KST). 포맷이 어긋나면 null. */
     @Serializable(with = WireLocalDateTimeSerializer::class)
     val deadline: LocalDateTime? = null,

@@ -1,5 +1,6 @@
 package com.lwg.challenge.remote.mapper
 
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
@@ -12,7 +13,7 @@ import com.lwg.challenge.remote.model.challenge.ReceivedChallengesResponse
  * 챌린지 신청 / 응답 DTO ↔ Domain 매핑.
  *
  * 시간 파싱은 DTO 직렬화기(WireLocalDateTimeSerializer)가 하고, 실패는 null 로 도착한다.
- * `deadline` 이 null 이면 해당 항목 제외([MappedList.droppedCount]에 집계),
+ * `deadline` 이 null 이거나 내기 필드 조합이 어긋나면 해당 항목 제외([MappedList.droppedCount]에 집계),
  * `createdAt` null 은 그대로 통과 — 카드 UI 가 deadline 하나에 걸려 있어 중요도가 갈린다.
  *
  * `challengeDate` 는 도메인으로 넘기지 않는다 — 카운트다운이 `deadline` 기준이라 UI 가 쓰지 않는다.
@@ -25,6 +26,7 @@ fun ReceivedChallengesResponse.toReceivedChallenges(): MappedList<ReceivedChalle
 
 fun ReceivedChallengeDto.toReceivedChallenge(): ReceivedChallenge? {
     val deadline = deadline ?: return null
+    val bet = betOf(betType, betContent, betPoint) ?: return null
     return ReceivedChallenge(
         challengeId = challengeId,
         opponent = ReceivedOpponentInfo(
@@ -33,11 +35,10 @@ fun ReceivedChallengeDto.toReceivedChallenge(): ReceivedChallenge? {
             profileImageUrl = opponent.profileImageUrl,
             mission = opponent.mission,
         ),
-        penalty = betContent,
+        bet = bet,
         deadline = deadline,
         createdAt = createdAt,
         participantCount = participantCount,
-        rejectRule = rejectRule.toDomain(),
         members = members.map(MemberDto::toChallengeMember),
     )
 }
@@ -45,8 +46,9 @@ fun ReceivedChallengeDto.toReceivedChallenge(): ReceivedChallenge? {
 fun ChallengeCreateInput.toBody(): ChallengeCreateBody = ChallengeCreateBody(
     opponentIds = opponentIds,
     myMission = myMission,
-    betContent = penalty,
+    betType = bet.toBetTypeDto(),
+    betContent = (bet as? Bet.Text)?.content,
+    betPoint = (bet as? Bet.Point)?.amount,
     challengeDate = challengeDate.toString(),
     signature = SignatureCodec.encode(signature),
-    rejectRule = rejectRule.toDto(),
 )

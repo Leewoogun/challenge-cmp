@@ -30,12 +30,12 @@ import com.lwg.challenge.designsystem.components.button.IconTextButtonStyle
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.Contract
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
@@ -121,6 +121,8 @@ private fun ChallengeDetailBody(
         VsHeaderCard(
             headlineText = uiState.headline.text,
             headlineTone = uiState.headline.tone,
+            payoutText = uiState.myPayoutText,
+            isPayoutPositive = uiState.isMyPayoutPositive,
             forfeitText = uiState.forfeitNoticeText,
         ) {
             if (uiState.isGroupLayout) {
@@ -146,7 +148,7 @@ private fun ChallengeDetailBody(
         }
 
         uiState.groupResult?.let { result ->
-            GroupResultCard(result = result, nameOf = uiState::displayNameOf)
+            GroupResultCard(result = result, nameOf = uiState::displayNameOf, payoutOf = uiState::groupPayoutTextOf)
         }
 
         uiState.parties.forEach { participant ->
@@ -158,9 +160,12 @@ private fun ChallengeDetailBody(
         }
 
         OathSummaryCard(
-            betContent = uiState.detail.betContent,
+            betText = uiState.betText,
+            potLabel = uiState.potLabelText,
+            potText = uiState.potText,
             deadlineText = uiState.deadlineAbsoluteText,
             ruleSentence = uiState.detail.ruleSentence,
+            settlementSentence = uiState.detail.settlementSentence,
             contract = uiState.detail.contract,
             signers = uiState.parties,
             showChallengerCrown = uiState.isGroupLayout,
@@ -575,7 +580,6 @@ private fun ChallengeDetailScreenGroupPendingPreview() {
                 ruleSentence = PREVIEW_RULE_SENTENCE,
                 status = "PENDING",
                 contract = Contract(content = "영혼의 맹세", isFinalized = false),
-                rejectRule = RejectRule.CONTINUE,
             ),
             onVerifyClick = {},
             onForfeitClick = {},
@@ -604,7 +608,6 @@ private fun ChallengeDetailScreenStartNowPreview() {
                 ruleSentence = PREVIEW_RULE_SENTENCE,
                 status = "PENDING",
                 contract = Contract(content = "영혼의 맹세", isFinalized = false),
-                rejectRule = RejectRule.CONTINUE,
                 canStartNow = true,
             ),
             onVerifyClick = {},
@@ -748,6 +751,7 @@ private fun previewMe(
     forfeited = forfeited,
     outcome = outcome,
     verification = verification,
+    payout = null,
 )
 
 private fun previewOther(
@@ -771,6 +775,7 @@ private fun previewOther(
     forfeited = forfeited,
     outcome = outcome,
     verification = verification,
+    payout = null,
 )
 
 private fun previewPair(
@@ -824,7 +829,6 @@ private fun previewData(
     headlineText: String = "남은 시간: 5시간 32분",
     headlineTone: HeadlineTone = HeadlineTone.URGENT,
     isForfeiting: Boolean = false,
-    rejectRule: RejectRule = RejectRule.CANCEL_ALL,
     canStartNow: Boolean = false,
 ) = ChallengeDetailUiState.Data(
     detail = ChallengeDetail(
@@ -832,9 +836,10 @@ private fun previewData(
         status = status,
         challengeDate = LocalDate(2026, 7, 28),
         deadline = LocalDateTime(2026, 7, 29, 0, 0, 0),
-        betContent = "커피 사기",
-        rejectRule = rejectRule,
+        bet = Bet.Text("커피 사기"),
+        pot = null,
         ruleSentence = ruleSentence,
+        settlementSentence = null,
         canStartNow = canStartNow,
         participants = participants,
         contract = contract,

@@ -1,5 +1,6 @@
 package com.lwg.challenge.domain.model
 
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import kotlinx.datetime.LocalDateTime
 
@@ -10,19 +11,20 @@ import kotlinx.datetime.LocalDateTime
  * @property me 내 미션 · 인증 상태
  * @property others `SIGNED` 인 나머지 전원. 1:1 은 1명이며 서버 순서를 보존한다
  * @property deadline 마감 시각 (KST). 상대 시간 텍스트는 표시 시점에 변환.
- * @property penalty 진 쪽이 해야 하는 벌칙 (예: "커피 사기 ☕")
  * @property status 홈 카드가 남은 시간을 그릴지 결과를 그릴지 가르는 값
  * @property outcome 판정 결과.
  *   [ActiveChallengeStatus.IN_PROGRESS] 면 null.
+ * @property myPayout 내가 받은 포인트. 텍스트 내기거나 정산 전이면 null, 정산 후엔 0 포함
  */
 data class ActiveChallenge(
     val challengeId: Long,
     val me: MyChallengeInfo,
     val others: List<OtherChallengeInfo>,
     val deadline: LocalDateTime,
-    val penalty: String,
+    val bet: Bet,
     val status: ActiveChallengeStatus,
     val outcome: ChallengeOutcome?,
+    val myPayout: Long?,
 )
 
 /**

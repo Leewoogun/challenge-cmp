@@ -23,13 +23,13 @@ import com.lwg.challenge.domain.model.ActiveChallengeStatus
 import com.lwg.challenge.domain.model.MyChallengeInfo
 import com.lwg.challenge.domain.model.UserRecord
 import com.lwg.challenge.domain.model.VerificationStatus
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeCardInfo
 import com.lwg.challenge.domain.model.challenge.ChallengeMember
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.feature.home.component.NoChallengeSection
 import com.lwg.challenge.feature.home.component.StatsBar
@@ -37,6 +37,7 @@ import com.lwg.challenge.feature.home.component.WaitingChallengeCard
 import com.lwg.challenge.feature.home.component.receivedChallengesSection
 import com.lwg.challenge.feature.home.contract.HomeUiState
 import com.lwg.challenge.ui.components.card.ChallengeCard
+import com.lwg.challenge.ui.components.text
 import kotlinx.datetime.LocalDateTime
 
 @Composable
@@ -119,7 +120,7 @@ private fun LazyListScope.waitingChallengesSection(
             myMission = challenge.myMission,
             avatars = uiState.avatarsOf(challenge),
             summaryText = uiState.waitingSummaryOf(challenge),
-            penalty = challenge.bet,
+            penalty = challenge.bet.text,
             showsStartNowHint = uiState.isStartNowHintVisible(challenge),
             onClick = { onChallengeClick(challenge.challengeId) },
         )
@@ -204,9 +205,10 @@ private val previewChallenges = listOf(
         ),
         others = listOf(previewOther(nickname = "우건", mission = "책 30페이지 읽기", verificationStatus = VerificationStatus.PENDING)),
         deadline = LocalDateTime.parse("2026-06-27T10:00:00"),
-        penalty = "커피 사기 ☕",
+        bet = Bet.Text("커피 사기 ☕"),
         status = ActiveChallengeStatus.IN_PROGRESS,
         outcome = null,
+        myPayout = null,
     ),
     ActiveChallenge(
         challengeId = 2L,
@@ -216,9 +218,10 @@ private val previewChallenges = listOf(
         ),
         others = listOf(previewOther(nickname = "민지", mission = "10000보 걷기", verificationStatus = VerificationStatus.FAILED)),
         deadline = LocalDateTime.parse("2026-06-27T22:00:00"),
-        penalty = "점심 사기 🍚",
+        bet = Bet.Text("점심 사기 🍚"),
         status = ActiveChallengeStatus.IN_PROGRESS,
         outcome = null,
+        myPayout = null,
     ),
 )
 
@@ -231,9 +234,10 @@ private val previewCompletedChallenges = listOf(
         ),
         others = listOf(previewOther(nickname = "도윤", mission = "영어 단어 30개 외우기", verificationStatus = VerificationStatus.FAILED)),
         deadline = LocalDateTime.parse("2026-06-26T23:59:00"),
-        penalty = "치킨 사기 🍗",
+        bet = Bet.Text("치킨 사기 🍗"),
         status = ActiveChallengeStatus.COMPLETED,
         outcome = ChallengeOutcome.WIN,
+        myPayout = null,
     ),
     ActiveChallenge(
         challengeId = 4L,
@@ -243,9 +247,10 @@ private val previewCompletedChallenges = listOf(
         ),
         others = listOf(previewOther(nickname = "지훈", mission = "일기 쓰기", verificationStatus = VerificationStatus.FAILED)),
         deadline = LocalDateTime.parse("2026-06-25T23:59:00"),
-        penalty = "떡볶이 사기 🍢",
+        bet = Bet.Text("떡볶이 사기 🍢"),
         status = ActiveChallengeStatus.COMPLETED,
         outcome = ChallengeOutcome.BOTH_LOSE,
+        myPayout = null,
     ),
 )
 
@@ -279,9 +284,10 @@ private val previewGroupChallenges = listOf(
             previewOther(nickname = "소영", mission = "일기 쓰기", verificationStatus = VerificationStatus.VERIFIED),
         ),
         deadline = LocalDateTime.parse("2026-06-27T12:10:00"),
-        penalty = "커피 사기 ☕",
+        bet = Bet.Text("커피 사기 ☕"),
         status = ActiveChallengeStatus.IN_PROGRESS,
         outcome = null,
+        myPayout = null,
     ),
     ActiveChallenge(
         challengeId = 6L,
@@ -291,9 +297,10 @@ private val previewGroupChallenges = listOf(
             previewOther(nickname = "지훈", mission = "일기 쓰기", verificationStatus = VerificationStatus.FAILED),
         ),
         deadline = LocalDateTime.parse("2026-06-25T23:59:00"),
-        penalty = "떡볶이 사기 🍢",
+        bet = Bet.Text("떡볶이 사기 🍢"),
         status = ActiveChallengeStatus.COMPLETED,
         outcome = ChallengeOutcome.BOTH_LOSE,
+        myPayout = null,
     ),
 )
 
@@ -314,10 +321,9 @@ private val previewWaitingChallenges = listOf(
     WaitingChallenge(
         challengeId = 301L,
         sentByMe = true,
-        rejectRule = RejectRule.CONTINUE,
         canStartNow = true,
         myMission = "오늘 운동 1시간 하기",
-        bet = "치킨 사기 🍗",
+        bet = Bet.Text("치킨 사기 🍗"),
         deadline = LocalDateTime.parse("2026-06-27T14:32:00"),
         members = listOf(
             previewMember(42L, "민수", ParticipantResponse.SIGNED),
@@ -329,10 +335,9 @@ private val previewWaitingChallenges = listOf(
     WaitingChallenge(
         challengeId = 302L,
         sentByMe = false,
-        rejectRule = RejectRule.CANCEL_ALL,
         canStartNow = false,
         myMission = "물 2L 마시기",
-        bet = "밥 사기 🍚",
+        bet = Bet.Text("밥 사기 🍚"),
         deadline = LocalDateTime.parse("2026-06-27T17:15:00"),
         members = listOf(
             previewMember(43L, "지연", ParticipantResponse.SIGNED, isChallenger = true),
@@ -342,10 +347,9 @@ private val previewWaitingChallenges = listOf(
     WaitingChallenge(
         challengeId = 303L,
         sentByMe = true,
-        rejectRule = RejectRule.CANCEL_ALL,
         canStartNow = false,
         myMission = "아침 6시 기상하기",
-        bet = "설거지 일주일 🧽",
+        bet = Bet.Text("설거지 일주일 🧽"),
         deadline = LocalDateTime.parse("2026-06-28T16:05:00"),
         members = listOf(previewMember(46L, "수아", ParticipantResponse.WAITING)),
     ),
@@ -362,11 +366,10 @@ private val previewReceivedChallenges = listOf(
             profileImageUrl = null,
             mission = "아침 6시 기상하기",
         ),
-        penalty = "치킨 사기 🍗",
+        bet = Bet.Text("치킨 사기 🍗"),
         deadline = LocalDateTime.parse("2026-06-27T09:40:00"),
         createdAt = LocalDateTime.parse("2026-06-27T08:00:00"),
         participantCount = 4,
-        rejectRule = RejectRule.CANCEL_ALL,
         members = listOf(
             previewMember(42L, "민수", ParticipantResponse.SIGNED),
             previewMember(43L, "지연", ParticipantResponse.WAITING),
@@ -380,11 +383,10 @@ private val previewReceivedChallenges = listOf(
             profileImageUrl = null,
             mission = "10000보 걷기",
         ),
-        penalty = "커피 사기 ☕",
+        bet = Bet.Text("커피 사기 ☕"),
         deadline = LocalDateTime.parse("2026-06-28T12:00:00"),
         createdAt = LocalDateTime.parse("2026-06-27T07:00:00"),
         participantCount = 2,
-        rejectRule = RejectRule.CANCEL_ALL,
         members = emptyList(),
     ),
 )

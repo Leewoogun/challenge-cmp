@@ -25,14 +25,15 @@ import com.lwg.challenge.designsystem.components.ChallengeToolTip
 import com.lwg.challenge.designsystem.components.VerticalSpacer
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
 import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.Contract
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
+import com.lwg.challenge.feature.challenge.oath.component.InsufficientPointsCard
 import com.lwg.challenge.feature.challenge.oath.contract.OathUiState
 import com.lwg.challenge.ui.components.ContractCard
 import com.lwg.challenge.ui.components.LabeledInputField
@@ -88,10 +89,11 @@ internal fun OathFormScreen(
                 partyLabel = uiState.partyLabel,
                 challengerNickname = uiState.challengerNickname,
                 myMission = uiState.myMission,
-                penalty = uiState.detail.betContent,
+                penalty = uiState.betText,
                 deadlineText = uiState.deadlineText,
                 extraMissionRows = uiState.missionRows,
                 ruleSentence = uiState.detail.ruleSentence,
+                settlementSentence = uiState.detail.settlementSentence,
                 footer = {
                     // 내 서명은 카드 밖 패드가 받으므로 명단엔 나를 넣지 않는다. 미션은 바로 위 행에 이미 있다.
                     SignerList(
@@ -104,6 +106,15 @@ internal fun OathFormScreen(
             )
 
             VerticalSpacer(16.dp)
+
+            if (uiState.isPointShort) {
+                InsufficientPointsCard(
+                    requiredPointsText = uiState.requiredPointsText,
+                    myPointsText = uiState.myPointsText,
+                )
+                VerticalSpacer(20.dp)
+                return@Column
+            }
 
             LabeledInputField(
                 label = "나의 미션",
@@ -143,7 +154,9 @@ internal fun OathFormScreen(
             VerticalSpacer(16.dp)
         }
 
-        uiState.startNoticeText?.let { notice ->
+        if (uiState.isPointShort) return@Column
+
+        listOfNotNull(uiState.startNoticeText, uiState.pointNoticeText).forEach { notice ->
             Text(
                 text = notice,
                 style = ChallengeTheme.typography.medium12,
@@ -188,6 +201,22 @@ private fun OathFormScreenFilledPreview() {
 
 @ThemePreviews
 @Composable
+private fun OathFormScreenPointPreview() {
+    OathFormPreviewBox(
+        uiState = previewOathData(bet = Bet.Point(10_000), myPoints = 1_000_000),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun OathFormScreenPointShortPreview() {
+    OathFormPreviewBox(
+        uiState = previewOathData(bet = Bet.Point(10_000), myPoints = 5_000),
+    )
+}
+
+@ThemePreviews
+@Composable
 private fun OathFormScreenSubmittingPreview() {
     OathFormPreviewBox(
         uiState = previewOathData(
@@ -225,7 +254,6 @@ private fun OathFormScreenGroupFiveRejectedPreview() {
                 previewParticipant(4, "현우"),
                 previewParticipant(5, "소영", response = ParticipantResponse.REJECTED),
             ),
-            rejectRule = RejectRule.CONTINUE,
             ruleSentence = PREVIEW_RULE_SENTENCE,
         ),
     )
@@ -283,6 +311,7 @@ private fun previewParticipant(
     forfeited = false,
     outcome = null,
     verification = null,
+    payout = null,
 )
 
 private val previewMe = previewParticipant(1, "나", isMe = true)
@@ -299,18 +328,20 @@ private fun previewOathData(
     myMission: String = "",
     signature: Signature = Signature.Empty,
     participants: List<ChallengeParticipant> = listOf(previewMe, previewChallenger),
-    rejectRule: RejectRule = RejectRule.CANCEL_ALL,
     ruleSentence: String? = null,
     isSubmitting: Boolean = false,
+    bet: Bet = Bet.Text("커피 사기"),
+    myPoints: Long? = null,
 ) = OathUiState.Data(
     detail = ChallengeDetail(
         challengeId = 1L,
         status = "PENDING",
         challengeDate = LocalDate(2026, 7, 28),
         deadline = LocalDateTime(2026, 7, 29, 0, 0, 0),
-        betContent = "커피 사기",
-        rejectRule = rejectRule,
+        bet = bet,
+        pot = (bet as? Bet.Point)?.amount,
         ruleSentence = ruleSentence,
+        settlementSentence = PREVIEW_SETTLEMENT_SENTENCE.takeIf { bet is Bet.Point },
         canStartNow = false,
         participants = participants,
         contract = Contract(content = "영혼의 맹세", isFinalized = false),
@@ -319,4 +350,8 @@ private fun previewOathData(
     myMission = myMission,
     signature = signature,
     isSubmitting = isSubmitting,
+    myPoints = myPoints,
 )
+
+private const val PREVIEW_SETTLEMENT_SENTENCE =
+    "판돈은 이기거나 비긴 사람이 나눠 갖고, 그런 사람이 없으면 사라진다. 기권하면 건 포인트를 돌려받지 못한다."

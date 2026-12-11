@@ -1,6 +1,7 @@
 package com.lwg.challenge.remote.model.friend
 
 import com.lwg.challenge.remote.model.BaseResponse
+import com.lwg.challenge.remote.model.challenge.BetTypeDto
 import com.lwg.challenge.remote.model.challenge.ChallengeOutcomeDto
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
@@ -29,7 +30,11 @@ data class FriendPastChallengeDto(
     val challengeDate: LocalDate,
     val myMission: String = "",
     val friendMission: String = "",
-    val bet: String = "",
+    val betType: BetTypeDto,
+    /** `TEXT` 면 non-null, `POINT` 면 null. */
+    val betContent: String? = null,
+    /** `POINT` 면 1인당 금액(1 이상), `TEXT` 면 null. */
+    val betPoint: Long? = null,
     /** 나와 이 친구 둘만 놓고 다시 판정한 쌍 결과다. 그룹 결과가 아니다. */
     val myResult: ChallengeOutcomeDto,
     /** 그 판의 `SIGNED` 인원. */

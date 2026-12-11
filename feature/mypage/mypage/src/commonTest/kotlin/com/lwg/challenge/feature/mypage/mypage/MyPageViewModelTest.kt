@@ -90,6 +90,22 @@ class MyPageViewModelTest {
         assertEquals("이우건", state.userInfo?.nickname.orEmpty())
     }
 
+    @Test
+    fun `잔액이 오면 쉼표를 찍어 보이고 조회에 실패하면 대시를 보인다`() = runTest {
+        fakeRecord.record = UserRecord(win = 1, lose = 0, draw = 0, currentStreak = 1)
+        fakeUserInfo.points = 1_000_000
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        val loaded = assertIs<MyPageUiState.Data>(viewModel.uiState.value)
+        assertEquals("1,000,000", loaded.myPointsText)
+
+        fakeUserInfo.points = null
+        val failed = createViewModel()
+        subscribeUiState(failed)
+        assertEquals("—", assertIs<MyPageUiState.Data>(failed.uiState.value).myPointsText)
+    }
+
     /**
      * 유저 정보 Flow 가 아무것도 흘리지 않아도 combine 이 결과를 내야 한다. UseCase 의 `onEmpty`
      * 처리가 빠지면 마이페이지 전체가 Loading 에 영원히 갇힌다 — 그 회귀를 고정하는 테스트다.

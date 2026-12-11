@@ -1,5 +1,6 @@
 package com.lwg.challenge.domain.model.friend
 
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import kotlinx.datetime.LocalDate
 
@@ -28,7 +29,7 @@ data class FriendPastChallenge(
     val challengeDate: LocalDate,
     val myMission: String,
     val friendMission: String,
-    val bet: String,
+    val bet: Bet,
     val myResult: ChallengeOutcome,
     val participantCount: Int,
 )

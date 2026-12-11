@@ -12,6 +12,8 @@ import kotlinx.datetime.LocalDateTime
  * @property challengeDate 챌린지 기준 날짜 (KST). 포맷이 어긋나면 null
  * @property deadline 마감 시각 (KST)
  * @property ruleSentence 계약서 본문에 실린 거절 규칙 문장. 본문에 문장이 없으면 null — non-null 일 때만 "거절 시" 행을 그린다
+ * @property pot 지금 판돈(`SIGNED` 수 × 1인당 포인트). 텍스트 내기면 null
+ * @property settlementSentence 계약서 본문에 실린 정산 규칙 문장. 포인트 내기면 non-null — non-null 일 때만 "정산" 행을 그린다
  * @property canStartNow "지금 시작" 가능 여부. 서버가 판정한다
  * @property participants 나 → 신청자 → 초대 순. 거절자 포함 전원이며 서버 순서를 보존한다
  * @property contract soul-oath 도입 이전에 만들어진 챌린지는 계약서가 없어 null 이다
@@ -21,9 +23,10 @@ data class ChallengeDetail(
     val status: String,
     val challengeDate: LocalDate?,
     val deadline: LocalDateTime,
-    val betContent: String,
-    val rejectRule: RejectRule,
+    val bet: Bet,
+    val pot: Long?,
     val ruleSentence: String?,
+    val settlementSentence: String?,
     val canStartNow: Boolean,
     val participants: List<ChallengeParticipant>,
     val contract: Contract?,
@@ -41,6 +44,7 @@ data class ChallengeDetail(
  * @property mission 이 사람이 스스로에게 건 미션. `SIGNED` 가 아니면 null
  * @property outcome 서버 판정값. 판정 전 null, 진행 중 그룹의 기권자는 즉시 `LOSE`
  * @property verification 인증 행이 있는 참가자(시작된 챌린지의 `SIGNED`)만 non-null
+ * @property payout 받은 포인트. 정산된 판의 `SIGNED` 는 전원 non-null(0 포함), 그 밖(텍스트·정산 전·미서명)은 null
  */
 data class ChallengeParticipant(
     val userId: Long,
@@ -55,6 +59,7 @@ data class ChallengeParticipant(
     val forfeited: Boolean,
     val outcome: ChallengeOutcome?,
     val verification: VerificationResult?,
+    val payout: Long?,
 ) {
 
     val signatureState: SignatureSlotState

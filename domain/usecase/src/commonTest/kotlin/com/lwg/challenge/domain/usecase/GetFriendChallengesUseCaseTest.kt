@@ -1,6 +1,7 @@
 package com.lwg.challenge.domain.usecase
 
 import app.cash.turbine.test
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.friend.FriendChallengePage
@@ -29,7 +30,7 @@ class GetFriendChallengesUseCaseTest {
         challengeDate = LocalDate(2026, 11, 2),
         myMission = "운동 1시간",
         friendMission = "책 30페이지",
-        bet = bet,
+        bet = Bet.Text(bet),
         myResult = ChallengeOutcome.WIN,
         participantCount = 2,
     )
@@ -89,7 +90,7 @@ class GetFriendChallengesUseCaseTest {
 
             val challenges = awaitItem().challenges
             assertEquals(listOf(19L, 17L, 12L), challenges.map { it.challengeId })
-            assertEquals("커피 사기", challenges[1].bet)
+            assertEquals(Bet.Text("커피 사기"), challenges[1].bet)
         }
     }
 

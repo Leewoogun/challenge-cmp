@@ -1,12 +1,12 @@
 package com.lwg.challenge.remote.datasource
 
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.challenge.SignatureSlotState
 import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.signature.Signature
@@ -17,6 +17,7 @@ import com.lwg.challenge.remote.mapper.SignatureCodec
 import com.lwg.challenge.remote.model.challenge.AcceptChallengeBody
 import com.lwg.challenge.remote.model.challenge.AcceptChallengeData
 import com.lwg.challenge.remote.model.challenge.AcceptChallengeResponse
+import com.lwg.challenge.remote.model.challenge.BetTypeDto
 import com.lwg.challenge.remote.model.challenge.CancelChallengeData
 import com.lwg.challenge.remote.model.challenge.CancelChallengeResponse
 import com.lwg.challenge.remote.model.challenge.ChallengeCreateBody
@@ -41,7 +42,6 @@ import com.lwg.challenge.remote.model.challenge.ReceivedChallengesData
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengesResponse
 import com.lwg.challenge.remote.model.challenge.RejectChallengeData
 import com.lwg.challenge.remote.model.challenge.RejectChallengeResponse
-import com.lwg.challenge.remote.model.challenge.RejectRuleDto
 import com.lwg.challenge.remote.model.challenge.StartChallengeData
 import com.lwg.challenge.remote.model.challenge.StartChallengeResponse
 import com.lwg.challenge.remote.model.challenge.WaitingChallengeDto
@@ -66,6 +66,7 @@ class ChallengeRemoteDataSourceImplTest {
 
     private val receivedDto = ReceivedChallengeDto(
         challengeId = 7L,
+        betType = BetTypeDto.TEXT,
         betContent = "커피 사기",
         challengeDate = LocalDate(2026, 7, 28),
         deadline = LocalDateTime(2026, 7, 28, 15, 0, 0),
@@ -77,7 +78,6 @@ class ChallengeRemoteDataSourceImplTest {
             mission = "오늘 운동 1시간 하기",
         ),
         participantCount = 2,
-        rejectRule = RejectRuleDto.CANCEL_ALL,
         members = emptyList(),
     )
 
@@ -89,11 +89,10 @@ class ChallengeRemoteDataSourceImplTest {
             profileImageUrl = null,
             mission = "오늘 운동 1시간 하기",
         ),
-        penalty = "커피 사기",
+        bet = Bet.Text("커피 사기"),
         deadline = LocalDateTime(2026, 7, 28, 15, 0, 0),
         createdAt = LocalDateTime(2026, 7, 28, 2, 11, 0),
         participantCount = 2,
-        rejectRule = RejectRule.CANCEL_ALL,
         members = emptyList(),
     )
 
@@ -106,10 +105,9 @@ class ChallengeRemoteDataSourceImplTest {
     private val createInput = ChallengeCreateInput(
         opponentIds = listOf(42L, 43L),
         myMission = "오늘 운동 1시간 하기",
-        penalty = "커피 사기",
+        bet = Bet.Text("커피 사기"),
         challengeDate = LocalDate(2026, 11, 20),
         signature = signature,
-        rejectRule = RejectRule.CONTINUE,
     )
 
     private val detailData = ChallengeDetailData(
@@ -117,8 +115,8 @@ class ChallengeRemoteDataSourceImplTest {
         status = "IN_PROGRESS",
         challengeDate = LocalDate(2026, 8, 3),
         deadline = LocalDateTime(2026, 8, 4, 0, 0, 0),
+        betType = BetTypeDto.TEXT,
         betContent = "커피 사기",
-        rejectRule = RejectRuleDto.CANCEL_ALL,
         participants = listOf(
             ParticipantDto(
                 userId = 1L,
@@ -146,10 +144,10 @@ class ChallengeRemoteDataSourceImplTest {
     private val waitingDto = WaitingChallengeDto(
         challengeId = 24L,
         sentByMe = true,
-        rejectRule = RejectRuleDto.CONTINUE,
         canStartNow = true,
         myMission = "운동 1시간",
-        bet = "치킨 사기",
+        betType = BetTypeDto.TEXT,
+        betContent = "치킨 사기",
         deadline = LocalDateTime(2026, 11, 21, 0, 0, 0),
         members = listOf(
             MemberDto(userId = 42L, nickname = "민수", isChallenger = false, response = ParticipantResponseDto.SIGNED),
@@ -162,7 +160,8 @@ class ChallengeRemoteDataSourceImplTest {
         challengeDate = LocalDate(2026, 8, 14),
         myMission = "헬스장 가기",
         others = listOf(ChallengeHistoryOtherDto(nickname = "준혁", mission = "금주")),
-        bet = "치킨 한 마리",
+        betType = BetTypeDto.TEXT,
+        betContent = "치킨 한 마리",
         myResult = ChallengeOutcomeDto.WIN,
     )
 
@@ -196,7 +195,7 @@ class ChallengeRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `getReceivedChallenges 실패 - onError 1회, emit 0건`() = runTest {
+    fun `getReceivedChallenges 실패 - onError 1회 · emit 0건`() = runTest {
         val api = FakeChallengeApi(
             receivedResult = ApiResult.Failure.CustomError(code = 700, message = "챌린지를 찾을 수 없어요"),
         )
@@ -262,7 +261,6 @@ class ChallengeRemoteDataSourceImplTest {
 
         val waiting = emitted.single().single()
         assertEquals(24L, waiting.challengeId)
-        assertEquals(RejectRule.CONTINUE, waiting.rejectRule)
         assertTrue(waiting.canStartNow)
         assertEquals(listOf(ParticipantResponse.SIGNED, ParticipantResponse.REJECTED), waiting.members.map { it.response })
         assertEquals(emptyList(), errors)
@@ -341,7 +339,7 @@ class ChallengeRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `getChallengeArchive 실패 - onError 1회, emit 0건`() = runTest {
+    fun `getChallengeArchive 실패 - onError 1회 · emit 0건`() = runTest {
         val api = FakeChallengeApi(
             historiesResult = ApiResult.Failure.CustomError(code = 700, message = "잘못된 월 형식이에요"),
         )
@@ -380,10 +378,11 @@ class ChallengeRemoteDataSourceImplTest {
             ChallengeCreateBody(
                 opponentIds = listOf(42L, 43L),
                 myMission = "오늘 운동 1시간 하기",
+                betType = BetTypeDto.TEXT,
                 betContent = "커피 사기",
+                betPoint = null,
                 challengeDate = "2026-11-20",
                 signature = encodedSignature,
-                rejectRule = RejectRuleDto.CONTINUE,
             ),
             api.capturedCreateBody,
         )
@@ -391,7 +390,7 @@ class ChallengeRemoteDataSourceImplTest {
 
     /** 앱의 실제 Json 설정으로 인코딩한 와이어를 고정한다 — 키가 하나라도 더 실리면 서버 계약과 어긋난다. */
     @Test
-    fun `createChallenge - body 와이어는 계약의 6개 키뿐이고 challengeDate 는 yyyy-MM-dd 다`() = runTest {
+    fun `createChallenge - body 와이어는 계약의 7개 키뿐이고 challengeDate 는 yyyy-MM-dd 다`() = runTest {
         val api = FakeChallengeApi()
         val dataSource = ChallengeRemoteDataSourceImpl(api)
 
@@ -400,12 +399,14 @@ class ChallengeRemoteDataSourceImplTest {
         val json = KtorfitModule().provideJson()
         val wire = json.parseToJsonElement(json.encodeToString(assertNotNull(api.capturedCreateBody))).jsonObject
         assertEquals("2026-11-20", wire.getValue("challengeDate").jsonPrimitive.content)
-        assertEquals(setOf("opponentIds", "myMission", "betContent", "challengeDate", "signature", "rejectRule"), wire.keys)
-        assertEquals("CONTINUE", wire.getValue("rejectRule").jsonPrimitive.content)
+        assertEquals(
+            setOf("opponentIds", "myMission", "betType", "betContent", "betPoint", "challengeDate", "signature"),
+            wire.keys,
+        )
     }
 
     @Test
-    fun `createChallenge 실패 - onError 호출, onSuccess 미호출`() = runTest {
+    fun `createChallenge 실패 - onError 호출 · onSuccess 미호출`() = runTest {
         val api = FakeChallengeApi(
             createResult = ApiResult.Failure.CustomError(code = 700, message = "친구에게만 챌린지를 걸 수 있어요"),
         )
@@ -420,7 +421,7 @@ class ChallengeRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `acceptChallenge 성공 - onSuccess 호출, myMission 과 서명이 body 로 전달`() = runTest {
+    fun `acceptChallenge 성공 - onSuccess 호출 · myMission 과 서명이 body 로 전달`() = runTest {
         val api = FakeChallengeApi(
             acceptResult = ApiResult.Success(
                 AcceptChallengeResponse(AcceptChallengeData(challengeId = 7L, status = "IN_PROGRESS")),
@@ -437,7 +438,7 @@ class ChallengeRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `acceptChallenge 실패 - onError 호출, onSuccess 미호출`() = runTest {
+    fun `acceptChallenge 실패 - onError 호출 · onSuccess 미호출`() = runTest {
         val api = FakeChallengeApi(
             acceptResult = ApiResult.Failure.CustomError(code = 705, message = "이미 처리된 챌린지예요"),
         )
@@ -490,7 +491,7 @@ class ChallengeRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `getChallengeDetail 실패 - onError 호출, emit 없음`() = runTest {
+    fun `getChallengeDetail 실패 - onError 호출 · emit 없음`() = runTest {
         val api = FakeChallengeApi(
             detailResult = ApiResult.Failure.CustomError(code = 700, message = "챌린지를 찾을 수 없어요"),
         )
@@ -520,7 +521,7 @@ class ChallengeRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `rejectChallenge 실패 - onError 호출, onSuccess 미호출`() = runTest {
+    fun `rejectChallenge 실패 - onError 호출 · onSuccess 미호출`() = runTest {
         val api = FakeChallengeApi(
             rejectResult = ApiResult.Failure.CustomError(code = 705, message = "마감이 지난 챌린지예요"),
         )
@@ -618,7 +619,7 @@ class ChallengeRemoteDataSourceImplTest {
     }
 
     @Test
-    fun `cancelChallenge 실패 - onError 호출, onSuccess 미호출`() = runTest {
+    fun `cancelChallenge 실패 - onError 호출 · onSuccess 미호출`() = runTest {
         val api = FakeChallengeApi(
             cancelResult = ApiResult.Failure.CustomError(code = 700, message = "내가 보낸 도전장이 아니에요"),
         )
@@ -637,7 +638,9 @@ private class FakeChallengeApi(
     private val createResult: ApiResult<ChallengeCreateResponse> = ApiResult.Success(ChallengeCreateResponse()),
     private val receivedResult: ApiResult<ReceivedChallengesResponse> = ApiResult.Success(ReceivedChallengesResponse()),
     private val detailResult: ApiResult<ChallengeDetailResponse> = ApiResult.Success(
-        ChallengeDetailResponse(ChallengeDetailData(rejectRule = RejectRuleDto.CANCEL_ALL, participants = emptyList())),
+        ChallengeDetailResponse(
+            ChallengeDetailData(betType = BetTypeDto.TEXT, participants = emptyList()),
+        ),
     ),
     private val waitingResult: ApiResult<WaitingChallengesResponse> = ApiResult.Success(WaitingChallengesResponse()),
     private val startResult: ApiResult<StartChallengeResponse> = ApiResult.Success(StartChallengeResponse()),

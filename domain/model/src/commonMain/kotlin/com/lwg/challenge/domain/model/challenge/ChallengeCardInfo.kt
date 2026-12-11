@@ -9,36 +9,39 @@ import kotlinx.datetime.LocalDate
  * 홈·보관함이 함께 그리는 챌린지 카드 1장.
  *
  * @property others 나를 뺀 참가자. 서버 순서를 보존하며 1명이면 1:1 카드다
- * @property penalty 진 쪽이 해야 하는 벌칙 (예: "커피 사기 ☕")
  * @property outcome 판정 결과. 진행 중이면 null.
  * @property challengeDate 챌린지 날짜. 보관함 카드에만 있다.
  * @property myVerification 내 인증 상태. 홈 카드에만 있다.
+ * @property myPayout 내가 받은 포인트. 텍스트 내기거나 정산 전이면 null
  */
 data class ChallengeCardInfo(
     val myMission: String,
     val others: List<ChallengeCardParticipant>,
-    val penalty: String,
+    val bet: Bet,
     val outcome: ChallengeOutcome?,
     val challengeDate: LocalDate?,
     val myVerification: VerificationStatus?,
+    val myPayout: Long?,
 ) {
 
     constructor(challenge: ActiveChallenge) : this(
         myMission = challenge.me.mission,
         others = challenge.others.map(::ChallengeCardParticipant),
-        penalty = challenge.penalty,
+        bet = challenge.bet,
         outcome = challenge.outcome,
         challengeDate = null,
         myVerification = challenge.me.verificationStatus,
+        myPayout = challenge.myPayout,
     )
 
     constructor(history: ChallengeHistory) : this(
         myMission = history.myMission,
         others = history.others.map(::ChallengeCardParticipant),
-        penalty = history.bet,
+        bet = history.bet,
         outcome = history.myResult,
         challengeDate = history.challengeDate,
         myVerification = null,
+        myPayout = history.myPayout,
     )
 
     val isGroup: Boolean get() = others.size >= 2

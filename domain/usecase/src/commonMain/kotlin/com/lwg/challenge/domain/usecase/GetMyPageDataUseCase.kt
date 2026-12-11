@@ -22,18 +22,26 @@ class GetMyPageDataUseCase(
         userInfoRepository.getUserInfo(onError, CacheStrategy.CACHE_FIRST)
             .map<UserInfo, UserInfo?> { it }
             .onEmpty { emit(null) },
-    ) { record, userInfo ->
+        // 잔액은 자정 정산으로 앱이 모르는 사이 바뀌어 진입마다 받는다. 실패는 `—` 로만 보여 스낵바를 겹치지 않는다
+        userInfoRepository.getMyPoints(onError = {})
+            .map<Long, Long?> { it }
+            .onEmpty { emit(null) },
+    ) { record, userInfo, myPoints ->
         MyPageData(
             record = record,
             userInfo = userInfo,
+            myPoints = myPoints,
         )
     }
 }
 
 /**
- * 마이페이지 화면에 필요한 데이터 묶음 — 전적 + 내 정보.
+ * 마이페이지 화면에 필요한 데이터 묶음 — 전적 + 내 정보 + 잔액.
+ *
+ * @property myPoints 조회에 실패하면 null
  */
 data class MyPageData(
     val record: UserRecord?,
     val userInfo: UserInfo? = null,
+    val myPoints: Long? = null,
 )

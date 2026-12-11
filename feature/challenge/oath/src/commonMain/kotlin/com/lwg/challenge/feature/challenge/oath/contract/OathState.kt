@@ -2,11 +2,13 @@ package com.lwg.challenge.feature.challenge.oath.contract
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
 import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.signature.Signature
+import com.lwg.challenge.ui.components.contractText
+import com.lwg.challenge.ui.components.formatPoint
 import com.lwg.challenge.utils.datetime.toRelativeKoreanString
 import kotlinx.datetime.LocalDateTime
 
@@ -29,6 +31,7 @@ sealed interface OathUiState {
         val myMission: String,
         val signature: Signature,
         val isSubmitting: Boolean,
+        val myPoints: Long?,
     ) : OathUiState {
 
         private val others: List<ChallengeParticipant> = detail.participants.filterNot { it.isMe }
@@ -67,14 +70,32 @@ sealed interface OathUiState {
             get() = if (!isGroupLayout || waitingCount == 0) {
                 null
             } else {
-                when (detail.rejectRule) {
-                    RejectRule.CANCEL_ALL -> "아직 ${waitingCount}명이 응답하지 않았어. 모두 수락하면 시작돼"
-                    RejectRule.CONTINUE ->
-                        "아직 ${waitingCount}명이 응답하지 않았어. 모두 응답하거나 신청자가 먼저 시작하면 시작돼"
-                }
+                "아직 ${waitingCount}명이 응답하지 않았어. 모두 응답하거나 신청자가 먼저 시작하면 시작돼"
             }
 
         val deadlineText: String get() = detail.deadline.toRelativeKoreanString(now)
+
+        val betText: String get() = detail.bet.contractText
+
+        private val pointBetAmount: Long? get() = (detail.bet as? Bet.Point)?.amount
+
+        // 잔액 비교는 입력 검증일 뿐이다. 잔액을 모르면 서버(705)에 맡긴다
+        val isPointShort: Boolean
+            get() {
+                val amount = pointBetAmount ?: return false
+                return myPoints != null && myPoints < amount
+            }
+
+        val pointNoticeText: String?
+            get() {
+                val amount = pointBetAmount ?: return null
+                val points = myPoints ?: return null
+                return "내 포인트 ${formatPoint(points)} · 서명하면 ${formatPoint(amount)} 포인트가 바로 빠져요"
+            }
+
+        val requiredPointsText: String get() = pointBetAmount?.let(::formatPoint).orEmpty()
+
+        val myPointsText: String get() = myPoints?.let(::formatPoint).orEmpty()
 
         val myMissionCount: Int get() = myMission.trim().length
 
@@ -85,6 +106,7 @@ sealed interface OathUiState {
         /** 서명 유효성은 서버와 같은 "획 ≥ 1개" 만 본다. */
         val canSubmit: Boolean
             get() = !isSubmitting &&
+                !isPointShort &&
                 myMissionCount in 1..MAX_OATH_MISSION_LENGTH &&
                 !signature.isEmpty
 

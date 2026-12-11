@@ -1,5 +1,6 @@
 package com.lwg.challenge.domain.model.friend
 
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import kotlinx.datetime.LocalDateTime
 
@@ -45,7 +46,7 @@ data class FriendOngoingChallenge(
     val deadline: LocalDateTime,
     val myMission: String?,
     val friendMission: String?,
-    val bet: String,
+    val bet: Bet,
     val participantCount: Int,
     val myResponse: ParticipantResponse,
 )

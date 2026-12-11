@@ -2,6 +2,7 @@ package com.lwg.challenge.feature.challenge.create
 
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.repository.FriendsRepository
+import com.lwg.challenge.domain.repository.UserInfoRepository
 import com.lwg.challenge.domain.usecase.CreateChallengeUseCase
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.feature.challenge.create.di.ChallengeCreateModule
@@ -41,6 +42,7 @@ class ChallengeCreateViewModelKoinTest {
                 ChallengeCreateModule().module,
                 module {
                     single<FriendsRepository> { fakeFriendsRepository }
+                    single<UserInfoRepository> { FakeUserInfoRepository() }
                     single { CreateChallengeUseCase(FakeChallengeRepository()) }
                 },
             )

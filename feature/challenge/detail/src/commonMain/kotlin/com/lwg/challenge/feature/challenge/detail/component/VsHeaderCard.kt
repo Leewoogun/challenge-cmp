@@ -38,6 +38,7 @@ import com.lwg.challenge.ui.components.ProfileImage
 import com.lwg.challenge.ui.components.challengeOutcomeVisualOf
 
 /**
+ * @param payoutText 포인트 내기 정산 후 헤드라인 바로 아래 `받은 포인트` 값. 1:1 은 이 줄이 유일한 지급 표시다.
  * @param forfeitText 기권으로 끝났을 때 헤드라인 아래에 붙는 안내 한 줄.
  * @param parties 2명이면 [VersusParties], 3명 이상이면 [PartyAvatarRow].
  */
@@ -46,6 +47,8 @@ internal fun VsHeaderCard(
     headlineText: String,
     headlineTone: HeadlineTone,
     modifier: Modifier = Modifier,
+    payoutText: String? = null,
+    isPayoutPositive: Boolean = false,
     forfeitText: String? = null,
     parties: @Composable () -> Unit,
 ) {
@@ -79,6 +82,11 @@ internal fun VsHeaderCard(
                 )
             }
 
+            if (payoutText != null) {
+                VerticalSpacer(4.dp)
+                PayoutLine(payoutText = payoutText, isPositive = isPayoutPositive)
+            }
+
             if (forfeitText != null) {
                 VerticalSpacer(4.dp)
                 Text(
@@ -90,6 +98,26 @@ internal fun VsHeaderCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PayoutLine(payoutText: String, isPositive: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "받은 포인트 ",
+            style = ChallengeTheme.typography.medium12,
+            color = ChallengeTheme.colorScheme.text.secondary,
+        )
+        Text(
+            text = payoutText,
+            style = ChallengeTheme.typography.bold12,
+            color = if (isPositive) ChallengeTheme.colorScheme.text.point else ChallengeTheme.colorScheme.text.secondary,
+        )
     }
 }
 
@@ -383,6 +411,7 @@ private fun previewParticipant(
     forfeited = forfeited,
     outcome = null,
     verification = null,
+    payout = null,
 )
 
 private val previewMe = previewParticipant(1, "나", isMe = true)
@@ -396,3 +425,32 @@ private val previewGroup = listOf(
     previewParticipant(4, "현우"),
     previewParticipant(5, "아주긴닉네임을가진친구"),
 )
+
+@ThemePreviews
+@Composable
+private fun VsHeaderCardPointPayoutPreview() {
+    VsHeaderCardPreviewContainer {
+        VsHeaderCard(
+            headlineText = "승리",
+            headlineTone = HeadlineTone.WIN,
+            payoutText = "+20,000",
+            isPayoutPositive = true,
+        ) {
+            VersusParties(me = previewMe, opponent = previewOpponent, nameOf = ::previewNameOf)
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun VsHeaderCardPointZeroPayoutPreview() {
+    VsHeaderCardPreviewContainer {
+        VsHeaderCard(
+            headlineText = "패배",
+            headlineTone = HeadlineTone.LOSE,
+            payoutText = "0",
+        ) {
+            VersusParties(me = previewMe, opponent = previewOpponent, nameOf = ::previewNameOf)
+        }
+    }
+}

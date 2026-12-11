@@ -5,15 +5,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SportsKabaddi
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.lwg.challenge.designsystem.components.ChallengeInputField
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeToolTip
 import com.lwg.challenge.designsystem.components.VerticalSpacer
@@ -21,10 +25,11 @@ import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.ui.components.LabeledInputField
 import com.lwg.challenge.ui.components.LoadingIconButton
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.component.DeadlineSelector
-import com.lwg.challenge.feature.challenge.create.component.RejectRuleSelector
+import com.lwg.challenge.feature.challenge.create.component.BetPointInput
+import com.lwg.challenge.feature.challenge.create.component.BetTypeToggle
+import com.lwg.challenge.feature.challenge.create.contract.BetType
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.feature.challenge.create.contract.selectableDatesFrom
 import kotlinx.datetime.DateTimeUnit
@@ -38,7 +43,8 @@ internal fun MissionInputScreen(
     onPenaltyChange: (String) -> Unit,
     onChallengeDateChange: (LocalDate) -> Unit,
     onOpenDeadlineCalendar: () -> Unit,
-    onRejectRuleSelect: (RejectRule) -> Unit,
+    onBetTypeSelect: (BetType) -> Unit,
+    onBetPointChange: (String) -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -73,15 +79,37 @@ internal fun MissionInputScreen(
                 },
             )
 
-            LabeledInputField(
-                label = "내기 (진 사람이 해야 할 것)",
-                value = uiState.penalty,
-                onValueChange = onPenaltyChange,
-                placeholder = "예) 커피 사기",
-                counterText = uiState.penaltyCounterText,
-                counterAtMax = uiState.isPenaltyAtMax,
-                imeAction = ImeAction.Done,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BetTypeToggle(selected = uiState.betType, onSelect = onBetTypeSelect)
+
+                if (uiState.isPointBet) {
+                    BetPointInput(
+                        value = uiState.betPointInput,
+                        onValueChange = onBetPointChange,
+                        myPointsText = uiState.myPointsText,
+                        hintText = uiState.pointHintText,
+                        isError = uiState.isPointOverBalance,
+                    )
+                } else {
+                    ChallengeInputField(
+                        value = uiState.penalty,
+                        onValueChange = onPenaltyChange,
+                        placeholder = "예) 커피 사기",
+                        imeAction = ImeAction.Done,
+                    )
+                    Text(
+                        text = uiState.penaltyCounterText,
+                        style = ChallengeTheme.typography.medium12,
+                        color = if (uiState.isPenaltyAtMax) {
+                            ChallengeTheme.colorScheme.warning
+                        } else {
+                            ChallengeTheme.colorScheme.text.secondary
+                        },
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
 
             DeadlineSelector(
                 selected = uiState.selectedDeadlineOption,
@@ -93,13 +121,6 @@ internal fun MissionInputScreen(
                 onDateSelect = onChallengeDateChange,
                 onCustomClick = onOpenDeadlineCalendar,
             )
-
-            if (uiState.isRejectRuleVisible) {
-                RejectRuleSelector(
-                    selected = uiState.rejectRule,
-                    onSelect = onRejectRuleSelect,
-                )
-            }
 
             LoadingIconButton(
                 text = "다음",
@@ -123,7 +144,8 @@ private fun MissionInputScreenEmptyPreview() {
                 onPenaltyChange = {},
                 onChallengeDateChange = {},
                 onOpenDeadlineCalendar = {},
-                onRejectRuleSelect = {},
+                onBetTypeSelect = {},
+                onBetPointChange = {},
                 onNext = {},
             )
         }
@@ -145,7 +167,8 @@ private fun MissionInputScreenFilledPreview() {
                 onPenaltyChange = {},
                 onChallengeDateChange = {},
                 onOpenDeadlineCalendar = {},
-                onRejectRuleSelect = {},
+                onBetTypeSelect = {},
+                onBetPointChange = {},
                 onNext = {},
             )
         }
@@ -154,21 +177,45 @@ private fun MissionInputScreenFilledPreview() {
 
 @ThemePreviews
 @Composable
-private fun MissionInputScreenGroupPreview() {
+private fun MissionInputScreenPointPreview() {
     ChallengeTheme {
         Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             MissionInputScreen(
                 uiState = previewState(
                     myMission = "오늘 운동 1시간 하기",
-                    penalty = "커피 사기",
-                    invitedCount = 3,
-                    rejectRule = RejectRule.CONTINUE,
+                    betType = BetType.POINT,
+                    betPointInput = "10000",
                 ),
                 onMyMissionChange = {},
                 onPenaltyChange = {},
                 onChallengeDateChange = {},
                 onOpenDeadlineCalendar = {},
-                onRejectRuleSelect = {},
+                onBetTypeSelect = {},
+                onBetPointChange = {},
+                onNext = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun MissionInputScreenPointOverBalancePreview() {
+    ChallengeTheme {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
+            MissionInputScreen(
+                uiState = previewState(
+                    myMission = "오늘 운동 1시간 하기",
+                    betType = BetType.POINT,
+                    betPointInput = "10000",
+                    myPoints = 5_000,
+                ),
+                onMyMissionChange = {},
+                onPenaltyChange = {},
+                onChallengeDateChange = {},
+                onOpenDeadlineCalendar = {},
+                onBetTypeSelect = {},
+                onBetPointChange = {},
                 onNext = {},
             )
         }
@@ -179,16 +226,18 @@ private fun previewState(
     myMission: String = "",
     penalty: String = "",
     challengeDate: LocalDate = PREVIEW_TODAY,
-    invitedCount: Int = 1,
-    rejectRule: RejectRule = RejectRule.CANCEL_ALL,
+    betType: BetType = BetType.TEXT,
+    betPointInput: String = "",
+    myPoints: Long? = 1_000_000,
 ) = ChallengeCreateUiState.MissionInput(
     myMission = myMission,
     penalty = penalty,
     challengeDate = challengeDate,
     today = PREVIEW_TODAY,
     selectableDates = selectableDatesFrom(PREVIEW_TODAY),
-    invitedCount = invitedCount,
-    rejectRule = rejectRule,
+    betType = betType,
+    betPointInput = betPointInput,
+    myPoints = myPoints,
 )
 
 private val PREVIEW_TODAY = LocalDate(2026, 11, 16)

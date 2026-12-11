@@ -5,6 +5,7 @@ import com.lwg.challenge.domain.model.user.UserInfo
 import com.lwg.challenge.domain.repository.UserInfoRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 
 /**
@@ -26,6 +27,8 @@ class FakeUserInfoRepository : UserInfoRepository {
     ): Flow<UserInfo> = flow {
         cacheFlow.value?.let { emit(it) }
     }
+
+    override fun getMyPoints(onError: (String) -> Unit): Flow<Long> = emptyFlow()
 
     override suspend fun clearUserInfoCache() {
         cacheFlow.value = null

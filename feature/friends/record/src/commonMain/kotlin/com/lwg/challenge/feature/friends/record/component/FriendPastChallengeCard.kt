@@ -16,6 +16,7 @@ import com.lwg.challenge.ui.components.ChallengePenaltyArea
 import com.lwg.challenge.ui.components.card.ChallengeCardContainer
 import com.lwg.challenge.ui.components.card.component.ChallengeCardHeader
 import com.lwg.challenge.ui.components.card.component.ChallengeCardMissionRow
+import com.lwg.challenge.ui.components.text
 
 /**
  * 지난 챌린지 카드. 보관함 카드 문법에서 `vs 닉네임` 만 빼고 날짜를 남긴다.
@@ -45,7 +46,7 @@ internal fun FriendPastChallengeCard(
             isMine = false,
             verificationStatus = null,
         )
-        ChallengePenaltyArea(text = "내기: ${challenge.bet}")
+        ChallengePenaltyArea(text = "내기: ${challenge.bet.text}")
     }
 }
 

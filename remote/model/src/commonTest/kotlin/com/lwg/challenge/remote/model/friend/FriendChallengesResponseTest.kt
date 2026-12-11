@@ -1,5 +1,6 @@
 package com.lwg.challenge.remote.model.friend
 
+import com.lwg.challenge.remote.model.challenge.BetTypeDto
 import com.lwg.challenge.remote.model.challenge.ChallengeOutcomeDto
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
@@ -25,8 +26,8 @@ class FriendChallengesResponseTest {
         val data = decode(
             """
             {"data":{"challenges":[
-              {"challengeId":19,"challengeDate":"2026-11-02","myMission":"운동 1시간","friendMission":"책 30페이지","bet":"커피 사기","myResult":"WIN","participantCount":2},
-              {"challengeId":17,"challengeDate":"2026-11-05","myMission":"a","friendMission":"b","bet":"c","myResult":"BOTH_LOSE","participantCount":3}
+              {"challengeId":19,"challengeDate":"2026-11-02","myMission":"운동 1시간","friendMission":"책 30페이지","betType":"TEXT","betContent":"커피 사기","myResult":"WIN","participantCount":2},
+              {"challengeId":17,"challengeDate":"2026-11-05","myMission":"a","friendMission":"b","betType":"TEXT","betContent":"c","myResult":"BOTH_LOSE","participantCount":3}
              ],"nextChallengeId":12,"isPageEnd":false},
              "error":false,"code":200,"message":""}
             """.trimIndent(),
@@ -37,7 +38,9 @@ class FriendChallengesResponseTest {
         assertEquals(LocalDate(2026, 11, 2), first.challengeDate)
         assertEquals("운동 1시간", first.myMission)
         assertEquals("책 30페이지", first.friendMission)
-        assertEquals("커피 사기", first.bet)
+        assertEquals(BetTypeDto.TEXT, first.betType)
+        assertEquals("커피 사기", first.betContent)
+        assertEquals(null, first.betPoint)
         assertEquals(ChallengeOutcomeDto.WIN, first.myResult)
         assertEquals(2, first.participantCount)
         assertEquals(ChallengeOutcomeDto.BOTH_LOSE, data.challenges[1].myResult)

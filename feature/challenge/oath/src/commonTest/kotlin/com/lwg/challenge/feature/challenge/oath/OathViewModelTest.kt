@@ -1,11 +1,11 @@
 package com.lwg.challenge.feature.challenge.oath
 
 import app.cash.turbine.test
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
 import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.Contract
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
-import com.lwg.challenge.domain.model.challenge.RejectRule
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
@@ -37,12 +37,14 @@ private const val CHALLENGE_ID = 42L
 class OathViewModelTest {
 
     private lateinit var fakeChallengeRepository: FakeChallengeRepository
+    private lateinit var fakeUserInfoRepository: FakeUserInfoRepository
 
     @BeforeTest
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakeChallengeRepository = FakeChallengeRepository()
         fakeChallengeRepository.detail = sampleDetail()
+        fakeUserInfoRepository = FakeUserInfoRepository()
     }
 
     @AfterTest
@@ -54,6 +56,7 @@ class OathViewModelTest {
         OathViewModel(
             challengeId = CHALLENGE_ID,
             challengeRepository = fakeChallengeRepository,
+            userInfoRepository = fakeUserInfoRepository,
         ).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect { } }
         }
@@ -93,6 +96,7 @@ class OathViewModelTest {
             forfeited = false,
             outcome = null,
             verification = null,
+            payout = null,
         )
     }
 
@@ -108,17 +112,19 @@ class OathViewModelTest {
 
     private fun sampleDetail(
         participants: List<ChallengeParticipant> = listOf(me, challenger),
-        rejectRule: RejectRule = RejectRule.CANCEL_ALL,
         ruleSentence: String? = null,
+        bet: Bet = Bet.Text("커피 사기"),
+        settlementSentence: String? = null,
     ) = ChallengeDetail(
         challengeId = CHALLENGE_ID,
         status = "PENDING",
         challengeDate = LocalDate.parse("2026-01-01"),
         // 상대 시간 문자열은 실행 시점 시계에 의존한다. 이미 지난 마감으로 고정해 결과를 결정론적으로 만든다.
         deadline = LocalDateTime.parse("2026-01-01T00:00:00"),
-        betContent = "커피 사기",
-        rejectRule = rejectRule,
+        bet = bet,
+        pot = null,
         ruleSentence = ruleSentence,
+        settlementSentence = settlementSentence,
         canStartNow = false,
         participants = participants,
         contract = Contract(content = "영혼의 맹세", isFinalized = false),
@@ -126,7 +132,6 @@ class OathViewModelTest {
 
     /** 나 → 신청자 → 초대 순 5명 중 소영은 거절, 지연은 서명, 현우는 대기. */
     private fun groupDetail(
-        rejectRule: RejectRule = RejectRule.CANCEL_ALL,
         ruleSentence: String? = "미리보기 문장 — 서버 값이 들어간다",
     ) = sampleDetail(
         participants = listOf(
@@ -136,7 +141,6 @@ class OathViewModelTest {
             participant(4, "소영", ParticipantResponse.REJECTED),
             participant(5, "현우", ParticipantResponse.WAITING),
         ),
-        rejectRule = rejectRule,
         ruleSentence = ruleSentence,
     )
 
@@ -265,6 +269,83 @@ class OathViewModelTest {
         assertFalse(state.isSubmitting)
         assertEquals("책 30페이지 읽기", state.myMission)
         assertEquals(sampleSignature(), state.signature)
+    }
+
+    @Test
+    fun `포인트 내기는 계약서 내기 행에 1인당 금액을 쓰고 정산 문장을 그대로 싣는다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000), settlementSentence = "정산 문장")
+
+        val state = createViewModel().data()
+
+        assertEquals("1인당 10,000 포인트", state.betText)
+        assertEquals("정산 문장", state.detail.settlementSentence)
+    }
+
+    @Test
+    fun `포인트 내기에 잔액이 충분하면 CTA 위에 잔액과 빠질 금액을 안내한다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000))
+        fakeUserInfoRepository.points = 1_000_000
+
+        val viewModel = createViewModel()
+        viewModel.updateMyMission("책 30페이지 읽기")
+        viewModel.updateSignature(sampleSignature())
+
+        val state = viewModel.data()
+        assertFalse(state.isPointShort)
+        assertEquals("내 포인트 1,000,000 · 서명하면 10,000 포인트가 바로 빠져요", state.pointNoticeText)
+        assertTrue(state.canSubmit)
+    }
+
+    @Test
+    fun `포인트 내기에 잔액이 모자라면 미션과 서명이 있어도 제출할 수 없다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000))
+        fakeUserInfoRepository.points = 5_000
+
+        val viewModel = createViewModel()
+        viewModel.updateMyMission("책 30페이지 읽기")
+        viewModel.updateSignature(sampleSignature())
+
+        val state = viewModel.data()
+        assertTrue(state.isPointShort)
+        assertEquals("10,000", state.requiredPointsText)
+        assertEquals("5,000", state.myPointsText)
+        assertFalse(state.canSubmit)
+    }
+
+    @Test
+    fun `잔액 조회에 실패하면 부족 판정을 서버에 맡기고 안내 줄도 없다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000))
+        fakeUserInfoRepository.points = null
+
+        val state = createViewModel().data()
+
+        assertFalse(state.isPointShort)
+        assertNull(state.pointNoticeText)
+    }
+
+    @Test
+    fun `텍스트 내기는 잔액 안내가 없다`() = runTest {
+        val state = createViewModel().data()
+
+        assertFalse(state.isPointShort)
+        assertNull(state.pointNoticeText)
+        assertEquals("커피 사기", state.betText)
+    }
+
+    @Test
+    fun `수락에 실패하면 잔액을 다시 조회한다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000))
+        fakeChallengeRepository.acceptError = "포인트가 부족해요"
+        val viewModel = createViewModel()
+        viewModel.updateMyMission("책 30페이지 읽기")
+        viewModel.updateSignature(sampleSignature())
+        val callsBeforeSubmit = fakeUserInfoRepository.getMyPointsCallCount
+        fakeUserInfoRepository.points = 5_000
+
+        viewModel.submit()
+
+        assertEquals(callsBeforeSubmit + 1, fakeUserInfoRepository.getMyPointsCallCount)
+        assertTrue(viewModel.data().isPointShort)
     }
 
     @Test
@@ -446,17 +527,8 @@ class OathViewModelTest {
     }
 
     @Test
-    fun `파기 규칙이면 미응답 인원과 함께 모두 수락하면 시작된다고 안내한다`() = runTest {
-        fakeChallengeRepository.detail = groupDetail(rejectRule = RejectRule.CANCEL_ALL)
-
-        val viewModel = createViewModel()
-
-        assertEquals("아직 1명이 응답하지 않았어. 모두 수락하면 시작돼", viewModel.data().startNoticeText)
-    }
-
-    @Test
-    fun `남은 사람끼리 규칙이면 신청자가 먼저 시작할 수 있다고 안내한다`() = runTest {
-        fakeChallengeRepository.detail = groupDetail(rejectRule = RejectRule.CONTINUE)
+    fun `그룹에 미응답자가 있으면 신청자가 먼저 시작할 수 있다고 안내한다`() = runTest {
+        fakeChallengeRepository.detail = groupDetail()
 
         val viewModel = createViewModel()
 

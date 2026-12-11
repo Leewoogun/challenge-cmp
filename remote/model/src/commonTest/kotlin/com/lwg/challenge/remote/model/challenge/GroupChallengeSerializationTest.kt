@@ -54,30 +54,26 @@ class GroupChallengeSerializationTest {
     }
 
     @Test
-    fun `ChallengeCreateBody 는 opponentIds 배열과 rejectRule 을 싣고 opponentId 는 없다`() {
+    fun `ChallengeCreateBody 는 opponentIds 배열을 싣고 opponentId 와 rejectRule 은 없다`() {
         val encoded = json.encodeToJsonElement(
             ChallengeCreateBody.serializer(),
             ChallengeCreateBody(
                 opponentIds = listOf(42L, 43L, 44L),
                 myMission = "오늘 운동 1시간 하기",
+                betType = BetTypeDto.TEXT,
                 betContent = "치킨 사기",
+                betPoint = null,
                 challengeDate = "2026-11-20",
                 signature = """{"v":1,"g":1000,"s":[[123,456,130,460]]}""",
-                rejectRule = RejectRuleDto.CONTINUE,
             ),
         ).jsonObject
 
         assertEquals(
-            setOf("opponentIds", "myMission", "betContent", "challengeDate", "signature", "rejectRule"),
+            setOf("opponentIds", "myMission", "betType", "betContent", "betPoint", "challengeDate", "signature"),
             encoded.keys,
         )
         assertEquals(listOf(42L, 43L, 44L), (encoded.getValue("opponentIds") as JsonArray).map { (it as JsonPrimitive).long })
-        assertEquals(JsonPrimitive("CONTINUE"), encoded["rejectRule"])
         assertFalse("opponentId" in encoded)
-    }
-
-    @Test
-    fun `rejectRule CANCEL_ALL 은 문자열 그대로 나간다`() {
-        assertEquals("\"CANCEL_ALL\"", json.encodeToString(RejectRuleDto.serializer(), RejectRuleDto.CANCEL_ALL))
+        assertFalse("rejectRule" in encoded)
     }
 }

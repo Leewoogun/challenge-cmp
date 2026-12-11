@@ -256,6 +256,7 @@ private fun previewSigner(
     forfeited = false,
     outcome = null,
     verification = null,
+    payout = null,
 )
 
 private val previewSigners = listOf(
