@@ -7,18 +7,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.feature.challenge.create.component.DeadlineSelector
 import com.lwg.challenge.feature.challenge.create.component.DeadlineSummaryRow
-import com.lwg.challenge.feature.challenge.create.component.StepBottomBar
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.feature.challenge.create.contract.selectableDatesFrom
+import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -59,7 +62,15 @@ internal fun DeadlineInputScreen(
             DeadlineSummaryRow(deadlineText = uiState.deadlineText)
         }
 
-        StepBottomBar(buttonText = "다음", enabled = uiState.canProceed, onClick = onNext)
+        ChallengeBottomCtaBar {
+            LoadingIconButton(
+                text = "다음",
+                icon = Icons.AutoMirrored.Filled.ArrowForward,
+                enabled = uiState.canProceed,
+                loading = false,
+                onClick = onNext,
+            )
+        }
     }
 }
 

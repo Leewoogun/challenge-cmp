@@ -25,4 +25,8 @@ sealed interface FriendsUiState {
 
         val hasFriends: Boolean get() = friends.isNotEmpty()
     }
+
+    /** 첫 조회 실패. 남길 목록이 없어 스낵바 대신 화면이 재시도 수단을 준다. */
+    @Immutable
+    data object Error : FriendsUiState
 }

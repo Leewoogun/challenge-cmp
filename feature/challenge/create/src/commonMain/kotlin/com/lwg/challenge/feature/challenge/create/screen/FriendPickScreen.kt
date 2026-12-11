@@ -10,21 +10,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.friend.Friend
-import com.lwg.challenge.feature.challenge.create.component.StepBottomBar
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.component.FriendPickItem
-import com.lwg.challenge.feature.challenge.create.component.FriendPickPlaceholderCard
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.feature.challenge.create.contract.MAX_INVITEES
+import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
+import com.lwg.challenge.ui.components.EmptyStateAction
+import com.lwg.challenge.ui.components.EmptyStateCard
+import com.lwg.challenge.ui.components.ErrorStateCard
 import kotlinx.datetime.LocalDateTime
 
 @Composable
@@ -51,21 +55,17 @@ internal fun FriendPickScreen(
         VerticalSpacer(24.dp)
 
         when {
-            uiState.loadFailed -> FriendPickPlaceholderCard(
+            uiState.loadFailed -> ErrorStateCard(
                 title = "친구 목록을 불러오지 못했어요",
-                subtitle = "잠시 후 다시 시도해주세요",
-                ctaLabel = "다시 시도",
-                ctaIcon = Icons.Filled.Refresh,
-                onClickCta = onRetryLoadFriends,
+                onRetry = onRetryLoadFriends,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
 
-            uiState.isFriendsEmpty -> FriendPickPlaceholderCard(
+            uiState.isFriendsEmpty -> EmptyStateCard(
                 title = "아직 친구가 없어요",
-                subtitle = "친구를 추가하고 챌린지를 걸어보세요",
-                ctaLabel = "친구 추가하기",
-                ctaIcon = Icons.Filled.PersonAdd,
-                onClickCta = onClickAddFriend,
+                subtitle = "친구를 추가하고 챌린지를 걸어 보세요",
+                icon = Icons.Filled.Group,
+                primaryAction = EmptyStateAction("친구 추가하기", Icons.Filled.PersonAdd, onClickAddFriend),
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
 
@@ -89,12 +89,15 @@ internal fun FriendPickScreen(
                     }
                 }
 
-                StepBottomBar(
-                    buttonText = uiState.ctaText,
-                    enabled = uiState.canProceed,
-                    onClick = onConfirmFriends,
-                    notice = uiState.notice,
-                )
+                ChallengeBottomCtaBar(notices = uiState.notices) {
+                    LoadingIconButton(
+                        text = uiState.ctaText,
+                        icon = Icons.AutoMirrored.Filled.ArrowForward,
+                        enabled = uiState.canProceed,
+                        loading = false,
+                        onClick = onConfirmFriends,
+                    )
+                }
             }
         }
     }

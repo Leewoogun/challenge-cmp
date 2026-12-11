@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.SportsKabaddi
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,11 +35,13 @@ import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
 import com.lwg.challenge.domain.model.challenge.WaitingChallenge
-import com.lwg.challenge.feature.home.component.NoChallengeSection
 import com.lwg.challenge.feature.home.component.StatsBar
 import com.lwg.challenge.feature.home.component.WaitingChallengeCard
 import com.lwg.challenge.feature.home.component.receivedChallengesSection
 import com.lwg.challenge.feature.home.contract.HomeUiState
+import com.lwg.challenge.ui.components.EmptyStateAction
+import com.lwg.challenge.ui.components.EmptyStateActionsLayout
+import com.lwg.challenge.ui.components.EmptyStateCard
 import com.lwg.challenge.ui.components.card.ChallengeCard
 import com.lwg.challenge.ui.components.text
 import kotlinx.datetime.LocalDateTime
@@ -149,9 +155,13 @@ private fun LazyListScope.challengesSection(
         }
     } else {
         item(key = "challenges-empty-state") {
-            NoChallengeSection(
-                onClickAddFriend = onAddFriendClick,
-                onClickCreateChallenge = onCreateChallengeClick,
+            EmptyStateCard(
+                title = "진행 중인 챌린지가 없어요",
+                subtitle = "친구에게 새 챌린지를 걸어 보세요",
+                icon = Icons.Filled.LocalFireDepartment,
+                primaryAction = EmptyStateAction("챌린지 만들기", Icons.Filled.SportsKabaddi, onCreateChallengeClick),
+                secondaryAction = EmptyStateAction("친구 등록", Icons.Filled.PersonAdd, onAddFriendClick),
+                actionsLayout = EmptyStateActionsLayout.SideBySide,
             )
         }
     }

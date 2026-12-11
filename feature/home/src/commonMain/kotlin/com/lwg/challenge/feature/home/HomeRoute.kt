@@ -11,6 +11,7 @@ import com.lwg.challenge.feature.home.component.HomeFab
 import com.lwg.challenge.feature.home.component.HomeLoadingScreen
 import com.lwg.challenge.feature.home.component.HomeTopBar
 import com.lwg.challenge.feature.home.contract.HomeUiState
+import com.lwg.challenge.feature.home.screen.HomeErrorScreen
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.navigation.LocalMainAction
 import com.lwg.challenge.navigation.LocalNavigateAction
@@ -38,6 +39,7 @@ fun HomeRoute(
             navigateAction.navigateTo(Route.Challenge.Oath(challenge.challengeId))
         },
         onRejectClick = viewModel::rejectChallenge,
+        onRetryClick = viewModel::retry,
     )
 
     LaunchedEffect(viewModel) {
@@ -59,6 +61,7 @@ private fun HomeContent(
     onCreateChallengeClick: () -> Unit,
     onAcceptClick: (ReceivedChallenge) -> Unit,
     onRejectClick: (ReceivedChallenge) -> Unit,
+    onRetryClick: () -> Unit,
 ) {
     ChallengeScaffold(
         statusBarColor = ChallengeTheme.colorScheme.background.card,
@@ -70,7 +73,7 @@ private fun HomeContent(
             )
         },
         floatingActionButton = {
-            HomeFab(onClick = onFabClick)
+            if (uiState.isFabVisible) HomeFab(onClick = onFabClick)
         },
     ) {
         when (uiState) {
@@ -83,6 +86,7 @@ private fun HomeContent(
                 onAcceptClick = onAcceptClick,
                 onRejectClick = onRejectClick,
             )
+            HomeUiState.Error -> HomeErrorScreen(onRetryClick = onRetryClick)
         }
     }
 }

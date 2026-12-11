@@ -7,20 +7,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.feature.challenge.create.component.BetTypeToggle
 import com.lwg.challenge.feature.challenge.create.component.PointAmountPad
-import com.lwg.challenge.feature.challenge.create.component.StepBottomBar
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.contract.BetType
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
+import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
 import com.lwg.challenge.ui.components.LabeledInputField
 
 @Composable
@@ -87,12 +90,15 @@ internal fun BetInputScreen(
             }
         }
 
-        StepBottomBar(
-            buttonText = "다음",
-            enabled = uiState.canProceed,
-            onClick = onNext,
-            notice = uiState.notice,
-        )
+        ChallengeBottomCtaBar(notices = uiState.notices) {
+            LoadingIconButton(
+                text = "다음",
+                icon = Icons.AutoMirrored.Filled.ArrowForward,
+                enabled = uiState.canProceed,
+                loading = false,
+                onClick = onNext,
+            )
+        }
     }
 }
 

@@ -13,8 +13,8 @@ import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateStep
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiEffect
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.feature.challenge.create.contract.DeadlineOption
-import com.lwg.challenge.feature.challenge.create.contract.StepNotice
-import com.lwg.challenge.feature.challenge.create.contract.StepNoticeTone
+import com.lwg.challenge.ui.components.CtaNotice
+import com.lwg.challenge.ui.components.CtaNoticeTone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -969,13 +969,13 @@ class ChallengeCreateViewModelTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
         (1L..3L).forEach { viewModel.toggleFriend(sampleFriend(it)) }
-        assertEquals(null, viewModel.friendPick().notice)
+        assertEquals(emptyList<CtaNotice>(), viewModel.friendPick().notices)
 
         viewModel.toggleFriend(sampleFriend(4))
 
         assertEquals(
-            StepNotice("최대 4명까지 함께할 수 있어요 (나 포함 5명)", StepNoticeTone.WARNING),
-            viewModel.friendPick().notice,
+            listOf(CtaNotice("최대 4명까지 함께할 수 있어요 (나 포함 5명)", CtaNoticeTone.WARNING)),
+            viewModel.friendPick().notices,
         )
     }
 
@@ -986,7 +986,7 @@ class ChallengeCreateViewModelTest {
         subscribeUiState(viewModel)
         viewModel.goToBetStep(listOf(sampleFriend(1)))
 
-        assertEquals(StepNoticeTone.SECONDARY, viewModel.betInput().notice?.tone)
+        assertEquals(CtaNoticeTone.SECONDARY, viewModel.betInput().notices.single().tone)
         assertEquals("0", viewModel.betInput().betPointAmountText)
         assertTrue(viewModel.betInput().isBetPointEmpty)
 
@@ -994,7 +994,7 @@ class ChallengeCreateViewModelTest {
         assertEquals("1,000", viewModel.betInput().betPointAmountText)
 
         viewModel.selectBetType(BetType.TEXT)
-        assertEquals(null, viewModel.betInput().notice)
+        assertEquals(emptyList<CtaNotice>(), viewModel.betInput().notices)
     }
 
     @Test

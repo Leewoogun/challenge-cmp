@@ -56,7 +56,7 @@ internal fun FriendRequestCard(
                 modifier = Modifier.weight(1f),
             )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconTextButton(
                     text = "수락",
                     icon = Icons.Filled.Check,
@@ -64,7 +64,7 @@ internal fun FriendRequestCard(
                     style = IconTextButtonStyle.Filled,
                     textStyle = ChallengeTheme.typography.bold14,
                     shape = RoundedCornerShape(12.dp),
-                    height = 36.dp,
+                    minHeight = 48.dp,
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 )
                 IconTextButton(
@@ -74,7 +74,7 @@ internal fun FriendRequestCard(
                     style = IconTextButtonStyle.Outlined,
                     textStyle = ChallengeTheme.typography.bold14,
                     shape = RoundedCornerShape(12.dp),
-                    height = 36.dp,
+                    minHeight = 48.dp,
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 )
             }

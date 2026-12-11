@@ -25,6 +25,7 @@ import com.lwg.challenge.ui.components.card.component.MemberAvatarDot
 import com.lwg.challenge.utils.datetime.KST
 import com.lwg.challenge.utils.datetime.nowKst
 import com.lwg.challenge.utils.isDebug
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -242,7 +243,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `record 가 실패하면 uiState 는 Loading 유지 + ShowMessage 발행`() = runTest {
+    fun `기록 조회가 처음 실패하면 Error 로 전이하고 스낵바는 내지 않는다`() = runTest {
         fakeRecord.error = "전적 조회 실패"
         fakeChallenges.challenges = emptyList()
 
@@ -250,29 +251,103 @@ class HomeViewModelTest {
 
         viewModel.uiEffect.test {
             subscribeUiState(viewModel)
-            val effect = awaitItem()
-            assertIs<HomeUiEffect.ShowMessage>(effect)
-            assertEquals("전적 조회 실패", effect.message)
-            cancelAndIgnoreRemainingEvents()
+            expectNoEvents()
         }
-        assertIs<HomeUiState.Loading>(viewModel.uiState.value)
+        assertIs<HomeUiState.Error>(viewModel.uiState.value)
     }
 
     @Test
-    fun `challenges 가 실패하면 uiState 는 Loading 유지 + ShowMessage 발행`() = runTest {
+    fun `진행 중 조회가 처음 실패해도 Error 로 전이한다`() = runTest {
         fakeRecord.record = UserRecord.Empty
         fakeChallenges.error = "챌린지 조회 실패"
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+
+        assertIs<HomeUiState.Error>(viewModel.uiState.value)
+    }
+
+    /** 실패 개수만큼 스낵바가 쌓이지 않게 Error 화면 하나로 갈음한다. */
+    @Test
+    fun `첫 조회에서 여러 곳이 함께 실패해도 스낵바 없이 Error 만 보인다`() = runTest {
+        fakeRecord.error = "전적 조회 실패"
+        fakeChallenges.error = "챌린지 조회 실패"
+        fakeChallengeRepo.error = "받은 도전장 조회 실패"
+        fakeNotification.error = "알림 개수 조회 실패"
 
         val viewModel = createViewModel()
 
         viewModel.uiEffect.test {
             subscribeUiState(viewModel)
-            val effect = awaitItem()
-            assertIs<HomeUiEffect.ShowMessage>(effect)
-            assertEquals("챌린지 조회 실패", effect.message)
+            expectNoEvents()
+        }
+        assertIs<HomeUiState.Error>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun `Error 에서는 FAB 를 숨기고 Data 에서는 보인다`() = runTest {
+        fakeRecord.error = "전적 조회 실패"
+        fakeChallenges.challenges = emptyList()
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        assertFalse(viewModel.uiState.value.isFabVisible)
+
+        fakeRecord.error = null
+        fakeRecord.record = UserRecord.Empty
+        viewModel.retry()
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.isFabVisible)
+    }
+
+    @Test
+    fun `Error 에서 다시 시도하면 Loading 을 거쳐 Data 가 된다`() = runTest {
+        fakeRecord.error = "전적 조회 실패"
+        fakeChallenges.challenges = emptyList()
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        assertIs<HomeUiState.Error>(viewModel.uiState.value)
+
+        fakeRecord.error = null
+        fakeRecord.record = UserRecord(win = 7, lose = 3, draw = 2, currentStreak = 3)
+        val gate = CompletableDeferred<Unit>()
+        fakeRecord.gate = gate
+        viewModel.retry()
+        runCurrent()
+
+        assertIs<HomeUiState.Loading>(viewModel.uiState.value)
+        assertEquals(2, fakeRecord.callCount)
+
+        gate.complete(Unit)
+        runCurrent()
+
+        val state = assertIs<HomeUiState.Data>(viewModel.uiState.value)
+        assertEquals(7, state.record.win)
+    }
+
+    @Test
+    fun `Data 가 보인 뒤 재조회가 실패하면 화면을 유지하고 스낵바를 낸다`() = runTest {
+        fakeRecord.record = UserRecord(win = 7, lose = 3, draw = 2, currentStreak = 3)
+        fakeChallenges.challenges = emptyList()
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        assertIs<HomeUiState.Data>(viewModel.uiState.value)
+
+        fakeRecord.record = null
+        fakeRecord.error = "전적 조회 실패"
+
+        viewModel.uiEffect.test {
+            viewModel.uiState.restart()
+            runCurrent()
+            val effect = assertIs<HomeUiEffect.ShowMessage>(awaitItem())
+            assertEquals("전적 조회 실패", effect.message)
             cancelAndIgnoreRemainingEvents()
         }
-        assertIs<HomeUiState.Loading>(viewModel.uiState.value)
+        val state = assertIs<HomeUiState.Data>(viewModel.uiState.value)
+        assertEquals(7, state.record.win)
     }
 
     @Test

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -27,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
@@ -56,7 +60,15 @@ internal fun CalendarHeader(
     ) {
         Row(
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(10.dp))
+                .then(
+                    if (isTitleExpandable) {
+                        Modifier.semantics { stateDescription = if (isExpanded) "펼침" else "접힘" }
+                    } else {
+                        Modifier
+                    },
+                )
                 .clickable(enabled = isTitleExpandable, onClick = onTitleClick)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -81,7 +93,7 @@ internal fun CalendarHeader(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row {
             CalendarArrowButton(
                 icon = Icons.Rounded.ChevronLeft,
                 contentDescription = previousDescription,
@@ -105,24 +117,36 @@ private fun CalendarArrowButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    // 터치는 48, 보이는 원과 리플은 36 그대로 둔다.
     Box(
         modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(ChallengeTheme.colorScheme.background.field)
-            .clickable(enabled = enabled, onClick = onClick),
+            .size(48.dp)
+            .clickable(
+                enabled = enabled,
+                interactionSource = null,
+                indication = ripple(bounded = false, radius = 18.dp),
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (enabled) {
-                ChallengeTheme.colorScheme.icon.primary
-            } else {
-                ChallengeTheme.colorScheme.calendar.disabledText
-            },
-            modifier = Modifier.size(20.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(ChallengeTheme.colorScheme.background.field),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled) {
+                    ChallengeTheme.colorScheme.icon.primary
+                } else {
+                    ChallengeTheme.colorScheme.calendar.disabledText
+                },
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 

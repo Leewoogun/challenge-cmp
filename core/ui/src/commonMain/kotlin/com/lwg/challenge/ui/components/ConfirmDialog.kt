@@ -35,10 +35,10 @@ fun ConfirmDialog(
     val confirmColor = if (destructive) {
         ChallengeTheme.colorScheme.error
     } else {
-        ChallengeTheme.colorScheme.point
+        ChallengeTheme.colorScheme.text.point
     }
     val dismissColor = if (destructive) {
-        ChallengeTheme.colorScheme.point
+        ChallengeTheme.colorScheme.text.point
     } else {
         ChallengeTheme.colorScheme.text.secondary
     }

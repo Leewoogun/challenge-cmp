@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -17,11 +19,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.ChallengeToolTip
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
-import com.lwg.challenge.feature.challenge.create.component.StepBottomBar
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
+import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
 import com.lwg.challenge.ui.components.LabeledInputField
 
 @Composable
@@ -70,7 +73,15 @@ internal fun MissionInputScreen(
             )
         }
 
-        StepBottomBar(buttonText = "다음", enabled = uiState.canProceed, onClick = onNext)
+        ChallengeBottomCtaBar {
+            LoadingIconButton(
+                text = "다음",
+                icon = Icons.AutoMirrored.Filled.ArrowForward,
+                enabled = uiState.canProceed,
+                loading = false,
+                onClick = onNext,
+            )
+        }
     }
 }
 

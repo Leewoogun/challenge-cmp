@@ -70,7 +70,7 @@ sealed interface OathUiState {
             get() = if (!isGroupLayout || waitingCount == 0) {
                 null
             } else {
-                "아직 ${waitingCount}명이 응답하지 않았어. 모두 응답하거나 신청자가 먼저 시작하면 시작돼"
+                "아직 ${waitingCount}명이 응답하지 않았어요. 모두 응답하거나 ${challenger.nickname}님이 시작하면 시작돼요."
             }
 
         val deadlineText: String get() = detail.deadline.toRelativeKoreanString(now)

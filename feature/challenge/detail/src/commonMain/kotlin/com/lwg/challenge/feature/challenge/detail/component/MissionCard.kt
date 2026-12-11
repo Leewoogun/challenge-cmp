@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.lwg.challenge.designsystem.components.ChallengePill
 import com.lwg.challenge.designsystem.components.VerticalSpacer
 import com.lwg.challenge.designsystem.components.button.IconTextButton
 import com.lwg.challenge.designsystem.components.button.IconTextButtonStyle
@@ -74,7 +73,11 @@ internal fun MissionCard(
                 )
                 when (pill) {
                     null -> Unit
-                    MissionPill.Forfeited -> ForfeitedPill()
+                    MissionPill.Forfeited -> ChallengePill(
+                        text = FORFEITED_PILL_TEXT,
+                        accentColor = ChallengeTheme.colorScheme.error,
+                        icon = Icons.Filled.Flag,
+                    )
                     is MissionPill.Response -> ResponseStatusPill(
                         response = pill.response,
                         isChallenger = pill.isChallenger,
@@ -107,35 +110,6 @@ internal fun MissionCard(
                 VerticalSpacer(footerSpacing)
                 Column(content = footer)
             }
-        }
-    }
-}
-
-/** [VerificationStatusPill] 과 같은 그릇. 아이콘은 기권 알림과 같다. */
-@Composable
-private fun ForfeitedPill() {
-    val accent = ChallengeTheme.colorScheme.error
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = accent.copy(alpha = 0.10f),
-        contentColor = accent,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Flag,
-                contentDescription = null,
-                modifier = Modifier.size(12.dp),
-                tint = accent,
-            )
-            Text(
-                text = FORFEITED_PILL_TEXT,
-                style = ChallengeTheme.typography.medium10,
-                color = accent,
-            )
         }
     }
 }

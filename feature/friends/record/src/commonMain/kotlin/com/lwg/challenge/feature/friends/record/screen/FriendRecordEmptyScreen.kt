@@ -18,6 +18,7 @@ import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.feature.friends.record.PreviewFriend
 import com.lwg.challenge.feature.friends.record.component.FriendRecordScoreCard
 import com.lwg.challenge.feature.friends.record.contract.FriendRecordUiState
+import com.lwg.challenge.ui.components.EmptyStateAction
 import com.lwg.challenge.ui.components.EmptyStateCard
 
 @Composable
@@ -37,10 +38,8 @@ internal fun FriendRecordEmptyScreen(
         EmptyStateCard(
             title = "아직 붙어본 적 없어요",
             subtitle = uiState.subtitleText,
-            ctaLabel = "도전장 보내기",
             icon = Icons.Filled.SportsKabaddi,
-            onClickCta = onSendChallengeClick,
-            ctaIcon = Icons.Filled.SportsKabaddi,
+            primaryAction = EmptyStateAction("도전장 보내기", Icons.Filled.SportsKabaddi, onSendChallengeClick),
         )
     }
 }

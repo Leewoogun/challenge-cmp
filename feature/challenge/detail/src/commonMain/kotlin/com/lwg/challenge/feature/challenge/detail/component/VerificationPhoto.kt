@@ -1,7 +1,6 @@
 package com.lwg.challenge.feature.challenge.detail.component
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
+import com.lwg.challenge.designsystem.components.button.ChallengeTextButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.VerificationStatus
@@ -126,14 +126,11 @@ private fun PhotoRetryMessage(text: String, onRetry: () -> Unit) {
     ) {
         PhotoMessage(text)
 
-        Text(
+        ChallengeTextButton(
             text = "다시 시도",
-            style = ChallengeTheme.typography.medium12,
+            onClick = onRetry,
             color = ChallengeTheme.colorScheme.text.point,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onRetry)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+            textStyle = ChallengeTheme.typography.medium12,
         )
     }
 }

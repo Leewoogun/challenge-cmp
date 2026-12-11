@@ -14,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.lwg.challenge.designsystem.components.ChallengeLoadingScreen
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.challenge.Bet
@@ -22,10 +24,9 @@ import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
-import com.lwg.challenge.feature.challenge.create.component.ChallengeCreateLoading
-import com.lwg.challenge.feature.challenge.create.component.StepBottomBar
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
+import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
 import com.lwg.challenge.ui.components.ContractCard
 import com.lwg.challenge.ui.components.signature.SignatureField
 import kotlinx.datetime.LocalDateTime
@@ -48,7 +49,7 @@ internal fun OathScreen(
         )
 
         if (uiState.isSubmitting) {
-            ChallengeCreateLoading(overlay = true)
+            ChallengeLoadingScreen(overlay = true)
         }
     }
 }
@@ -105,12 +106,15 @@ private fun OathForm(
             )
         }
 
-        StepBottomBar(
-            buttonText = "맹세한다! 🔥",
-            icon = Icons.Filled.Check,
-            enabled = uiState.canSubmit,
-            onClick = onSubmit,
-        )
+        ChallengeBottomCtaBar {
+            LoadingIconButton(
+                text = "맹세한다! 🔥",
+                icon = Icons.Filled.Check,
+                enabled = uiState.canSubmit,
+                loading = false,
+                onClick = onSubmit,
+            )
+        }
     }
 }
 

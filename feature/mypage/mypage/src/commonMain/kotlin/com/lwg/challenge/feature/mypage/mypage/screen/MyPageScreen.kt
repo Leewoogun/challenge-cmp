@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.components.button.ChallengeTextButton
 import com.lwg.challenge.designsystem.components.button.IconTextButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
@@ -27,7 +28,6 @@ import com.lwg.challenge.feature.mypage.mypage.component.MyPageMenuCard
 import com.lwg.challenge.feature.mypage.mypage.component.MyPointsCard
 import com.lwg.challenge.feature.mypage.mypage.component.ThemeSettingCard
 import com.lwg.challenge.feature.mypage.mypage.component.ProfileCard
-import com.lwg.challenge.feature.mypage.mypage.component.WithdrawText
 import com.lwg.challenge.feature.mypage.mypage.contract.MyPageUiState
 
 /** 마이페이지 탭 본문. 바텀바는 `MainScreen` 이 그리므로 여기서 그리지 않는다(이중 인셋). */
@@ -38,6 +38,7 @@ internal fun MyPageScreen(
     onLogoutClick: () -> Unit,
     onWithdrawClick: () -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
+    onRetryProfileClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -53,6 +54,8 @@ internal fun MyPageScreen(
             summary = uiState.recordSummary,
             record = uiState.record,
             muted = uiState.isRecordMuted,
+            isProfileLoadFailed = uiState.isProfileLoadFailed,
+            onRetryProfileClick = onRetryProfileClick,
         )
 
         VerticalSpacer(12.dp)
@@ -90,7 +93,8 @@ internal fun MyPageScreen(
         VerticalSpacer(24.dp)
 
         // 전체 로딩으로 덮으면 로그아웃까지 막히므로 탈퇴 중에는 이 항목만 잠근다.
-        WithdrawText(
+        ChallengeTextButton(
+            text = "회원 탈퇴",
             onClick = onWithdrawClick,
             enabled = !uiState.isWithdrawing,
         )
@@ -116,6 +120,7 @@ private fun MyPageScreenPreview() {
                 onLogoutClick = {},
                 onWithdrawClick = {},
                 onThemeModeSelected = {},
+                onRetryProfileClick = {},
             )
         }
     }
@@ -140,6 +145,7 @@ private fun MyPageScreenEmptyRecordPreview() {
                 onLogoutClick = {},
                 onWithdrawClick = {},
                 onThemeModeSelected = {},
+                onRetryProfileClick = {},
             )
         }
     }
@@ -164,6 +170,7 @@ private fun MyPageScreenRecordFailedPreview() {
                 onLogoutClick = {},
                 onWithdrawClick = {},
                 onThemeModeSelected = {},
+                onRetryProfileClick = {},
             )
         }
     }
@@ -188,6 +195,7 @@ private fun MyPageScreenAllDrawPreview() {
                 onLogoutClick = {},
                 onWithdrawClick = {},
                 onThemeModeSelected = {},
+                onRetryProfileClick = {},
             )
         }
     }
@@ -212,6 +220,27 @@ private fun MyPageScreenLongNicknamePreview() {
                 onLogoutClick = {},
                 onWithdrawClick = {},
                 onThemeModeSelected = {},
+                onRetryProfileClick = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun MyPageScreenProfileFailedPreview() {
+    ChallengeTheme {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
+            MyPageScreen(
+                uiState = MyPageUiState.Data(
+                    record = UserRecord(win = 7, lose = 3, draw = 2, currentStreak = 3),
+                    userInfo = null,
+                ),
+                onArchiveClick = {},
+                onLogoutClick = {},
+                onWithdrawClick = {},
+                onThemeModeSelected = {},
+                onRetryProfileClick = {},
             )
         }
     }

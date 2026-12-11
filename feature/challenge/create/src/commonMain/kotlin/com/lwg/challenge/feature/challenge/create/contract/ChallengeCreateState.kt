@@ -5,6 +5,8 @@ import androidx.compose.runtime.Stable
 import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
+import com.lwg.challenge.ui.components.CtaNotice
+import com.lwg.challenge.ui.components.CtaNoticeTone
 import com.lwg.challenge.ui.components.REJECT_RULE_TEXT
 import com.lwg.challenge.ui.components.contractText
 import com.lwg.challenge.ui.components.formatPoint
@@ -52,12 +54,8 @@ sealed interface ChallengeCreateUiState {
 
         val canProceed: Boolean get() = selectedFriendIds.isNotEmpty()
 
-        val notice: StepNotice?
-            get() = if (isMaxReached) {
-                StepNotice("최대 ${MAX_INVITEES}명까지 함께할 수 있어요 (나 포함 ${MAX_INVITEES + 1}명)", StepNoticeTone.WARNING)
-            } else {
-                null
-            }
+        val notices: List<CtaNotice>
+            get() = if (isMaxReached) MAX_REACHED_NOTICES else emptyList()
 
         val ctaText: String
             get() = when (selectedFriendIds.size) {
@@ -106,12 +104,8 @@ sealed interface ChallengeCreateUiState {
         val myPointsText: String get() = myPoints?.let(::formatPoint) ?: "—"
 
         /** 키패드가 본문을 채워 안내는 하단 바 버튼 위로 간다. 텍스트 내기엔 없다. */
-        val notice: StepNotice?
-            get() = if (isPointBet) {
-                StepNotice("모두 같은 포인트를 걸어요 · 신청하면 내 포인트에서 바로 빠져요", StepNoticeTone.SECONDARY)
-            } else {
-                null
-            }
+        val notices: List<CtaNotice>
+            get() = if (isPointBet) POINT_BET_NOTICES else emptyList()
 
         val betPointAmountText: String get() = formatPoint(betPointInput.toLongOrNull() ?: 0L)
 
@@ -246,14 +240,14 @@ internal fun sanitizePointInput(value: String): String =
 internal fun selectableDatesFrom(today: LocalDate): ClosedRange<LocalDate> =
     today..today.plus(3, DateTimeUnit.MONTH)
 
-/** 하단 바 버튼 위 안내 한 줄. */
-@Immutable
-data class StepNotice(val text: String, val tone: StepNoticeTone)
+// get() 이 매번 새 List 를 만들면 하단 바 skipping 이 깨져 상수로 고정한다
+private val MAX_REACHED_NOTICES = listOf(
+    CtaNotice("최대 ${MAX_INVITEES}명까지 함께할 수 있어요 (나 포함 ${MAX_INVITEES + 1}명)", CtaNoticeTone.WARNING),
+)
 
-enum class StepNoticeTone {
-    WARNING,
-    SECONDARY,
-}
+private val POINT_BET_NOTICES = listOf(
+    CtaNotice("모두 같은 포인트를 걸어요 · 신청하면 내 포인트에서 바로 빠져요", CtaNoticeTone.SECONDARY),
+)
 
 /** 내기 종류 토글. 선언 순서가 토글 순서다. 기본은 포인트지만 금액이 비어 있어 1 이상 넣어야 넘어간다. */
 enum class BetType(val label: String) {

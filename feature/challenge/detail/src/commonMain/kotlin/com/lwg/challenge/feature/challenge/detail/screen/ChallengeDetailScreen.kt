@@ -25,8 +25,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.components.button.ChallengeTextButton
 import com.lwg.challenge.designsystem.components.button.IconTextButton
 import com.lwg.challenge.designsystem.components.button.IconTextButtonStyle
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.VerificationStatus
@@ -40,7 +42,6 @@ import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
 import com.lwg.challenge.domain.model.verification.VerificationResult
-import com.lwg.challenge.feature.challenge.detail.component.ForfeitText
 import com.lwg.challenge.feature.challenge.detail.component.GroupResultCard
 import com.lwg.challenge.feature.challenge.detail.component.MissionCard
 import com.lwg.challenge.feature.challenge.detail.component.OathSummaryCard
@@ -52,6 +53,7 @@ import com.lwg.challenge.feature.challenge.detail.component.VerificationPhoto
 import com.lwg.challenge.feature.challenge.detail.component.VersusParties
 import com.lwg.challenge.feature.challenge.detail.component.VsHeaderCard
 import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailUiState
+import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_ENTRY_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.HeadlineDisplay
 import com.lwg.challenge.feature.challenge.detail.contract.HeadlineTone
 import com.lwg.challenge.feature.challenge.detail.contract.MyMissionSlot
@@ -92,8 +94,8 @@ internal fun ChallengeDetailScreen(
             StartNowBar(
                 summaryText = uiState.startNowSummaryText,
                 buttonText = uiState.startNowButtonText,
+                loading = uiState.isStarting,
                 onClick = onStartNowClick,
-                enabled = !uiState.isStarting,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { startNowBarHeight = with(density) { it.height.toDp() } },
@@ -176,9 +178,11 @@ private fun ChallengeDetailBody(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                ForfeitText(
+                ChallengeTextButton(
+                    text = FORFEIT_ENTRY_TEXT,
                     onClick = onForfeitClick,
                     enabled = !uiState.isForfeiting,
+                    color = ChallengeTheme.colorScheme.error,
                 )
             }
         }
@@ -212,12 +216,12 @@ private fun MyMissionCard(
         footer = when (uiState.myMissionSlot) {
             MyMissionSlot.VERIFY_CTA -> {
                 {
-                    IconTextButton(
+                    LoadingIconButton(
                         text = VERIFY_CTA_TEXT,
                         icon = Icons.Filled.PhotoCamera,
+                        enabled = true,
+                        loading = false,
                         onClick = onVerifyClick,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = ChallengeTheme.typography.bold16,
                     )
                 }
             }

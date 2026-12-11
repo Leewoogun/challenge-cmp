@@ -29,8 +29,16 @@ sealed interface HomeUiState {
     /** debug 빌드에서만 노출하는 현재 로그인 계정 표기. release 에서는 null. */
     val debugAccountLabel: String? get() = null
 
+    val isFabVisible: Boolean get() = true
+
     @Immutable
     data object Loading : HomeUiState
+
+    /** 첫 조회 실패. 남길 목록이 없어 스낵바 대신 화면이 재시도 수단을 준다. */
+    @Immutable
+    data object Error : HomeUiState {
+        override val isFabVisible: Boolean get() = false
+    }
 
     @Immutable
     data class Data(

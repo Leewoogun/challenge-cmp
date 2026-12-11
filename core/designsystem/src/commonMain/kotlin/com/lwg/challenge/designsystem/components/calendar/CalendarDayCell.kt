@@ -13,19 +13,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
-internal val DayCellHeight = 44.dp
+internal val DayCellHeight = 48.dp
 private val DayCircleSize = 40.dp
 
 internal enum class RangeBand {
@@ -71,8 +75,17 @@ internal fun CalendarDayCell(
         },
     )
 
+    // 7열이라 가로는 못 늘려 칸 전체(세로 48)를 터치 영역으로 쓰고, 리플은 원 크기로 둔다.
     Box(
-        modifier = modifier.height(DayCellHeight),
+        modifier = modifier
+            .height(DayCellHeight)
+            .semantics { selected = day.isSelected }
+            .clickable(
+                enabled = day.isClickable,
+                role = Role.Button,
+                interactionSource = null,
+                indication = ripple(bounded = false, radius = DayCircleSize / 2),
+            ) { onClick(day.date) },
         contentAlignment = Alignment.Center,
     ) {
         if (day.isInPage) {
@@ -83,8 +96,7 @@ internal fun CalendarDayCell(
             modifier = Modifier
                 .size(DayCircleSize)
                 .clip(CircleShape)
-                .then(if (day.isSelected && day.isInPage) Modifier.background(ChallengeTheme.brushes.fire) else Modifier)
-                .clickable(enabled = day.isClickable) { onClick(day.date) },
+                .then(if (day.isSelected && day.isInPage) Modifier.background(ChallengeTheme.brushes.fire) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Text(

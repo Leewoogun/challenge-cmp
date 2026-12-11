@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -22,6 +23,7 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +77,8 @@ private val TOOLTIP_CARET_WIDTH = 12.dp
 private val TOOLTIP_CORNER_RADIUS = 8.dp
 private val TOOLTIP_SCREEN_MARGIN = 16.dp
 private val TOOLTIP_ICON_SIZE = 16.dp
+private val TOOLTIP_TOUCH_SIZE = 48.dp
+private val TOOLTIP_RIPPLE_RADIUS = 20.dp
 
 /**
  * 아이콘을 누르면 말풍선을 띄우는 툴팁. 말풍선은 화면 좌우 [TOOLTIP_SCREEN_MARGIN] 안으로 밀어 넣고
@@ -169,18 +173,31 @@ fun ChallengeToolTip(
             modifier = modifier,
             contentAlignment = balloonLayoutAlignment,
         ) {
-            Icon(
-                imageVector = toolTipType.icon,
-                contentDescription = contentDescription,
-                tint = ChallengeTheme.colorScheme.icon.secondary,
-                modifier = Modifier
-                    .size(TOOLTIP_ICON_SIZE)
-                    .clip(CircleShape)
-                    .clickable(
-                        onClickLabel = contentDescription,
-                        onClick = { scope.launch { tooltipState.show() } },
-                    ),
-            )
+            // 라벨 줄 높이가 튀지 않게 레이아웃은 아이콘 크기로 두고 터치 영역만 48 로 넘치게 둔다.
+            Box(
+                modifier = Modifier.size(TOOLTIP_ICON_SIZE),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .requiredSize(TOOLTIP_TOUCH_SIZE)
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = null,
+                            indication = ripple(bounded = false, radius = TOOLTIP_RIPPLE_RADIUS),
+                            onClickLabel = contentDescription,
+                            onClick = { scope.launch { tooltipState.show() } },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = toolTipType.icon,
+                        contentDescription = contentDescription,
+                        tint = ChallengeTheme.colorScheme.icon.secondary,
+                        modifier = Modifier.size(TOOLTIP_ICON_SIZE),
+                    )
+                }
+            }
         }
     }
 }

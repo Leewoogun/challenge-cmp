@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -18,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
-import com.lwg.challenge.designsystem.components.button.NormalButton
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
@@ -69,13 +68,12 @@ internal fun VerifyDoneScreen(
 
         VerticalSpacer(28.dp)
 
-        NormalButton(
+        LoadingIconButton(
             text = "확인",
+            icon = null,
+            enabled = true,
+            loading = false,
             onClick = onDoneClick,
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = ChallengeTheme.colorScheme.button.background,
-            contentColor = ChallengeTheme.colorScheme.button.text,
-            textStyle = ChallengeTheme.typography.bold16,
         )
     }
 }

@@ -4,12 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lwg.challenge.designsystem.components.ChallengeLoadingScreen
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeTopBar
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
-import com.lwg.challenge.feature.challenge.create.component.ChallengeCreateLoading
 import com.lwg.challenge.feature.challenge.create.component.DeadlineCalendarSheet
 import com.lwg.challenge.feature.challenge.create.component.WizardProgressBar
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateModalEffect
@@ -120,7 +120,7 @@ private fun ChallengeCreateContent(
         },
     ) {
         when (uiState) {
-            ChallengeCreateUiState.Loading -> ChallengeCreateLoading()
+            ChallengeCreateUiState.Loading -> ChallengeLoadingScreen()
 
             is ChallengeCreateUiState.FriendPick -> FriendPickScreen(
                 uiState = uiState,

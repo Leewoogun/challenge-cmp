@@ -82,10 +82,7 @@ private fun ChallengeDetailContent(
         when (uiState) {
             ChallengeDetailUiState.Loading -> ChallengeDetailLoadingScreen()
 
-            is ChallengeDetailUiState.Error -> ChallengeDetailErrorScreen(
-                message = uiState.message,
-                onRetry = onRetry,
-            )
+            is ChallengeDetailUiState.Error -> ChallengeDetailErrorScreen(onRetry = onRetry)
 
             is ChallengeDetailUiState.Data -> ChallengeDetailScreen(
                 uiState = uiState,

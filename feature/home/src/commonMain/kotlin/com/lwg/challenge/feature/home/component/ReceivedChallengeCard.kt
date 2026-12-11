@@ -204,7 +204,7 @@ private fun ActionRow(
             enabled = enabled,
             textStyle = ChallengeTheme.typography.bold14,
             shape = RoundedCornerShape(12.dp),
-            height = 36.dp,
+            minHeight = 48.dp,
             contentPadding = PaddingValues(horizontal = 12.dp),
         )
         IconTextButton(
@@ -216,7 +216,7 @@ private fun ActionRow(
             enabled = enabled,
             textStyle = ChallengeTheme.typography.bold14,
             shape = RoundedCornerShape(12.dp),
-            height = 36.dp,
+            minHeight = 48.dp,
             contentPadding = PaddingValues(horizontal = 12.dp),
         )
     }

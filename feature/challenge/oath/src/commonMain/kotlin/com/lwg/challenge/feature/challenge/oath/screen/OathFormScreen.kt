@@ -18,11 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeToolTip
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.challenge.Bet
@@ -35,9 +35,11 @@ import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
 import com.lwg.challenge.feature.challenge.oath.component.InsufficientPointsCard
 import com.lwg.challenge.feature.challenge.oath.contract.OathUiState
+import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
 import com.lwg.challenge.ui.components.ContractCard
+import com.lwg.challenge.ui.components.CtaNotice
+import com.lwg.challenge.ui.components.CtaNoticeTone
 import com.lwg.challenge.ui.components.LabeledInputField
-import com.lwg.challenge.ui.components.LoadingIconButton
 import com.lwg.challenge.ui.components.SignerList
 import com.lwg.challenge.ui.components.signature.SignatureField
 import kotlinx.datetime.LocalDate
@@ -57,6 +59,10 @@ internal fun OathFormScreen(
     modifier: Modifier = Modifier,
 ) {
     var isSigning by remember { mutableStateOf(false) }
+    // 매 recomposition 새 List 를 넘기면 바 skipping 이 깨진다
+    val notices = remember(uiState.startNoticeText, uiState.pointNoticeText) {
+        listOfNotNull(uiState.startNoticeText, uiState.pointNoticeText).map { CtaNotice(it, CtaNoticeTone.SECONDARY) }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         Column(
@@ -76,7 +82,7 @@ internal fun OathFormScreen(
             VerticalSpacer(4.dp)
 
             Text(
-                text = "서명하면 수정 불가! 진짜야?",
+                text = "서명하면 고칠 수 없어요. 정말 맹세할까요?",
                 style = ChallengeTheme.typography.medium14,
                 color = ChallengeTheme.colorScheme.text.secondary,
             )
@@ -127,8 +133,8 @@ internal fun OathFormScreen(
                 readOnly = uiState.isSubmitting,
                 labelEndContent = {
                     ChallengeToolTip(
-                        title = "사진으로 인증할 수 있는 미션을 적어줘",
-                        text = "금연·금주처럼 안 하는 것을 지키는 미션은 사진으로 증명할 수 없어",
+                        title = "사진으로 인증할 수 있는 미션을 적어 주세요",
+                        text = "금연·금주처럼 안 하는 것을 지키는 미션은 사진으로 증명할 수 없어요",
                     )
                 },
             )
@@ -156,29 +162,15 @@ internal fun OathFormScreen(
 
         if (uiState.isPointShort) return@Column
 
-        listOfNotNull(uiState.startNoticeText, uiState.pointNoticeText).forEach { notice ->
-            Text(
-                text = notice,
-                style = ChallengeTheme.typography.medium12,
-                color = ChallengeTheme.colorScheme.text.secondary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 8.dp),
+        ChallengeBottomCtaBar(notices = notices) {
+            LoadingIconButton(
+                text = "맹세한다! 🔥",
+                icon = Icons.Filled.Check,
+                enabled = uiState.canSubmit,
+                loading = uiState.isSubmitting,
+                onClick = onSubmit,
             )
         }
-
-        LoadingIconButton(
-            text = "맹세한다! 🔥",
-            icon = Icons.Filled.Check,
-            enabled = uiState.canSubmit,
-            loading = uiState.isSubmitting,
-            onClick = onSubmit,
-            modifier = Modifier
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp),
-        )
     }
 }
 

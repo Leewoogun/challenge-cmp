@@ -29,6 +29,9 @@ sealed interface MyPageUiState {
 
         val isRecordMuted: Boolean get() = record?.isEmpty == true
 
+        // 캐시 우선 조회라 null 은 캐시도 없고 서버 조회도 실패했다는 뜻이다.
+        val isProfileLoadFailed: Boolean get() = userInfo == null
+
         val myPointsText: String get() = myPoints?.let(::formatPoint) ?: "—"
 
         /**

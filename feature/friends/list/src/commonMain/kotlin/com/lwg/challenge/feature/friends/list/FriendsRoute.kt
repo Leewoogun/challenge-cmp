@@ -5,13 +5,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
-import com.lwg.challenge.designsystem.components.ChallengeTopBar
+import com.lwg.challenge.designsystem.components.ChallengeTabTopBar
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.friend.FriendRequest
 import com.lwg.challenge.feature.friends.list.contract.FriendsUiEffect
 import com.lwg.challenge.feature.friends.list.contract.FriendsUiState
 import com.lwg.challenge.feature.friends.list.screen.FriendsEmptyScreen
+import com.lwg.challenge.feature.friends.list.screen.FriendsErrorScreen
 import com.lwg.challenge.feature.friends.list.screen.FriendsLoadingScreen
 import com.lwg.challenge.feature.friends.list.screen.FriendsScreen
 import com.lwg.challenge.navigation.LocalMainAction
@@ -42,6 +43,7 @@ fun FriendsRoute(
         onAcceptRequest = viewModel::acceptRequest,
         onRejectRequest = viewModel::rejectRequest,
         onFriendClick = { friend -> navigator.navigateTo(Route.Friends.Record(friend.userId)) },
+        onRetryClick = viewModel::retry,
     )
 }
 
@@ -53,10 +55,11 @@ private fun FriendsContent(
     onAcceptRequest: (FriendRequest) -> Unit,
     onRejectRequest: (FriendRequest) -> Unit,
     onFriendClick: (Friend) -> Unit,
+    onRetryClick: () -> Unit,
 ) {
     ChallengeScaffold(
         statusBarColor = ChallengeTheme.colorScheme.background.card,
-        topBar = { ChallengeTopBar(title = "친구") },
+        topBar = { ChallengeTabTopBar(title = "친구") },
     ) {
         when (uiState) {
             FriendsUiState.Loading -> FriendsLoadingScreen()
@@ -74,6 +77,8 @@ private fun FriendsContent(
                 onRejectRequest = onRejectRequest,
                 onFriendClick = onFriendClick,
             )
+
+            FriendsUiState.Error -> FriendsErrorScreen(onRetryClick = onRetryClick)
         }
     }
 }

@@ -71,10 +71,7 @@ private fun FriendRecordContent(
         when (uiState) {
             FriendRecordUiState.Loading -> FriendRecordLoadingScreen()
 
-            is FriendRecordUiState.Error -> FriendRecordErrorScreen(
-                uiState = uiState,
-                onRetryClick = onRetryClick,
-            )
+            is FriendRecordUiState.Error -> FriendRecordErrorScreen(onRetryClick = onRetryClick)
 
             is FriendRecordUiState.Empty -> FriendRecordEmptyScreen(
                 uiState = uiState,

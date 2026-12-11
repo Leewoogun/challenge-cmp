@@ -527,13 +527,13 @@ class OathViewModelTest {
     }
 
     @Test
-    fun `그룹에 미응답자가 있으면 신청자가 먼저 시작할 수 있다고 안내한다`() = runTest {
+    fun `그룹에 미응답자가 있으면 신청자 닉네임으로 먼저 시작할 수 있다고 안내한다`() = runTest {
         fakeChallengeRepository.detail = groupDetail()
 
         val viewModel = createViewModel()
 
         assertEquals(
-            "아직 1명이 응답하지 않았어. 모두 응답하거나 신청자가 먼저 시작하면 시작돼",
+            "아직 1명이 응답하지 않았어요. 모두 응답하거나 우건님이 시작하면 시작돼요.",
             viewModel.data().startNoticeText,
         )
     }
