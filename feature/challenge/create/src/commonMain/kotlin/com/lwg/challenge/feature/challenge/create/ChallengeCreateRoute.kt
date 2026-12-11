@@ -17,6 +17,8 @@ import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateStep
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiEffect
 import com.lwg.challenge.feature.challenge.create.contract.BetType
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
+import com.lwg.challenge.feature.challenge.create.screen.BetInputScreen
+import com.lwg.challenge.feature.challenge.create.screen.DeadlineInputScreen
 import com.lwg.challenge.feature.challenge.create.screen.FriendPickScreen
 import com.lwg.challenge.feature.challenge.create.screen.MissionInputScreen
 import com.lwg.challenge.feature.challenge.create.screen.OathScreen
@@ -61,7 +63,7 @@ fun ChallengeCreateRoute(
         uiState = uiState,
         onBack = onBack,
         onToggleFriend = viewModel::toggleFriend,
-        onConfirmFriends = viewModel::goToMissionInputStep,
+        onConfirmFriends = viewModel::goToNextStep,
         onClickAddFriend = { navigator.navigateTo(Route.Friends.Search) },
         onRetryLoadFriends = viewModel::retryLoadFriends,
         onMyMissionChange = viewModel::updateMyMission,
@@ -69,8 +71,11 @@ fun ChallengeCreateRoute(
         onChallengeDateChange = viewModel::selectChallengeDate,
         onOpenDeadlineCalendar = viewModel::openDeadlineCalendar,
         onBetTypeSelect = viewModel::selectBetType,
-        onBetPointChange = viewModel::updateBetPoint,
-        onNext = viewModel::goToOathStep,
+        onPointDigit = viewModel::appendBetPointDigit,
+        onPointDelete = viewModel::deleteBetPointDigit,
+        onPointClear = viewModel::clearBetPoint,
+        onPointAdd = viewModel::addBetPoint,
+        onNext = viewModel::goToNextStep,
         onSignatureChange = viewModel::updateSignature,
         onSubmit = viewModel::submit,
     )
@@ -96,7 +101,10 @@ private fun ChallengeCreateContent(
     onChallengeDateChange: (LocalDate) -> Unit,
     onOpenDeadlineCalendar: () -> Unit,
     onBetTypeSelect: (BetType) -> Unit,
-    onBetPointChange: (String) -> Unit,
+    onPointDigit: (Int) -> Unit,
+    onPointDelete: () -> Unit,
+    onPointClear: () -> Unit,
+    onPointAdd: (Long) -> Unit,
     onNext: () -> Unit,
     onSignatureChange: (Signature) -> Unit,
     onSubmit: () -> Unit,
@@ -125,11 +133,24 @@ private fun ChallengeCreateContent(
             is ChallengeCreateUiState.MissionInput -> MissionInputScreen(
                 uiState = uiState,
                 onMyMissionChange = onMyMissionChange,
+                onNext = onNext,
+            )
+
+            is ChallengeCreateUiState.BetInput -> BetInputScreen(
+                uiState = uiState,
+                onBetTypeSelect = onBetTypeSelect,
                 onPenaltyChange = onPenaltyChange,
+                onPointDigit = onPointDigit,
+                onPointDelete = onPointDelete,
+                onPointClear = onPointClear,
+                onPointAdd = onPointAdd,
+                onNext = onNext,
+            )
+
+            is ChallengeCreateUiState.DeadlineInput -> DeadlineInputScreen(
+                uiState = uiState,
                 onChallengeDateChange = onChallengeDateChange,
                 onOpenDeadlineCalendar = onOpenDeadlineCalendar,
-                onBetTypeSelect = onBetTypeSelect,
-                onBetPointChange = onBetPointChange,
                 onNext = onNext,
             )
 
@@ -152,7 +173,7 @@ private fun ChallengeCreateModalContent(
     when (modalEffect) {
         ChallengeCreateModalEffect.Hidden -> Unit
 
-        ChallengeCreateModalEffect.DeadlineCalendar -> if (uiState is ChallengeCreateUiState.MissionInput) {
+        ChallengeCreateModalEffect.DeadlineCalendar -> if (uiState is ChallengeCreateUiState.DeadlineInput) {
             DeadlineCalendarSheet(
                 challengeDate = uiState.challengeDate,
                 today = uiState.today,

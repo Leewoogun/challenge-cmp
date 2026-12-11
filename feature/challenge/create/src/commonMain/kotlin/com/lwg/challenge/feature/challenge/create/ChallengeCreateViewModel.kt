@@ -17,6 +17,7 @@ import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiEffe
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.feature.challenge.create.contract.MAX_INPUT_LENGTH
 import com.lwg.challenge.feature.challenge.create.contract.MAX_INVITEES
+import com.lwg.challenge.feature.challenge.create.contract.MAX_POINT_AMOUNT
 import com.lwg.challenge.feature.challenge.create.contract.UserInputState
 import com.lwg.challenge.feature.challenge.create.contract.sanitizePointInput
 import com.lwg.challenge.feature.challenge.create.contract.selectableDatesFrom
@@ -40,7 +41,14 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import org.koin.android.annotation.KoinViewModel
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import org.koin.core.annotation.InjectedParam
+
+private const val INSUFFICIENT_POINTS_MESSAGE = "포인트가 부족해요"
+
+/** 스낵바 기본 표시 시간(Short, 4초)과 맞춘다. */
+private val INSUFFICIENT_POINTS_SUPPRESS = 4.seconds
 
 @KoinViewModel
 class ChallengeCreateViewModel(
@@ -53,6 +61,7 @@ class ChallengeCreateViewModel(
 
     private val _friendListLoadFailed = MutableStateFlow(false)
     private val _myPoints = MutableStateFlow<Long?>(null)
+    private var insufficientPointsShownAt: TimeSource.Monotonic.ValueTimeMark? = null
     private val _userInputForm = MutableStateFlow(
         now().date.let { today ->
             UserInputState(today = today, challengeDate = today, pendingPreselectedFriendId = preselectedFriendId)
@@ -73,7 +82,7 @@ class ChallengeCreateViewModel(
     val uiState: TriggerStateFlow<ChallengeCreateUiState> =
         combine(friendsFlow, _userInputForm, _friendListLoadFailed, _myPoints) { friends, form, friendListLoadFailed, myPoints ->
             form.toUiState(friends, friendListLoadFailed, myPoints)
-        }.onStart { refreshMyPoints() }.triggerStateIn(
+        }.triggerStateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(0),
             initialValue = ChallengeCreateUiState.Loading,
@@ -99,34 +108,30 @@ class ChallengeCreateViewModel(
         }
     }
 
-    fun goToMissionInputStep() {
-        _userInputForm.update { form ->
-            if (form.step == ChallengeCreateStep.FRIEND_PICK && form.selectedFriends.isNotEmpty()) {
-                form.copy(step = ChallengeCreateStep.MISSION_INPUT)
+    fun goToNextStep() {
+        moveStep { form ->
+            if (form.canLeaveCurrentStep(_myPoints.value)) {
+                form.copy(step = ChallengeCreateStep.entries[form.step.ordinal + 1])
             } else {
                 form
             }
         }
     }
 
-    fun goToOathStep() {
-        _userInputForm.update { form ->
-            if (form.step == ChallengeCreateStep.MISSION_INPUT && form.canProceedToOath(_myPoints.value)) {
-                form.copy(step = ChallengeCreateStep.OATH)
-            } else {
-                form
-            }
-        }
-    }
-
+    // 단계만 옮기고 입력값은 건드리지 않는다 — 다시 앞으로 오면 그대로 남아 있다
     fun goToPreviousStep() {
-        _userInputForm.update { form ->
-            if (form.isSubmitting) return@update form
-            when (form.step) {
-                ChallengeCreateStep.OATH -> form.copy(step = ChallengeCreateStep.MISSION_INPUT)
-                ChallengeCreateStep.MISSION_INPUT -> form.copy(step = ChallengeCreateStep.FRIEND_PICK)
-                ChallengeCreateStep.FRIEND_PICK -> form
-            }
+        moveStep { form ->
+            if (form.isSubmitting || form.step == ChallengeCreateStep.FRIEND_PICK) return@moveStep form
+            form.copy(step = ChallengeCreateStep.entries[form.step.ordinal - 1])
+        }
+    }
+
+    // 잔액은 거는 순간의 값이어야 해서 내기 단계에 새로 들어올 때마다 다시 받는다
+    private fun moveStep(transform: (UserInputState) -> UserInputState) {
+        val before = _userInputForm.value.step
+        _userInputForm.update(transform)
+        if (before != ChallengeCreateStep.BET && _userInputForm.value.step == ChallengeCreateStep.BET) {
+            refreshMyPoints(onLoaded = ::clearBetPointIfOverBalance)
         }
     }
 
@@ -142,8 +147,31 @@ class ChallengeCreateViewModel(
         _userInputForm.update { it.copy(betType = type) }
     }
 
-    fun updateBetPoint(value: String) {
-        _userInputForm.update { it.copy(betPointInput = sanitizePointInput(value)) }
+    fun appendBetPointDigit(digit: Int) {
+        applyBetPoint(sanitizePointInput(_userInputForm.value.betPointInput + digit))
+    }
+
+    fun deleteBetPointDigit() {
+        _userInputForm.update { it.copy(betPointInput = it.betPointInput.dropLast(1)) }
+    }
+
+    fun clearBetPoint() {
+        _userInputForm.update { it.copy(betPointInput = "") }
+    }
+
+    fun addBetPoint(amount: Long) {
+        val sum = (_userInputForm.value.betPointInput.toLongOrNull() ?: 0L) + amount
+        applyBetPoint(sum.coerceAtMost(MAX_POINT_AMOUNT).toString())
+    }
+
+    // 잔액을 넘게 만드는 입력만 거절한다 — 잔액에 맞춰 채우면 사용자가 모르는 "전액" 이 된다. 잔액을 모르면 서버(700)에 맡긴다
+    private fun applyBetPoint(candidate: String) {
+        val myPoints = _myPoints.value
+        if (myPoints != null && (candidate.toLongOrNull() ?: 0L) > myPoints) {
+            showInsufficientPoints()
+            return
+        }
+        _userInputForm.update { it.copy(betPointInput = candidate) }
     }
 
     fun selectChallengeDate(date: LocalDate) {
@@ -209,10 +237,28 @@ class ChallengeCreateViewModel(
     }
 
     // 잔액은 캐시하지 않는다. 실패하면 null 로 두고 상한 검사를 서버에 맡긴다
-    private fun refreshMyPoints() {
+    private fun refreshMyPoints(onLoaded: (Long) -> Unit = {}) {
         viewModelScope.launch {
-            userInfoRepository.getMyPoints(onError = {}).collect { points -> _myPoints.update { points } }
+            userInfoRepository.getMyPoints(onError = {}).collect { points ->
+                _myPoints.update { points }
+                onLoaded(points)
+            }
         }
+    }
+
+    // 다시 들어왔더니 잔액이 줄어 있으면 비운다 — 남겨 두면 없앤 초과 상태가 되살아나고, 잔액에 맞추면 숨은 "전액" 이 된다
+    private fun clearBetPointIfOverBalance(myPoints: Long) {
+        if ((_userInputForm.value.betPointInput.toLongOrNull() ?: 0L) <= myPoints) return
+        _userInputForm.update { it.copy(betPointInput = "") }
+        showInsufficientPoints()
+    }
+
+    // 스낵바는 줄을 서서 차례로 뜨므로, 연달아 거절해도 한 번만 띄운다
+    private fun showInsufficientPoints() {
+        val shownAt = insufficientPointsShownAt
+        if (shownAt != null && shownAt.elapsedNow() < INSUFFICIENT_POINTS_SUPPRESS) return
+        insufficientPointsShownAt = TimeSource.Monotonic.markNow()
+        showMessage(INSUFFICIENT_POINTS_MESSAGE)
     }
 
     // 대조는 첫 로드 1회뿐이다 — 재구독(WhileSubscribed)이 사용자가 바꾼 입력을 덮지 않게 한다
@@ -253,15 +299,19 @@ class ChallengeCreateViewModel(
                 loadFailed = friendListLoadFailed,
             )
 
-            ChallengeCreateStep.MISSION_INPUT -> ChallengeCreateUiState.MissionInput(
-                myMission = myMission,
+            ChallengeCreateStep.MISSION -> ChallengeCreateUiState.MissionInput(myMission = myMission)
+
+            ChallengeCreateStep.BET -> ChallengeCreateUiState.BetInput(
+                betType = betType,
                 penalty = penalty,
+                betPointInput = betPointInput,
+                myPoints = myPoints,
+            )
+
+            ChallengeCreateStep.DEADLINE -> ChallengeCreateUiState.DeadlineInput(
                 challengeDate = challengeDate,
                 today = today,
                 selectableDates = selectableDates,
-                betType = betType,
-                betPointInput = betPointInput,
-                myPoints = myPoints,
             )
 
             ChallengeCreateStep.OATH -> ChallengeCreateUiState.Oath(

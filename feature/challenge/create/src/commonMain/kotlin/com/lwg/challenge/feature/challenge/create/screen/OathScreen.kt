@@ -23,10 +23,10 @@ import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
 import com.lwg.challenge.feature.challenge.create.component.ChallengeCreateLoading
+import com.lwg.challenge.feature.challenge.create.component.StepBottomBar
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.ui.components.ContractCard
-import com.lwg.challenge.ui.components.LoadingIconButton
 import com.lwg.challenge.ui.components.signature.SignatureField
 import kotlinx.datetime.LocalDateTime
 
@@ -69,7 +69,7 @@ private fun OathForm(
         ) {
             StepHeader(
                 title = "영혼의 맹세 📜",
-                subtitle = "서명하면 수정 불가! 진짜야?",
+                subtitle = "서명하면 고칠 수 없어요. 정말 맹세할까요?",
             )
 
             VerticalSpacer(24.dp)
@@ -84,10 +84,11 @@ private fun OathForm(
             )
         }
 
+        // 서명 캔버스를 스크롤 안에 넣으면 드래그가 스크롤과 다퉈 고정 영역에 둔다
         Column(
             modifier = Modifier
                 .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 20.dp),
+                .padding(top = 16.dp, bottom = 4.dp),
         ) {
             Text(
                 text = "서명란",
@@ -102,17 +103,14 @@ private fun OathForm(
                 onSignatureChange = onSignatureChange,
                 modifier = Modifier.fillMaxWidth(),
             )
-
-            VerticalSpacer(16.dp)
-
-            LoadingIconButton(
-                text = "맹세한다! 🔥",
-                icon = Icons.Filled.Check,
-                enabled = uiState.canSubmit,
-                loading = false,
-                onClick = onSubmit,
-            )
         }
+
+        StepBottomBar(
+            buttonText = "맹세한다! 🔥",
+            icon = Icons.Filled.Check,
+            enabled = uiState.canSubmit,
+            onClick = onSubmit,
+        )
     }
 }
 
