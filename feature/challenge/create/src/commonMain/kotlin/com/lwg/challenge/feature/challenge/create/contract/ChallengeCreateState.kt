@@ -93,6 +93,10 @@ sealed interface ChallengeCreateUiState {
         val penalty: String,
         val betPointInput: String,
         val myPoints: Long?,
+        /** 초과 거절마다 1 씩 올라가 Composable 흔들림 애니메이션을 트리거한다. */
+        val overflowFeedbackKey: Int = 0,
+        /** 초과 거절 후 2초간 true — 금액·막대·한 줄을 error 색으로 그린다. */
+        val isOverflowFeedback: Boolean = false,
     ) : ChallengeCreateUiState {
 
         override val step: ChallengeCreateStep
@@ -100,19 +104,23 @@ sealed interface ChallengeCreateUiState {
 
         val isPointBet: Boolean get() = betType == BetType.POINT
 
+        val title: String get() = if (isPointBet) "얼마씩 걸까요? 😈" else "진 사람은 뭘 할까요? 😈"
+
         // 조회에 실패하면 상한 검사를 서버(700)에 맡기고 `—` 로 둔다
         val myPointsText: String get() = myPoints?.let(::formatPoint) ?: "—"
 
-        /** 키패드가 본문을 채워 안내는 하단 바 버튼 위로 간다. 텍스트 내기엔 없다. */
-        val notices: List<CtaNotice>
-            get() = if (isPointBet) POINT_BET_NOTICES else emptyList()
+        val betPointAmount: Long get() = betPointInput.toLongOrNull() ?: 0L
 
-        val betPointAmountText: String get() = formatPoint(betPointInput.toLongOrNull() ?: 0L)
+        val betPointAmountText: String get() = formatPoint(betPointAmount)
 
-        val isBetPointEmpty: Boolean get() = (betPointInput.toLongOrNull() ?: 0L) == 0L
+        val isBetPointEmpty: Boolean get() = betPointAmount == 0L
+
+        /** 건 비율 막대: 금액 ÷ 잔액. 잔액 미확인이면 0. */
+        val barRatio: Float
+            get() = myPoints?.let { if (it > 0) (betPointAmount.toFloat() / it).coerceIn(0f, 1f) else 0f } ?: 0f
 
         /** 입력 중 미리보기일 뿐이고 실제 차감은 서버가 검증한다. 넘는 입력은 거절돼 음수가 되지 않는다. */
-        val remainingPoints: Long? get() = myPoints?.let { it - (betPointInput.toLongOrNull() ?: 0L) }
+        val remainingPoints: Long? get() = myPoints?.let { it - betPointAmount }
 
         val remainingPointsText: String get() = remainingPoints?.let(::formatPoint) ?: "—"
 
@@ -158,6 +166,8 @@ sealed interface ChallengeCreateUiState {
         val deadlineText: String,
         val signature: Signature,
         val isSubmitting: Boolean,
+        /** 포인트 내기일 때 하단 안내. 직접 적기면 비어 있다. ViewModel 이 구성한다. */
+        val notices: List<CtaNotice>,
     ) : ChallengeCreateUiState {
 
         override val step: ChallengeCreateStep
@@ -245,11 +255,7 @@ private val MAX_REACHED_NOTICES = listOf(
     CtaNotice("최대 ${MAX_INVITEES}명까지 함께할 수 있어요 (나 포함 ${MAX_INVITEES + 1}명)", CtaNoticeTone.WARNING),
 )
 
-private val POINT_BET_NOTICES = listOf(
-    CtaNotice("모두 같은 포인트를 걸어요 · 신청하면 내 포인트에서 바로 빠져요", CtaNoticeTone.SECONDARY),
-)
-
-/** 내기 종류 토글. 선언 순서가 토글 순서다. 기본은 포인트지만 금액이 비어 있어 1 이상 넣어야 넘어간다. */
+/** 내기 종류 칩. 선언 순서가 칩 순서다. 기본은 포인트지만 금액이 비어 있어 1 이상 넣어야 넘어간다. */
 enum class BetType(val label: String) {
     POINT("포인트 걸기"),
     TEXT("직접 적기"),

@@ -41,14 +41,18 @@ enum class CtaNoticeTone {
 fun ChallengeBottomCtaBar(
     modifier: Modifier = Modifier,
     notices: List<CtaNotice> = emptyList(),
+    backgroundColor: Color? = null,
+    showDivider: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(ChallengeTheme.colorScheme.background.screen.copy(alpha = BAR_BACKGROUND_ALPHA)),
+            .background(backgroundColor ?: ChallengeTheme.colorScheme.background.screen.copy(alpha = BAR_BACKGROUND_ALPHA)),
     ) {
-        HorizontalDivider(thickness = 1.dp, color = ChallengeTheme.colorScheme.line.border)
+        if (showDivider) {
+            HorizontalDivider(thickness = 1.dp, color = ChallengeTheme.colorScheme.line.border)
+        }
 
         Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp)) {
             notices.forEachIndexed { index, notice ->
@@ -156,6 +160,25 @@ private fun ChallengeBottomCtaBarTwoNoticesPreview() {
             ),
         ) {
             LoadingIconButton(text = "맹세한다! 🔥", enabled = true, loading = false, onClick = {})
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ChallengeBottomCtaBarCardPreview() {
+    ChallengeBottomCtaBarPreviewBox {
+        ChallengeBottomCtaBar(
+            backgroundColor = ChallengeTheme.colorScheme.background.card,
+            showDivider = false,
+        ) {
+            LoadingIconButton(
+                text = "다음",
+                icon = Icons.AutoMirrored.Filled.ArrowForward,
+                enabled = true,
+                loading = false,
+                onClick = {},
+            )
         }
     }
 }

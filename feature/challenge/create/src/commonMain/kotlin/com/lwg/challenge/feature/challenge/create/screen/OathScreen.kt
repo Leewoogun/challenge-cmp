@@ -106,7 +106,7 @@ private fun OathForm(
             )
         }
 
-        ChallengeBottomCtaBar {
+        ChallengeBottomCtaBar(notices = uiState.notices) {
             LoadingIconButton(
                 text = "맹세한다! 🔥",
                 icon = Icons.Filled.Check,
@@ -165,6 +165,28 @@ private fun OathScreenGroupPreview() {
 
 @ThemePreviews
 @Composable
+private fun OathScreenPointBetNoticePreview() {
+    ChallengeTheme {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
+            OathScreen(
+                uiState = previewOathState(
+                    bet = Bet.Point(10_000),
+                    notices = listOf(
+                        com.lwg.challenge.ui.components.CtaNotice(
+                            "내 포인트 1,000,000 · 신청하면 10,000 포인트가 바로 빠져요",
+                            com.lwg.challenge.ui.components.CtaNoticeTone.SECONDARY,
+                        ),
+                    ),
+                ),
+                onSignatureChange = {},
+                onSubmit = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
 private fun OathScreenSubmittingPreview() {
     ChallengeTheme {
         Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
@@ -205,6 +227,7 @@ private fun previewOathState(
     bet: Bet = Bet.Text("커피 사기"),
     signature: Signature = Signature.Empty,
     isSubmitting: Boolean = false,
+    notices: List<com.lwg.challenge.ui.components.CtaNotice> = emptyList(),
 ) = ChallengeCreateUiState.Oath(
     opponents = opponents,
     myMission = "오늘 운동 1시간 하기",
@@ -212,4 +235,5 @@ private fun previewOathState(
     deadlineText = "7/28 24:00",
     signature = signature,
     isSubmitting = isSubmitting,
+    notices = notices,
 )

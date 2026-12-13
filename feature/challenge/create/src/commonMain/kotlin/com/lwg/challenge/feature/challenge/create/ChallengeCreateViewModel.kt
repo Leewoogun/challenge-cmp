@@ -1,9 +1,8 @@
-@file:OptIn(kotlin.time.ExperimentalTime::class)
-
 package com.lwg.challenge.feature.challenge.create
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
@@ -21,10 +20,15 @@ import com.lwg.challenge.feature.challenge.create.contract.MAX_POINT_AMOUNT
 import com.lwg.challenge.feature.challenge.create.contract.UserInputState
 import com.lwg.challenge.feature.challenge.create.contract.sanitizePointInput
 import com.lwg.challenge.feature.challenge.create.contract.selectableDatesFrom
+import com.lwg.challenge.ui.components.CtaNotice
+import com.lwg.challenge.ui.components.CtaNoticeTone
+import com.lwg.challenge.ui.components.formatPoint
 import com.lwg.challenge.utils.datetime.endOfDayText
 import com.lwg.challenge.utils.datetime.nowKst
 import com.lwg.challenge.utils.flow.TriggerStateFlow
 import com.lwg.challenge.utils.flow.triggerStateIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -41,14 +45,13 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import org.koin.android.annotation.KoinViewModel
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 import org.koin.core.annotation.InjectedParam
 
-private const val INSUFFICIENT_POINTS_MESSAGE = "포인트가 부족해요"
+/** 초과 피드백(error 색 + 흔들림)이 꺼지기까지 시간. */
+private const val OVERFLOW_FEEDBACK_DURATION_MS = 2_000L
 
-/** 스낵바 기본 표시 시간(Short, 4초)과 맞춘다. */
-private val INSUFFICIENT_POINTS_SUPPRESS = 4.seconds
+/** 초과 거절 피드백 상태. 카운터 변화가 Composable 흔들림을 트리거하고, active 가 2초간 error 색을 유지한다. */
+private data class OverflowFeedback(val key: Int = 0, val active: Boolean = false)
 
 @KoinViewModel
 class ChallengeCreateViewModel(
@@ -61,7 +64,8 @@ class ChallengeCreateViewModel(
 
     private val _friendListLoadFailed = MutableStateFlow(false)
     private val _myPoints = MutableStateFlow<Long?>(null)
-    private var insufficientPointsShownAt: TimeSource.Monotonic.ValueTimeMark? = null
+    private val _overflowFeedback = MutableStateFlow(OverflowFeedback())
+    private var overflowResetJob: Job? = null
     private val _userInputForm = MutableStateFlow(
         now().date.let { today ->
             UserInputState(today = today, challengeDate = today, pendingPreselectedFriendId = preselectedFriendId)
@@ -80,8 +84,8 @@ class ChallengeCreateViewModel(
         .onEach { friends -> resolvePreselectedFriend(friends) }
 
     val uiState: TriggerStateFlow<ChallengeCreateUiState> =
-        combine(friendsFlow, _userInputForm, _friendListLoadFailed, _myPoints) { friends, form, friendListLoadFailed, myPoints ->
-            form.toUiState(friends, friendListLoadFailed, myPoints)
+        combine(friendsFlow, _userInputForm, _friendListLoadFailed, _myPoints, _overflowFeedback) { friends, form, friendListLoadFailed, myPoints, overflow ->
+            form.toUiState(friends, friendListLoadFailed, myPoints, overflow)
         }.triggerStateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(0),
@@ -168,7 +172,7 @@ class ChallengeCreateViewModel(
     private fun applyBetPoint(candidate: String) {
         val myPoints = _myPoints.value
         if (myPoints != null && (candidate.toLongOrNull() ?: 0L) > myPoints) {
-            showInsufficientPoints()
+            triggerOverflowFeedback()
             return
         }
         _userInputForm.update { it.copy(betPointInput = candidate) }
@@ -250,15 +254,17 @@ class ChallengeCreateViewModel(
     private fun clearBetPointIfOverBalance(myPoints: Long) {
         if ((_userInputForm.value.betPointInput.toLongOrNull() ?: 0L) <= myPoints) return
         _userInputForm.update { it.copy(betPointInput = "") }
-        showInsufficientPoints()
+        triggerOverflowFeedback()
     }
 
-    // 스낵바는 줄을 서서 차례로 뜨므로, 연달아 거절해도 한 번만 띄운다
-    private fun showInsufficientPoints() {
-        val shownAt = insufficientPointsShownAt
-        if (shownAt != null && shownAt.elapsedNow() < INSUFFICIENT_POINTS_SUPPRESS) return
-        insufficientPointsShownAt = TimeSource.Monotonic.markNow()
-        showMessage(INSUFFICIENT_POINTS_MESSAGE)
+    // 연속 초과 시 이전 타이머를 취소하고 다시 2초. key 가 바뀌면 Composable 이 흔들림 애니메이션을 다시 시작한다
+    private fun triggerOverflowFeedback() {
+        _overflowFeedback.update { OverflowFeedback(key = it.key + 1, active = true) }
+        overflowResetJob?.cancel()
+        overflowResetJob = viewModelScope.launch {
+            delay(OVERFLOW_FEEDBACK_DURATION_MS)
+            _overflowFeedback.update { it.copy(active = false) }
+        }
     }
 
     // 대조는 첫 로드 1회뿐이다 — 재구독(WhileSubscribed)이 사용자가 바꾼 입력을 덮지 않게 한다
@@ -288,6 +294,7 @@ class ChallengeCreateViewModel(
         friends: List<Friend>,
         friendListLoadFailed: Boolean,
         myPoints: Long?,
+        overflow: OverflowFeedback,
     ): ChallengeCreateUiState {
         // 대조 전에 아무도 안 고른 CTA 가 잠깐이라도 보이지 않게 한다
         if (pendingPreselectedFriendId != null) return ChallengeCreateUiState.Loading
@@ -306,6 +313,8 @@ class ChallengeCreateViewModel(
                 penalty = penalty,
                 betPointInput = betPointInput,
                 myPoints = myPoints,
+                overflowFeedbackKey = overflow.key,
+                isOverflowFeedback = overflow.active,
             )
 
             ChallengeCreateStep.DEADLINE -> ChallengeCreateUiState.DeadlineInput(
@@ -321,7 +330,16 @@ class ChallengeCreateViewModel(
                 deadlineText = endOfDayText(challengeDate),
                 signature = signature,
                 isSubmitting = isSubmitting,
+                notices = buildOathNotices(bet, myPoints),
             )
         }
     }
+}
+
+/** 계약서 단계 하단 안내. 포인트 내기일 때만, 잔액 조회 실패면 앞부분 생략. */
+private fun buildOathNotices(bet: Bet, myPoints: Long?): List<CtaNotice> {
+    if (bet !is Bet.Point) return emptyList()
+    val amountText = formatPoint(bet.amount)
+    val prefix = myPoints?.let { "내 포인트 ${formatPoint(it)} · " } ?: ""
+    return listOf(CtaNotice("${prefix}신청하면 $amountText 포인트가 바로 빠져요", CtaNoticeTone.SECONDARY))
 }

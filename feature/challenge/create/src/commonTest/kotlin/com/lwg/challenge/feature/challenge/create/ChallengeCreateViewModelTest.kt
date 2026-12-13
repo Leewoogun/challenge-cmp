@@ -21,6 +21,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -780,7 +781,7 @@ class ChallengeCreateViewModelTest {
     }
 
     @Test
-    fun `잔액과 같은 금액은 받고 잔액을 넘게 만드는 키 입력은 거절하고 스낵바를 띄운다`() = runTest {
+    fun `잔액과 같은 금액은 받고 넘는 키 입력은 거절하고 피드백 상태를 켠다`() = runTest {
         fakeUserInfoRepository.points = 5_000
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
@@ -789,15 +790,13 @@ class ChallengeCreateViewModelTest {
         viewModel.typeBetPoint("5000")
         assertTrue(viewModel.betInput().canProceed)
 
-        viewModel.uiEffect.test {
-            viewModel.appendBetPointDigit(1)
-            assertEquals(ChallengeCreateUiEffect.ShowMessage("포인트가 부족해요"), awaitItem())
-            expectNoEvents()
-        }
+        viewModel.appendBetPointDigit(1)
 
         val state = viewModel.betInput()
         assertEquals("5000", state.betPointInput)
         assertTrue(state.canProceed)
+        assertTrue(state.isOverflowFeedback)
+        assertTrue(state.overflowFeedbackKey > 0)
     }
 
     @Test
@@ -930,19 +929,20 @@ class ChallengeCreateViewModelTest {
     }
 
     @Test
-    fun `잔액을 넘게 만드는 더하기는 금액을 바꾸지 않고 스낵바를 한 번 띄운다`() = runTest {
+    fun `잔액을 넘게 만드는 더하기는 금액을 바꾸지 않고 피드백 상태를 켠다`() = runTest {
         fakeUserInfoRepository.points = 15_000
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
         viewModel.goToBetStep(listOf(sampleFriend(1)))
         viewModel.addBetPoint(10_000)
 
-        viewModel.uiEffect.test {
-            viewModel.addBetPoint(10_000)
-            assertEquals(ChallengeCreateUiEffect.ShowMessage("포인트가 부족해요"), awaitItem())
-            expectNoEvents()
-        }
-        assertEquals("10000", viewModel.betInput().betPointInput)
+        val keyBefore = viewModel.betInput().overflowFeedbackKey
+        viewModel.addBetPoint(10_000)
+
+        val state = viewModel.betInput()
+        assertEquals("10000", state.betPointInput)
+        assertTrue(state.isOverflowFeedback)
+        assertTrue(state.overflowFeedbackKey > keyBefore)
 
         repeat(5) { viewModel.addBetPoint(1_000) }
         val exact = viewModel.betInput()
@@ -957,10 +957,8 @@ class ChallengeCreateViewModelTest {
         subscribeUiState(viewModel)
         viewModel.goToBetStep(listOf(sampleFriend(1)))
 
-        viewModel.uiEffect.test {
-            repeat(3) { viewModel.addBetPoint(10_000) }
-            expectNoEvents()
-        }
+        repeat(3) { viewModel.addBetPoint(10_000) }
+        assertFalse(viewModel.betInput().isOverflowFeedback)
         assertEquals("30000", viewModel.betInput().betPointInput)
     }
 
@@ -977,24 +975,6 @@ class ChallengeCreateViewModelTest {
             listOf(CtaNotice("최대 4명까지 함께할 수 있어요 (나 포함 5명)", CtaNoticeTone.WARNING)),
             viewModel.friendPick().notices,
         )
-    }
-
-    @Test
-    fun `포인트 내기 안내는 하단 바로 가고 텍스트 내기엔 없다`() = runTest {
-        fakeUserInfoRepository.points = 5_000
-        val viewModel = createViewModel()
-        subscribeUiState(viewModel)
-        viewModel.goToBetStep(listOf(sampleFriend(1)))
-
-        assertEquals(CtaNoticeTone.SECONDARY, viewModel.betInput().notices.single().tone)
-        assertEquals("0", viewModel.betInput().betPointAmountText)
-        assertTrue(viewModel.betInput().isBetPointEmpty)
-
-        viewModel.addBetPoint(1_000)
-        assertEquals("1,000", viewModel.betInput().betPointAmountText)
-
-        viewModel.selectBetType(BetType.TEXT)
-        assertEquals(emptyList<CtaNotice>(), viewModel.betInput().notices)
     }
 
     @Test
@@ -1043,22 +1023,62 @@ class ChallengeCreateViewModelTest {
     }
 
     @Test
-    fun `잔액 초과 거절을 연달아 해도 스낵바는 한 번만 낸다`() = runTest {
+    fun `초과 피드백 연달아 발생 시 key 가 계속 올라간다`() = runTest {
         fakeUserInfoRepository.points = 5_000
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
         viewModel.goToBetStep(listOf(sampleFriend(1)))
 
-        viewModel.uiEffect.test {
-            repeat(3) { viewModel.addBetPoint(10_000) }
-            assertEquals(ChallengeCreateUiEffect.ShowMessage("포인트가 부족해요"), awaitItem())
-            expectNoEvents()
-        }
+        val key0 = viewModel.betInput().overflowFeedbackKey
+
+        viewModel.addBetPoint(10_000)
+        val key1 = viewModel.betInput().overflowFeedbackKey
+        assertTrue(key1 > key0)
+
+        viewModel.addBetPoint(10_000)
+        val key2 = viewModel.betInput().overflowFeedbackKey
+        assertTrue(key2 > key1)
+
+        assertTrue(viewModel.betInput().isOverflowFeedback)
         assertEquals("", viewModel.betInput().betPointInput)
     }
 
     @Test
-    fun `내기 단계에 다시 들어왔을 때 잔액이 기억한 금액보다 적으면 금액을 비우고 스낵바를 낸다`() = runTest {
+    fun `초과 피드백은 2초 후 꺼진다`() = runTest {
+        fakeUserInfoRepository.points = 5_000
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+
+        viewModel.addBetPoint(10_000)
+        assertTrue(viewModel.betInput().isOverflowFeedback)
+
+        advanceTimeBy(2_100)
+
+        assertFalse(viewModel.betInput().isOverflowFeedback)
+    }
+
+    @Test
+    fun `연속 초과 시 2초 타이머가 재시작된다`() = runTest {
+        fakeUserInfoRepository.points = 5_000
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+
+        viewModel.addBetPoint(10_000)
+        advanceTimeBy(1_500)
+        assertTrue(viewModel.betInput().isOverflowFeedback, "1.5초 뒤에도 아직 켜져 있다")
+
+        viewModel.addBetPoint(10_000)
+        advanceTimeBy(1_500)
+        assertTrue(viewModel.betInput().isOverflowFeedback, "재시작 후 1.5초라 아직 켜져 있다")
+
+        advanceTimeBy(600)
+        assertFalse(viewModel.betInput().isOverflowFeedback, "재시작 후 2초가 지나 꺼졌다")
+    }
+
+    @Test
+    fun `내기 단계에 다시 들어왔을 때 잔액이 기억한 금액보다 적으면 금액을 비우고 피드백을 낸다`() = runTest {
         fakeUserInfoRepository.points = 20_000
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
@@ -1068,15 +1088,12 @@ class ChallengeCreateViewModelTest {
         viewModel.deadlineInput()
 
         fakeUserInfoRepository.points = 5_000
-        viewModel.uiEffect.test {
-            viewModel.goToPreviousStep()
-            assertEquals(ChallengeCreateUiEffect.ShowMessage("포인트가 부족해요"), awaitItem())
-            expectNoEvents()
-        }
+        viewModel.goToPreviousStep()
 
         val state = viewModel.betInput()
         assertEquals("", state.betPointInput)
         assertEquals(5_000L, state.remainingPoints)
+        assertTrue(state.isOverflowFeedback)
     }
 
     @Test
@@ -1088,10 +1105,8 @@ class ChallengeCreateViewModelTest {
         viewModel.addBetPoint(10_000)
         viewModel.goToNextStep()
 
-        viewModel.uiEffect.test {
-            viewModel.goToPreviousStep()
-            expectNoEvents()
-        }
+        viewModel.goToPreviousStep()
+
         assertEquals("10000", viewModel.betInput().betPointInput)
     }
 
@@ -1109,5 +1124,85 @@ class ChallengeCreateViewModelTest {
         subscribeUiState(unknown)
         unknown.goToBetStep(listOf(sampleFriend(1)))
         assertEquals("—", unknown.betInput().remainingPointsText)
+    }
+
+    @Test
+    fun `포인트 모드 제목은 얼마씩 걸까요이고 텍스트 모드 제목은 진 사람은 뭘 할까요다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+
+        assertEquals("얼마씩 걸까요? 😈", viewModel.betInput().title)
+
+        viewModel.selectBetType(BetType.TEXT)
+        assertEquals("진 사람은 뭘 할까요? 😈", viewModel.betInput().title)
+    }
+
+    @Test
+    fun `계약서 단계 하단 안내는 포인트 내기일 때만 나온다`() = runTest {
+        fakeUserInfoRepository.points = 100_000
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+        viewModel.typeBetPoint("10000")
+        viewModel.goToNextStep()
+        viewModel.goToNextStep()
+
+        val oath = viewModel.oath()
+        assertEquals(1, oath.notices.size)
+        assertEquals(CtaNoticeTone.SECONDARY, oath.notices.single().tone)
+        assertTrue(oath.notices.single().text.contains("10,000 포인트가 바로 빠져요"))
+        assertTrue(oath.notices.single().text.contains("내 포인트 100,000"))
+    }
+
+    @Test
+    fun `계약서 안내는 직접 적기면 비어 있다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.fillMissionAndGoToOath()
+
+        assertTrue(viewModel.oath().notices.isEmpty())
+    }
+
+    @Test
+    fun `계약서 안내에서 잔액 조회 실패면 내 포인트 부분이 빠진다`() = runTest {
+        fakeUserInfoRepository.points = null
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+        viewModel.typeBetPoint("5000")
+        viewModel.goToNextStep()
+        viewModel.goToNextStep()
+
+        val notice = viewModel.oath().notices.single()
+        assertTrue(notice.text.startsWith("신청하면"))
+        assertFalse(notice.text.contains("내 포인트"))
+    }
+
+    @Test
+    fun `건 비율 막대는 잔액 대비 금액의 비율이다`() = runTest {
+        fakeUserInfoRepository.points = 10_000
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+
+        assertEquals(0f, viewModel.betInput().barRatio)
+
+        viewModel.addBetPoint(1_000)
+        assertEquals(0.1f, viewModel.betInput().barRatio)
+
+        viewModel.typeBetPoint("10000")
+        assertEquals(1f, viewModel.betInput().barRatio)
+    }
+
+    @Test
+    fun `잔액 미확인이면 막대 비율은 0이다`() = runTest {
+        fakeUserInfoRepository.points = null
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+        viewModel.addBetPoint(5_000)
+
+        assertEquals(0f, viewModel.betInput().barRatio)
     }
 }
