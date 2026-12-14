@@ -1,5 +1,6 @@
 package com.lwg.challenge.domain.repository
 
+import com.lwg.challenge.domain.model.challenge.BetEligibility
 import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
@@ -40,6 +41,13 @@ interface ChallengeRepository {
         onSuccess: (challengeId: Long) -> Unit,
         onError: (String) -> Unit,
     )
+
+    /** [userIds] 는 초대하려는 친구 1~4명. 판정은 조회 시점 값이라 생성 요청에서 서버가 다시 검사한다. */
+    fun getBetEligibility(
+        betPoint: Long,
+        userIds: List<Long>,
+        onError: (String) -> Unit,
+    ): Flow<BetEligibility>
 
     fun getChallengeDetail(
         challengeId: Long,

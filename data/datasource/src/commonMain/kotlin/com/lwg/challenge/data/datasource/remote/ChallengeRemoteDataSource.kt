@@ -1,5 +1,6 @@
 package com.lwg.challenge.data.datasource.remote
 
+import com.lwg.challenge.domain.model.challenge.BetEligibility
 import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
@@ -29,6 +30,12 @@ interface ChallengeRemoteDataSource {
         onSuccess: (challengeId: Long) -> Unit,
         onError: (String) -> Unit,
     )
+
+    fun getBetEligibility(
+        betPoint: Long,
+        userIds: List<Long>,
+        onError: (String) -> Unit,
+    ): Flow<BetEligibility>
 
     fun getChallengeDetail(
         challengeId: Long,

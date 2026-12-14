@@ -12,9 +12,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.lwg.challenge.designsystem.components.ChallengeLoadingScreen
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.challenge.Bet
@@ -22,11 +28,12 @@ import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
-import com.lwg.challenge.feature.challenge.create.component.ChallengeCreateLoading
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
+import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
+import com.lwg.challenge.ui.components.ChallengeRulesEntryButton
+import com.lwg.challenge.ui.components.ChallengeRulesSheet
 import com.lwg.challenge.ui.components.ContractCard
-import com.lwg.challenge.ui.components.LoadingIconButton
 import com.lwg.challenge.ui.components.signature.SignatureField
 import kotlinx.datetime.LocalDateTime
 
@@ -47,8 +54,8 @@ internal fun OathScreen(
             onSubmit = onSubmit,
         )
 
-        if (uiState.isSubmitting) {
-            ChallengeCreateLoading(overlay = true)
+        if (uiState.isBusy) {
+            ChallengeLoadingScreen(overlay = true)
         }
     }
 }
@@ -59,6 +66,8 @@ private fun OathForm(
     onSignatureChange: (Signature) -> Unit,
     onSubmit: () -> Unit,
 ) {
+    var isRulesSheetVisible by rememberSaveable { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -69,7 +78,7 @@ private fun OathForm(
         ) {
             StepHeader(
                 title = "영혼의 맹세 📜",
-                subtitle = "서명하면 수정 불가! 진짜야?",
+                subtitle = "서명하면 고칠 수 없어요. 정말 맹세할까요?",
             )
 
             VerticalSpacer(24.dp)
@@ -80,14 +89,18 @@ private fun OathForm(
                 myMission = uiState.myMission,
                 penalty = uiState.betText,
                 deadlineText = uiState.deadlineText,
-                rejectRuleLabel = uiState.rejectRuleLabel,
             )
+
+            VerticalSpacer(4.dp)
+
+            ChallengeRulesEntryButton(onClick = { isRulesSheetVisible = true })
         }
 
+        // 서명 캔버스를 스크롤 안에 넣으면 드래그가 스크롤과 다퉈 고정 영역에 둔다
         Column(
             modifier = Modifier
                 .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 20.dp),
+                .padding(top = 16.dp, bottom = 4.dp),
         ) {
             Text(
                 text = "서명란",
@@ -102,9 +115,9 @@ private fun OathForm(
                 onSignatureChange = onSignatureChange,
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
 
-            VerticalSpacer(16.dp)
-
+        ChallengeBottomCtaBar(notices = uiState.notices) {
             LoadingIconButton(
                 text = "맹세한다! 🔥",
                 icon = Icons.Filled.Check,
@@ -113,6 +126,14 @@ private fun OathForm(
                 onClick = onSubmit,
             )
         }
+    }
+
+    if (isRulesSheetVisible) {
+        ChallengeRulesSheet(
+            isGroup = uiState.isGroup,
+            isPointBet = uiState.isPointBet,
+            onDismiss = { isRulesSheetVisible = false },
+        )
     }
 }
 
@@ -163,6 +184,32 @@ private fun OathScreenGroupPreview() {
 
 @ThemePreviews
 @Composable
+private fun OathScreenPointBetNoticePreview() {
+    ChallengeTheme {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
+            OathScreen(
+                uiState = previewOathState(
+                    bet = Bet.Point(10_000),
+                    notices = listOf(
+                        com.lwg.challenge.ui.components.CtaNotice(
+                            "내 포인트 1,000,000",
+                            com.lwg.challenge.ui.components.CtaNoticeTone.SECONDARY,
+                        ),
+                        com.lwg.challenge.ui.components.CtaNotice(
+                            "신청하면 10,000 포인트가 바로 빠져요",
+                            com.lwg.challenge.ui.components.CtaNoticeTone.SECONDARY,
+                        ),
+                    ),
+                ),
+                onSignatureChange = {},
+                onSubmit = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
 private fun OathScreenSubmittingPreview() {
     ChallengeTheme {
         Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
@@ -203,6 +250,7 @@ private fun previewOathState(
     bet: Bet = Bet.Text("커피 사기"),
     signature: Signature = Signature.Empty,
     isSubmitting: Boolean = false,
+    notices: List<com.lwg.challenge.ui.components.CtaNotice> = emptyList(),
 ) = ChallengeCreateUiState.Oath(
     opponents = opponents,
     myMission = "오늘 운동 1시간 하기",
@@ -210,4 +258,5 @@ private fun previewOathState(
     deadlineText = "7/28 24:00",
     signature = signature,
     isSubmitting = isSubmitting,
+    notices = notices,
 )

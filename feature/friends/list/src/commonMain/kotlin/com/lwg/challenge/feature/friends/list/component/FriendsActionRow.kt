@@ -38,7 +38,7 @@ internal fun FriendsActionRow(
             modifier = Modifier.weight(1f),
             style = IconTextButtonStyle.Filled,
             textStyle = ChallengeTheme.typography.bold14,
-            height = 48.dp,
+            minHeight = 48.dp,
             contentPadding = PaddingValues(horizontal = 12.dp),
         )
         IconTextButton(
@@ -48,7 +48,7 @@ internal fun FriendsActionRow(
             modifier = Modifier.weight(1f),
             style = IconTextButtonStyle.Outlined,
             textStyle = ChallengeTheme.typography.bold14,
-            height = 48.dp,
+            minHeight = 48.dp,
             contentPadding = PaddingValues(horizontal = 12.dp),
         )
     }

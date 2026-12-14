@@ -5,7 +5,8 @@ import androidx.compose.runtime.Stable
 import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
-import com.lwg.challenge.ui.components.REJECT_RULE_TEXT
+import com.lwg.challenge.ui.components.CtaNotice
+import com.lwg.challenge.ui.components.CtaNoticeTone
 import com.lwg.challenge.ui.components.contractText
 import com.lwg.challenge.ui.components.formatPoint
 import com.lwg.challenge.utils.datetime.kstDeadlineHintText
@@ -21,6 +22,9 @@ const val MAX_INVITEES = 4
 
 /** 포인트 입력 자릿수 상한. 표시 폭을 지키려는 값이라 잔액 상한과는 별개다. */
 const val MAX_POINT_DIGITS = 9
+
+/** [MAX_POINT_DIGITS] 자리로 쓸 수 있는 가장 큰 금액. 더하기 버튼이 자릿수를 넘기지 않게 막는다. */
+const val MAX_POINT_AMOUNT = 999_999_999L
 
 @Stable
 sealed interface ChallengeCreateUiState {
@@ -49,9 +53,12 @@ sealed interface ChallengeCreateUiState {
 
         val canProceed: Boolean get() = selectedFriendIds.isNotEmpty()
 
+        val notices: List<CtaNotice>
+            get() = if (isMaxReached) MAX_REACHED_NOTICES else emptyList()
+
         val ctaText: String
             get() = when (selectedFriendIds.size) {
-                0 -> "친구를 골라"
+                0 -> "친구를 골라 주세요"
                 1 -> "${friends.find { it.userId == selectedFriendIds.single() }?.nickname.orEmpty()}에게 걸기"
                 else -> "${selectedFriendIds.size}명에게 걸기"
             }
@@ -65,31 +72,76 @@ sealed interface ChallengeCreateUiState {
     @Immutable
     data class MissionInput(
         val myMission: String,
-        val penalty: String,
-        val challengeDate: LocalDate,
-        val today: LocalDate,
-        val selectableDates: ClosedRange<LocalDate>,
-        val betType: BetType,
-        val betPointInput: String,
-        val myPoints: Long?,
     ) : ChallengeCreateUiState {
 
         override val step: ChallengeCreateStep
-            get() = ChallengeCreateStep.MISSION_INPUT
+            get() = ChallengeCreateStep.MISSION
+
+        val canProceed: Boolean get() = isMissionValid(myMission)
+
+        val myMissionCount: Int get() = myMission.trim().length
+
+        val myMissionCounterText: String get() = "$myMissionCount/$MAX_INPUT_LENGTH"
+
+        val isMyMissionAtMax: Boolean get() = myMissionCount >= MAX_INPUT_LENGTH
+    }
+
+    @Immutable
+    data class BetInput(
+        val betType: BetType,
+        val penalty: String,
+        val betPointInput: String,
+        val myPoints: Long?,
+        /** 초과 거절마다 1 씩 올라가 Composable 흔들림 애니메이션을 트리거한다. */
+        val overflowFeedbackKey: Int = 0,
+        /** 초과 거절 후 2초간 true — 금액·막대·한 줄을 error 색으로 그린다. */
+        val isOverflowFeedback: Boolean = false,
+        val isCheckingEligibility: Boolean = false,
+    ) : ChallengeCreateUiState {
+
+        override val step: ChallengeCreateStep
+            get() = ChallengeCreateStep.BET
 
         val isPointBet: Boolean get() = betType == BetType.POINT
+
+        val title: String get() = if (isPointBet) "얼마씩 걸까요? 😈" else "진 사람은 뭘 할까요? 😈"
 
         // 조회에 실패하면 상한 검사를 서버(700)에 맡기고 `—` 로 둔다
         val myPointsText: String get() = myPoints?.let(::formatPoint) ?: "—"
 
-        val isPointOverBalance: Boolean get() = isPointOverBalance(betPointInput, myPoints)
+        val betPointAmount: Long get() = betPointInput.toLongOrNull() ?: 0L
 
-        val pointHintText: String
-            get() = if (isPointOverBalance) {
-                "포인트가 부족해요. 내 포인트까지만 걸 수 있어요"
-            } else {
-                "모두 같은 포인트를 걸어요 · 신청하면 내 포인트에서 바로 빠져요"
-            }
+        val betPointAmountText: String get() = formatPoint(betPointAmount)
+
+        val isBetPointEmpty: Boolean get() = betPointAmount == 0L
+
+        /** 건 비율 막대: 금액 ÷ 잔액. 잔액 미확인이면 0. */
+        val barRatio: Float
+            get() = myPoints?.let { if (it > 0) (betPointAmount.toFloat() / it).coerceIn(0f, 1f) else 0f } ?: 0f
+
+        /** 입력 중 미리보기일 뿐이고 실제 차감은 서버가 검증한다. 넘는 입력은 거절돼 음수가 되지 않는다. */
+        val remainingPoints: Long? get() = myPoints?.let { it - betPointAmount }
+
+        val remainingPointsText: String get() = remainingPoints?.let(::formatPoint) ?: "—"
+
+        val canProceed: Boolean get() = !isCheckingEligibility && isBetValid(betType, penalty, betPointInput, myPoints)
+
+        val penaltyCount: Int get() = penalty.trim().length
+
+        val penaltyCounterText: String get() = "$penaltyCount/$MAX_INPUT_LENGTH"
+
+        val isPenaltyAtMax: Boolean get() = penaltyCount >= MAX_INPUT_LENGTH
+    }
+
+    @Immutable
+    data class DeadlineInput(
+        val challengeDate: LocalDate,
+        val today: LocalDate,
+        val selectableDates: ClosedRange<LocalDate>,
+    ) : ChallengeCreateUiState {
+
+        override val step: ChallengeCreateStep
+            get() = ChallengeCreateStep.DEADLINE
 
         val tomorrow: LocalDate get() = today.plus(1, DateTimeUnit.DAY)
 
@@ -100,25 +152,10 @@ sealed interface ChallengeCreateUiState {
                 else -> DeadlineOption.CUSTOM
             }
 
-        val todayHintText: String get() = kstDeadlineHintText(today)
-        val tomorrowHintText: String get() = kstDeadlineHintText(tomorrow)
-        val customHintText: String
-            get() = when (selectedDeadlineOption) {
-                DeadlineOption.CUSTOM -> kstDeadlineHintText(challengeDate)
-                DeadlineOption.TODAY, DeadlineOption.TOMORROW -> "최대 3개월"
-            }
+        /** 어느 카드를 골랐든 같은 자리에 고른 마감 한 줄. */
+        val deadlineText: String get() = kstDeadlineHintText(challengeDate)
 
-        val canProceedToOath: Boolean
-            get() = isMissionInputValid(myMission, betType, penalty, betPointInput, myPoints)
-
-        val myMissionCount: Int get() = myMission.trim().length
-        val penaltyCount: Int get() = penalty.trim().length
-
-        val myMissionCounterText: String get() = "$myMissionCount/$MAX_INPUT_LENGTH"
-        val penaltyCounterText: String get() = "$penaltyCount/$MAX_INPUT_LENGTH"
-
-        val isMyMissionAtMax: Boolean get() = myMissionCount >= MAX_INPUT_LENGTH
-        val isPenaltyAtMax: Boolean get() = penaltyCount >= MAX_INPUT_LENGTH
+        val canProceed: Boolean get() = challengeDate in selectableDates
     }
 
     @Immutable
@@ -129,12 +166,17 @@ sealed interface ChallengeCreateUiState {
         val deadlineText: String,
         val signature: Signature,
         val isSubmitting: Boolean,
+        val isCheckingEligibility: Boolean = false,
+        /** 포인트 내기일 때 하단 안내. 직접 적기면 비어 있다. ViewModel 이 구성한다. */
+        val notices: List<CtaNotice>,
     ) : ChallengeCreateUiState {
 
         override val step: ChallengeCreateStep
             get() = ChallengeCreateStep.OATH
 
-        private val isGroup: Boolean get() = opponents.size >= 2
+        val isGroup: Boolean get() = opponents.size >= 2
+
+        val isPointBet: Boolean get() = bet is Bet.Point
 
         val partyLabel: String get() = if (isGroup) "함께하는 사람" else "대결 상대"
 
@@ -142,14 +184,13 @@ sealed interface ChallengeCreateUiState {
 
         val betText: String get() = bet.contractText
 
-        // 3명 이상이면 계약서에 규칙 문장이 실리므로 신청자도 서명 전에 규칙을 본다
-        val rejectRuleLabel: String? get() = if (isGroup) REJECT_RULE_TEXT else null
-
         /**
          * 유효 서명 판정은 "획 ≥ 1개" 뿐이다 — 서버 검증과 규칙이 갈라지면 클라를 통과한 서명이
          * 서버에서 거부된다.
          */
-        val canSubmit: Boolean get() = !isSubmitting && !signature.isEmpty
+        val canSubmit: Boolean get() = !isBusy && !signature.isEmpty
+
+        val isBusy: Boolean get() = isSubmitting || isCheckingEligibility
     }
 }
 
@@ -160,7 +201,7 @@ internal data class UserInputState(
     val selectedFriends: List<Friend> = emptyList(),
     val myMission: String = "",
     /** 토글로 오가도 반대쪽 입력값은 지우지 않는다. 보낼 때는 [betType] 쪽만 쓴다. */
-    val betType: BetType = BetType.TEXT,
+    val betType: BetType = BetType.POINT,
     val penalty: String = "",
     /** 숫자만 담는다. 쉼표는 표시할 때만 붙인다. */
     val betPointInput: String = "",
@@ -168,6 +209,8 @@ internal data class UserInputState(
     val challengeDate: LocalDate,
     val signature: Signature = Signature.Empty,
     val isSubmitting: Boolean = false,
+    /** 금액 단계 `다음`·제출 직전의 걸 수 있는지 조회 중. 그동안 두 버튼을 잠근다. */
+    val isCheckingEligibility: Boolean = false,
     /** 진입 시 미리 고를 친구. 친구 목록과 대조하기 전까지만 값이 있다. */
     val pendingPreselectedFriendId: Long? = null,
 ) {
@@ -179,29 +222,29 @@ internal data class UserInputState(
             BetType.POINT -> Bet.Point(betPointInput.toLongOrNull() ?: 0L)
         }
 
-    fun canProceedToOath(myPoints: Long?): Boolean =
-        !isSubmitting && isMissionInputValid(myMission, betType, penalty, betPointInput, myPoints)
+    /** 지금 단계의 입력만 본다. 앞 단계 값은 그 단계를 떠날 때 이미 검사했다. */
+    fun canLeaveCurrentStep(myPoints: Long?): Boolean = !isSubmitting && !isCheckingEligibility && when (step) {
+        ChallengeCreateStep.FRIEND_PICK -> selectedFriends.isNotEmpty()
+        ChallengeCreateStep.MISSION -> isMissionValid(myMission)
+        ChallengeCreateStep.BET -> isBetValid(betType, penalty, betPointInput, myPoints)
+        ChallengeCreateStep.DEADLINE -> challengeDate in selectableDates
+        ChallengeCreateStep.OATH -> false
+    }
 }
 
-// 잔액 비교는 입력 검증일 뿐이다. 서버도 같은 검사를 하고, 잔액을 모르면 서버에 맡긴다
-private fun isPointOverBalance(betPointInput: String, myPoints: Long?): Boolean {
+// 입력 단계에서 이미 거절하지만 다음 버튼의 안전장치로 한 번 더 본다. 잔액을 모르면 서버에 맡긴다
+internal fun isPointOverBalance(betPointInput: String, myPoints: Long?): Boolean {
     val amount = betPointInput.toLongOrNull() ?: return false
     return myPoints != null && amount > myPoints
 }
 
-private fun isMissionInputValid(
-    myMission: String,
-    betType: BetType,
-    penalty: String,
-    betPointInput: String,
-    myPoints: Long?,
-): Boolean {
-    val isBetValid = when (betType) {
+private fun isMissionValid(myMission: String): Boolean = myMission.trim().length in 1..MAX_INPUT_LENGTH
+
+private fun isBetValid(betType: BetType, penalty: String, betPointInput: String, myPoints: Long?): Boolean =
+    when (betType) {
         BetType.TEXT -> penalty.trim().length in 1..MAX_INPUT_LENGTH
         BetType.POINT -> (betPointInput.toLongOrNull() ?: 0L) >= 1 && !isPointOverBalance(betPointInput, myPoints)
     }
-    return myMission.trim().length in 1..MAX_INPUT_LENGTH && isBetValid
-}
 
 /** 붙여넣은 쉼표·공백·글자는 버리고 앞자리 0 을 지운다. */
 internal fun sanitizePointInput(value: String): String =
@@ -211,10 +254,15 @@ internal fun sanitizePointInput(value: String): String =
 internal fun selectableDatesFrom(today: LocalDate): ClosedRange<LocalDate> =
     today..today.plus(3, DateTimeUnit.MONTH)
 
-/** 내기 종류 토글. 기본은 텍스트 — 들어오자마자 포인트가 선택돼 있으면 모르고 걸 수 있다. */
+// get() 이 매번 새 List 를 만들면 하단 바 skipping 이 깨져 상수로 고정한다
+private val MAX_REACHED_NOTICES = listOf(
+    CtaNotice("더 고를 수 없어요", CtaNoticeTone.WARNING),
+)
+
+/** 내기 종류 칩. 선언 순서가 칩 순서다. 기본은 포인트지만 금액이 비어 있어 1 이상 넣어야 넘어간다. */
 enum class BetType(val label: String) {
-    TEXT("직접 적기"),
     POINT("포인트 걸기"),
+    TEXT("직접 적기"),
 }
 
 /** 마감 카드 3종. 선택 강조는 선택한 날짜에서 파생한다. */
@@ -224,8 +272,11 @@ enum class DeadlineOption(val label: String) {
     CUSTOM("날짜 선택"),
 }
 
+/** 한 화면에 결정 하나. 진행 바 칸 수가 이 순서와 개수를 따른다. */
 enum class ChallengeCreateStep {
     FRIEND_PICK,
-    MISSION_INPUT,
+    MISSION,
+    BET,
+    DEADLINE,
     OATH,
 }

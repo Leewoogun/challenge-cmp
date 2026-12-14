@@ -27,7 +27,7 @@ import com.lwg.challenge.ui.components.card.ChallengeCardScope
 import kotlinx.datetime.number
 
 /**
- * 카드 첫 줄. 🔥 vs 닉네임 · 날짜 + 오른쪽에 결과 또는 남은 시간.
+ * 카드 첫 줄. 🔥 vs 닉네임 날짜 + 오른쪽에 결과 또는 남은 시간.
  *
  * @param dateText 닉네임 뒤에 붙인다 — pill 옆에 두면 표처럼 읽혀 서술로 읽히지 않는다.
  * @param moreOthersText 3명 이상일 때 닉네임 뒤의 `외 n명`. 닉네임만 줄어들고 이 값은 밀리지 않는다.
@@ -63,8 +63,8 @@ fun ChallengeCardHeader(
                 CaptionText(text = moreOthersText)
             }
             if (dateText != null) {
-                CaptionText(text = "·")
-                CaptionText(text = dateText)
+                // 구분 점 대신 간격으로 가른다 — Row 간격 6 + 2 = 8
+                CaptionText(text = dateText, modifier = Modifier.padding(start = 2.dp))
             }
         }
 

@@ -20,14 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
 /**
- * 잔액이 1인당 금액보다 적을 때 미션 입력·서명·CTA 자리를 대신하는 안내 카드.
+ * 잔액이 1인당 금액보다 적을 때 미션 입력·서명 자리를 대신하는 안내 카드.
  * 보낼 수 없는 입력을 먼저 받으면 서명까지 하고 나서 거부당한다.
  */
 @Composable
@@ -64,18 +63,9 @@ internal fun InsufficientPointsCard(
             VerticalSpacer(12.dp)
 
             Text(
-                text = "포인트가 부족해요",
+                text = "포인트가 부족해 맹세할 수 없어요",
                 style = ChallengeTheme.typography.bold16,
                 color = ChallengeTheme.colorScheme.text.primary,
-            )
-
-            VerticalSpacer(4.dp)
-
-            Text(
-                text = "이 맹세엔 $requiredPointsText 포인트가 필요해요",
-                style = ChallengeTheme.typography.medium12,
-                color = ChallengeTheme.colorScheme.text.secondary,
-                textAlign = TextAlign.Center,
             )
 
             VerticalSpacer(16.dp)
@@ -91,15 +81,6 @@ internal fun InsufficientPointsCard(
                 PointRow(label = "필요한 포인트", value = requiredPointsText, valueColor = ChallengeTheme.colorScheme.text.primary)
                 PointRow(label = "내 포인트", value = myPointsText, valueColor = ChallengeTheme.colorScheme.error)
             }
-
-            VerticalSpacer(12.dp)
-
-            Text(
-                text = "포인트는 챌린지에서 이겨야 늘어나요",
-                style = ChallengeTheme.typography.medium12,
-                color = ChallengeTheme.colorScheme.text.secondary,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }

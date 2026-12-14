@@ -13,7 +13,7 @@ import com.lwg.challenge.designsystem.components.ChallengeBaseTopBar
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
-/** 랭킹 탭 상단바. 부제를 같이 두면 폰트 1.3배에서 56dp 고정 높이가 잘려 부제는 본문([RankingSubtitle])에 둔다. */
+/** 랭킹 탭 상단바. 제목만 둔다. */
 @Composable
 internal fun RankingTopBar(
     modifier: Modifier = Modifier,

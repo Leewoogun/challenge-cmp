@@ -77,7 +77,7 @@ private fun FriendRecordScoreCardPreview() {
                 friendWinsText = data.friendWinsText,
                 friendNickname = data.friend.nickname,
                 isMuted = data.isScoreMuted,
-                subLineText = data.scoreSubLineText,
+                subLineItems = data.scoreSubLineItems,
                 contentDescription = data.scoreContentDescription,
                 onSendChallengeClick = {},
             )

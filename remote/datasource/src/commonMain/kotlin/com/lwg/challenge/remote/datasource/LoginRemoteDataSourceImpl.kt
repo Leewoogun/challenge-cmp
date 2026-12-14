@@ -33,10 +33,8 @@ class LoginRemoteDataSourceImpl(
         onUnsupported: () -> Unit,
     ): Flow<LoginResult> = flow {
         val result = loginApi.testLogin(TestLoginRequest(testUserNo))
-        // 404(서버 설정 off → 라우팅 부재)와 401(서버 격리 설정 T-B1a/T-B1b 배포 전)은 둘 다
-        // "이 서버는 테스트 로그인 미지원" 신호다. onError 로 보내지 않는 이유: HttpError.message 는
-        // Ktor 가 채운 영문 status description("Not Found"/"Unauthorized")이라 스낵바에 그대로
-        // 노출되는데, 서버가 통제할 수 없는 문자열이다.
+        // 404(설정 off → 라우팅 부재)·401(격리 설정 배포 전)은 오류가 아니라 "이 서버는 테스트 로그인 미지원" 신호다
+        // — 401 은 onError 로도 오지 않으므로 여기서 미지원 UI 로 보낸다
         if (result is ApiResult.Failure.HttpError && (result.code == 404 || result.code == 401)) {
             onUnsupported()
             return@flow

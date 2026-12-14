@@ -97,18 +97,18 @@ private fun RelationAction(
             style = IconTextButtonStyle.Filled,
             textStyle = ChallengeTheme.typography.bold14,
             shape = RoundedCornerShape(12.dp),
-            height = 36.dp,
+            minHeight = 48.dp,
             contentPadding = PaddingValues(horizontal = 12.dp),
         )
 
         Relation.REQUEST_SENT -> Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             RelationBadge(text = "요청 보냄", withBorder = false)
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(enabled = enabled, onClick = onClickCancel),
                 contentAlignment = Alignment.Center,
@@ -116,7 +116,7 @@ private fun RelationAction(
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = "요청 취소",
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(16.dp),
                     tint = ChallengeTheme.colorScheme.icon.secondary,
                 )
             }
@@ -130,7 +130,7 @@ private fun RelationAction(
             style = IconTextButtonStyle.Filled,
             textStyle = ChallengeTheme.typography.bold14,
             shape = RoundedCornerShape(12.dp),
-            height = 36.dp,
+            minHeight = 48.dp,
             contentPadding = PaddingValues(horizontal = 12.dp),
         )
 
@@ -150,7 +150,7 @@ private fun RelationAction(
             contentColor = ChallengeTheme.colorScheme.text.primary,
             textStyle = ChallengeTheme.typography.bold14,
             shape = RoundedCornerShape(12.dp),
-            height = 36.dp,
+            minHeight = 48.dp,
             contentPadding = PaddingValues(horizontal = 12.dp),
         )
     }

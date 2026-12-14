@@ -9,8 +9,6 @@ import com.lwg.challenge.camera.rememberCameraCapture
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeTopBar
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
-import com.lwg.challenge.feature.challenge.verify.component.CameraPermissionDialog
-import com.lwg.challenge.feature.challenge.verify.component.ExitConfirmDialog
 import com.lwg.challenge.feature.challenge.verify.contract.VerifyModalEffect
 import com.lwg.challenge.feature.challenge.verify.contract.VerifyUiEffect
 import com.lwg.challenge.feature.challenge.verify.contract.VerifyUiState
@@ -19,6 +17,8 @@ import com.lwg.challenge.feature.challenge.verify.screen.VerifyConfirmScreen
 import com.lwg.challenge.feature.challenge.verify.screen.VerifyDoneScreen
 import com.lwg.challenge.navigation.LocalMainAction
 import com.lwg.challenge.navigation.LocalNavigateAction
+import com.lwg.challenge.ui.components.ConfirmDialog
+import com.lwg.challenge.ui.components.PermissionSettingsDialog
 import com.lwg.challenge.ui.components.PlatformBackHandler
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -121,14 +121,21 @@ private fun VerifyModalContent(
     when (modalEffect) {
         VerifyModalEffect.Hidden -> Unit
 
-        VerifyModalEffect.CameraPermissionSettings -> CameraPermissionDialog(
+        VerifyModalEffect.CameraPermissionSettings -> PermissionSettingsDialog(
+            title = "카메라 권한이 필요해요",
+            message = "설정에서 카메라 권한을 허용해 주세요.",
             onOpenSettings = onOpenSettings,
             onDismiss = onDismiss,
         )
 
-        VerifyModalEffect.ExitConfirm -> ExitConfirmDialog(
-            onConfirmExit = onConfirmExit,
+        VerifyModalEffect.ExitConfirm -> ConfirmDialog(
+            title = "인증을 그만둘까요?",
+            message = "지금 나가면 촬영한 사진이 사라져요.",
+            confirmLabel = "나가기",
+            onConfirm = onConfirmExit,
             onDismiss = onDismiss,
+            dismissLabel = "계속하기",
+            destructive = true,
         )
     }
 }

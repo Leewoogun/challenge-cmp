@@ -9,6 +9,7 @@ import com.lwg.challenge.feature.friends.search.contract.FriendsSearchUiEffect
 import com.lwg.challenge.feature.friends.search.contract.FriendsSearchUiState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -16,11 +17,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -42,6 +43,9 @@ class FriendsSearchViewModel(
 
     private val _requestingUserIds = MutableStateFlow<Set<Long>>(emptySet())
 
+    // 같은 검색어로 다시 검색하려면 distinctUntilChanged 를 지나지 않는 별도 신호가 필요하다.
+    private val _retryCount = MutableStateFlow(0)
+
     private val searchPhase: StateFlow<SearchPhase> =
         _query
             .debounce(SEARCH_DEBOUNCE_MS)
@@ -52,15 +56,7 @@ class FriendsSearchViewModel(
                     _searchResults.update { emptyList() }
                     flowOf(SearchPhase.Idle)
                 } else {
-                    flow {
-                        emit(SearchPhase.Searching)
-                        friendsRepository
-                            .searchUsers(q, onError = ::showMessage)
-                            .collect { list ->
-                                _searchResults.update { list }
-                                emit(SearchPhase.Done)
-                            }
-                    }
+                    _retryCount.flatMapLatest { searchPhaseOf(q) }
                 }
             }
             .stateIn(
@@ -74,6 +70,7 @@ class FriendsSearchViewModel(
             when (phase) {
                 SearchPhase.Idle -> FriendsSearchUiState.Idle
                 SearchPhase.Searching -> FriendsSearchUiState.Searching
+                SearchPhase.Error -> FriendsSearchUiState.Error
                 SearchPhase.Done -> if (results.isEmpty()) {
                     FriendsSearchUiState.Empty
                 } else {
@@ -91,6 +88,11 @@ class FriendsSearchViewModel(
 
     fun search(text: String) {
         _query.update { text }
+    }
+
+    /** 검색 실패 화면의 "다시 시도". 지금 검색어로 다시 검색한다. */
+    fun retrySearch() {
+        _retryCount.update { it + 1 }
     }
 
     fun clickAction(item: UserSearchResult) {
@@ -135,6 +137,16 @@ class FriendsSearchViewModel(
         }
     }
 
+    private fun searchPhaseOf(query: String): Flow<SearchPhase> = channelFlow {
+        send(SearchPhase.Searching)
+        friendsRepository
+            .searchUsers(query, onError = { trySend(SearchPhase.Error) })
+            .collect { list ->
+                _searchResults.update { list }
+                send(SearchPhase.Done)
+            }
+    }
+
     /** 응답이 올 때까지 그 행만 잠근다. 같은 행의 중복 요청도 여기서 막힌다. */
     private fun mutateRow(item: UserSearchResult, request: suspend () -> Unit) {
         if (item.userId in _requestingUserIds.value) return
@@ -156,7 +168,7 @@ class FriendsSearchViewModel(
         }
     }
 
-    private enum class SearchPhase { Idle, Searching, Done }
+    private enum class SearchPhase { Idle, Searching, Done, Error }
 
     companion object {
         internal const val SEARCH_DEBOUNCE_MS: Long = 300L

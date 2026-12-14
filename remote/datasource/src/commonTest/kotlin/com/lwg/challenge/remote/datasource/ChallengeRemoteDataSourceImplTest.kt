@@ -1,6 +1,7 @@
 package com.lwg.challenge.remote.datasource
 
 import com.lwg.challenge.domain.model.challenge.Bet
+import com.lwg.challenge.domain.model.challenge.BetEligibility
 import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
@@ -13,10 +14,14 @@ import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
 import com.lwg.challenge.remote.api.ChallengeApi
+import com.lwg.challenge.remote.api.createChallengeApi
 import com.lwg.challenge.remote.mapper.SignatureCodec
 import com.lwg.challenge.remote.model.challenge.AcceptChallengeBody
 import com.lwg.challenge.remote.model.challenge.AcceptChallengeData
 import com.lwg.challenge.remote.model.challenge.AcceptChallengeResponse
+import com.lwg.challenge.remote.model.challenge.BetEligibilityData
+import com.lwg.challenge.remote.model.challenge.BetEligibilityItemDto
+import com.lwg.challenge.remote.model.challenge.BetEligibilityResponse
 import com.lwg.challenge.remote.model.challenge.BetTypeDto
 import com.lwg.challenge.remote.model.challenge.CancelChallengeData
 import com.lwg.challenge.remote.model.challenge.CancelChallengeResponse
@@ -49,6 +54,17 @@ import com.lwg.challenge.remote.model.challenge.WaitingChallengesData
 import com.lwg.challenge.remote.model.challenge.WaitingChallengesResponse
 import com.lwg.challenge.remote.network.di.KtorfitModule
 import com.lwg.challenge.remote.network.util.ApiResult
+import com.lwg.challenge.remote.network.util.ApiResultConverterFactory
+import de.jensklingenberg.ktorfit.Ktorfit
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.HttpRequestData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -179,6 +195,113 @@ class ChallengeRemoteDataSourceImplTest {
     ) = ApiResult.Success(
         ChallengeHistoryResponse(ChallengeHistoryListData(firstArchivedMonth, histories)),
     )
+
+    private val eligibilitySuccess = ApiResult.Success(
+        BetEligibilityResponse(
+            BetEligibilityData(
+                betPoint = 10_000,
+                items = listOf(
+                    BetEligibilityItemDto(userId = 15, canBet = false),
+                    BetEligibilityItemDto(userId = 12, canBet = true),
+                ),
+            ),
+        ),
+    )
+
+    @Test
+    fun `getBetEligibility 성공 - 도메인으로 매핑돼 1회 emit`() = runTest {
+        val api = FakeChallengeApi(eligibilityResult = eligibilitySuccess)
+        val dataSource = ChallengeRemoteDataSourceImpl(api)
+
+        val errors = mutableListOf<String>()
+        val emitted = dataSource.getBetEligibility(10_000, listOf(15, 12), onError = { errors += it }).toList()
+
+        assertEquals(
+            listOf(
+                BetEligibility(
+                    betPoint = 10_000,
+                    items = listOf(
+                        BetEligibility.Item(userId = 15, canBet = false),
+                        BetEligibility.Item(userId = 12, canBet = true),
+                    ),
+                ),
+            ),
+            emitted,
+        )
+        assertEquals(emptyList(), errors)
+    }
+
+    @Test
+    fun `getBetEligibility - userIds 는 요청 순서대로 쉼표로 이어 API 에 전달된다`() = runTest {
+        val api = FakeChallengeApi(eligibilityResult = eligibilitySuccess)
+
+        ChallengeRemoteDataSourceImpl(api).getBetEligibility(10_000, listOf(15, 12), onError = {}).toList()
+
+        assertEquals(10_000L to "15,12", api.capturedEligibilityQuery)
+    }
+
+    @Test
+    fun `getBetEligibility code 700 - 서버 message 로 onError 1회 · emit 0건`() = runTest {
+        val api = FakeChallengeApi(
+            eligibilityResult = ApiResult.Failure.CustomError(code = 700, message = "친구에게만 챌린지를 걸 수 있어요"),
+        )
+
+        val errors = mutableListOf<String>()
+        val emitted = ChallengeRemoteDataSourceImpl(api)
+            .getBetEligibility(10_000, listOf(12), onError = { errors += it })
+            .toList()
+
+        assertEquals(emptyList<BetEligibility>(), emitted)
+        assertEquals(listOf("친구에게만 챌린지를 걸 수 있어요"), errors)
+    }
+
+    @Test
+    fun `getBetEligibility 네트워크 실패 - 공통 문구로 onError 1회 · emit 0건`() = runTest {
+        val api = FakeChallengeApi(eligibilityResult = ApiResult.Failure.NetworkError(message = "timeout"))
+
+        val errors = mutableListOf<String>()
+        val emitted = ChallengeRemoteDataSourceImpl(api)
+            .getBetEligibility(10_000, listOf(12), onError = { errors += it })
+            .toList()
+
+        assertEquals(emptyList<BetEligibility>(), emitted)
+        assertEquals(listOf("네트워크 오류가 발생하였습니다. 네트워크를 확인하여 주세요."), errors)
+    }
+
+    /** Ktorfit 이 쉼표를 `%2C` 로 바꾸거나 반복형으로 펼치지 않는지 실제 요청 URL 로 고정한다. */
+    @Test
+    fun `getBetEligibility 실요청 - userIds 는 쉼표로 이어 인코딩 없이 나간다`() = runTest {
+        val requests = mutableListOf<HttpRequestData>()
+        val wire =
+            """{"error":false,"code":200,"message":"","data":{"betPoint":10000,"items":[{"userId":12,"canBet":true},{"userId":15,"canBet":false}]}}"""
+        val client = HttpClient(
+            MockEngine { request ->
+                requests.add(request)
+                respond(
+                    content = wire,
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                )
+            },
+        ) {
+            install(ContentNegotiation) { json(KtorfitModule().provideJson()) }
+        }
+        val api = Ktorfit.Builder()
+            .httpClient(client)
+            .baseUrl("http://localhost:8080/")
+            .converterFactories(ApiResultConverterFactory())
+            .build()
+            .createChallengeApi()
+
+        val emitted = ChallengeRemoteDataSourceImpl(api)
+            .getBetEligibility(10_000, listOf(12, 15), onError = {})
+            .toList()
+
+        val url = requests.single().url
+        assertEquals("/api/v1/challenges/bet-eligibility", url.encodedPath)
+        assertEquals("betPoint=10000&userIds=12,15", url.encodedQuery)
+        assertEquals(listOf(true, false), emitted.single().items.map { it.canBet })
+    }
 
     @Test
     fun `getReceivedChallenges 성공 - DTO 가 도메인으로 매핑돼 1회 emit`() = runTest {
@@ -649,7 +772,11 @@ private class FakeChallengeApi(
     private val rejectResult: ApiResult<RejectChallengeResponse> = ApiResult.Success(RejectChallengeResponse()),
     private val forfeitResult: ApiResult<ForfeitChallengeResponse> = ApiResult.Success(ForfeitChallengeResponse()),
     private val cancelResult: ApiResult<CancelChallengeResponse> = ApiResult.Success(CancelChallengeResponse()),
+    private val eligibilityResult: ApiResult<BetEligibilityResponse> = ApiResult.Success(BetEligibilityResponse()),
 ) : ChallengeApi {
+
+    var capturedEligibilityQuery: Pair<Long, String>? = null
+        private set
 
     var getReceivedCallCount = 0
         private set
@@ -682,6 +809,11 @@ private class FakeChallengeApi(
     override suspend fun getReceivedChallenges(): ApiResult<ReceivedChallengesResponse> {
         getReceivedCallCount++
         return receivedResult
+    }
+
+    override suspend fun getBetEligibility(betPoint: Long, userIds: String): ApiResult<BetEligibilityResponse> {
+        capturedEligibilityQuery = betPoint to userIds
+        return eligibilityResult
     }
 
     override suspend fun getChallengeDetail(challengeId: Long): ApiResult<ChallengeDetailResponse> {

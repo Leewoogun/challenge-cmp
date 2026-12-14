@@ -10,8 +10,6 @@ import com.lwg.challenge.ui.components.RESULT_WIN_TEXT
 import com.lwg.challenge.utils.datetime.toRelativeKoreanString
 import kotlinx.datetime.LocalDateTime
 
-internal const val DEADLINE_REMAINING_PREFIX = "남은 시간: "
-
 internal const val DEADLINE_AWAITING_JUDGEMENT_TEXT = "판정 대기 중"
 
 enum class HeadlineTone {
@@ -32,26 +30,43 @@ enum class HeadlineTone {
     DRAW,
 }
 
+/**
+ * @property isDeadlinePassed 헤드라인 문구와 같은 시각으로 잰 값이라 "판정 대기 중" 과 버튼 노출이 어긋나지 않는다.
+ * @property remainingText 마감 전에만 non-null. 결과가 먼저 나온 그룹 기권자도 진행 중 히어로엔 남은 시간을 보여 준다.
+ */
 @Immutable
-data class HeadlineDisplay(val text: String, val tone: HeadlineTone)
+data class HeadlineDisplay(
+    val text: String,
+    val tone: HeadlineTone,
+    val isDeadlinePassed: Boolean = false,
+    val remainingText: String? = null,
+)
 
 internal fun headlineDisplay(
     result: ChallengeOutcome?,
     deadline: LocalDateTime,
     now: LocalDateTime,
     isGroupLayout: Boolean,
-): HeadlineDisplay = when {
-    result != null -> result.toHeadline(isGroupLayout)
+): HeadlineDisplay {
+    // 서버 인증 거부 경계(`!now.isBefore(deadline)`)와 같은 비교 — 마감 시각 정각부터 지난 것으로 본다
+    val isDeadlinePassed = deadline <= now
+    val remainingText = if (isDeadlinePassed) null else deadline.toRelativeKoreanString(now)
+    return when {
+        result != null -> result.toHeadline(isGroupLayout)
+            .copy(isDeadlinePassed = isDeadlinePassed, remainingText = remainingText)
 
-    deadline <= now -> HeadlineDisplay(
-        text = DEADLINE_AWAITING_JUDGEMENT_TEXT,
-        tone = HeadlineTone.NEUTRAL,
-    )
+        remainingText == null -> HeadlineDisplay(
+            text = DEADLINE_AWAITING_JUDGEMENT_TEXT,
+            tone = HeadlineTone.NEUTRAL,
+            isDeadlinePassed = true,
+        )
 
-    else -> HeadlineDisplay(
-        text = DEADLINE_REMAINING_PREFIX + deadline.toRelativeKoreanString(now),
-        tone = HeadlineTone.URGENT,
-    )
+        else -> HeadlineDisplay(
+            text = remainingText,
+            tone = HeadlineTone.URGENT,
+            remainingText = remainingText,
+        )
+    }
 }
 
 private fun ChallengeOutcome.toHeadline(isGroupLayout: Boolean): HeadlineDisplay = when (this) {

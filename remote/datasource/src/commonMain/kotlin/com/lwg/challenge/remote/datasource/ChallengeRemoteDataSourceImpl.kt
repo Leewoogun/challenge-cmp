@@ -1,6 +1,7 @@
 package com.lwg.challenge.remote.datasource
 
 import com.lwg.challenge.data.datasource.remote.ChallengeRemoteDataSource
+import com.lwg.challenge.domain.model.challenge.BetEligibility
 import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
@@ -9,6 +10,7 @@ import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.remote.api.ChallengeApi
 import com.lwg.challenge.remote.mapper.SignatureCodec
+import com.lwg.challenge.remote.mapper.toBetEligibility
 import com.lwg.challenge.remote.mapper.toBody
 import com.lwg.challenge.remote.mapper.toChallengeArchive
 import com.lwg.challenge.remote.mapper.toChallengeDetail
@@ -70,6 +72,16 @@ class ChallengeRemoteDataSourceImpl(
     ) {
         challengeApi.createChallenge(input.toBody())
             .suspendOnSuccess { onSuccess(response.data.challengeId) }
+            .suspendOnFailureWithErrorHandling(onError)
+    }
+
+    override fun getBetEligibility(
+        betPoint: Long,
+        userIds: List<Long>,
+        onError: (String) -> Unit,
+    ): Flow<BetEligibility> = flow {
+        challengeApi.getBetEligibility(betPoint, userIds.joinToString(","))
+            .suspendOnSuccess { this@flow.emit(response.toBetEligibility()) }
             .suspendOnFailureWithErrorHandling(onError)
     }
 

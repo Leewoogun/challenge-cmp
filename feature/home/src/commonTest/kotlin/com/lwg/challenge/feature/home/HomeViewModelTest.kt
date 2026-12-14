@@ -18,13 +18,16 @@ import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
 import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.user.UserInfo
+import com.lwg.challenge.domain.repository.ChallengeRepository
 import com.lwg.challenge.domain.usecase.GetHomeDataUseCase
+import com.lwg.challenge.feature.home.contract.HomeModalEffect
 import com.lwg.challenge.feature.home.contract.HomeUiEffect
 import com.lwg.challenge.feature.home.contract.HomeUiState
 import com.lwg.challenge.ui.components.card.component.MemberAvatarDot
 import com.lwg.challenge.utils.datetime.KST
 import com.lwg.challenge.utils.datetime.nowKst
 import com.lwg.challenge.utils.isDebug
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -242,7 +245,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `record 가 실패하면 uiState 는 Loading 유지 + ShowMessage 발행`() = runTest {
+    fun `기록 조회가 처음 실패하면 Error 로 전이하고 스낵바는 내지 않는다`() = runTest {
         fakeRecord.error = "전적 조회 실패"
         fakeChallenges.challenges = emptyList()
 
@@ -250,29 +253,103 @@ class HomeViewModelTest {
 
         viewModel.uiEffect.test {
             subscribeUiState(viewModel)
-            val effect = awaitItem()
-            assertIs<HomeUiEffect.ShowMessage>(effect)
-            assertEquals("전적 조회 실패", effect.message)
-            cancelAndIgnoreRemainingEvents()
+            expectNoEvents()
         }
-        assertIs<HomeUiState.Loading>(viewModel.uiState.value)
+        assertIs<HomeUiState.Error>(viewModel.uiState.value)
     }
 
     @Test
-    fun `challenges 가 실패하면 uiState 는 Loading 유지 + ShowMessage 발행`() = runTest {
+    fun `진행 중 조회가 처음 실패해도 Error 로 전이한다`() = runTest {
         fakeRecord.record = UserRecord.Empty
         fakeChallenges.error = "챌린지 조회 실패"
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+
+        assertIs<HomeUiState.Error>(viewModel.uiState.value)
+    }
+
+    /** 실패 개수만큼 스낵바가 쌓이지 않게 Error 화면 하나로 갈음한다. */
+    @Test
+    fun `첫 조회에서 여러 곳이 함께 실패해도 스낵바 없이 Error 만 보인다`() = runTest {
+        fakeRecord.error = "전적 조회 실패"
+        fakeChallenges.error = "챌린지 조회 실패"
+        fakeChallengeRepo.error = "받은 도전장 조회 실패"
+        fakeNotification.error = "알림 개수 조회 실패"
 
         val viewModel = createViewModel()
 
         viewModel.uiEffect.test {
             subscribeUiState(viewModel)
-            val effect = awaitItem()
-            assertIs<HomeUiEffect.ShowMessage>(effect)
-            assertEquals("챌린지 조회 실패", effect.message)
+            expectNoEvents()
+        }
+        assertIs<HomeUiState.Error>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun `Error 에서는 FAB 를 숨기고 Data 에서는 보인다`() = runTest {
+        fakeRecord.error = "전적 조회 실패"
+        fakeChallenges.challenges = emptyList()
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        assertFalse(viewModel.uiState.value.isFabVisible)
+
+        fakeRecord.error = null
+        fakeRecord.record = UserRecord.Empty
+        viewModel.retry()
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.isFabVisible)
+    }
+
+    @Test
+    fun `Error 에서 다시 시도하면 Loading 을 거쳐 Data 가 된다`() = runTest {
+        fakeRecord.error = "전적 조회 실패"
+        fakeChallenges.challenges = emptyList()
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        assertIs<HomeUiState.Error>(viewModel.uiState.value)
+
+        fakeRecord.error = null
+        fakeRecord.record = UserRecord(win = 7, lose = 3, draw = 2, currentStreak = 3)
+        val gate = CompletableDeferred<Unit>()
+        fakeRecord.gate = gate
+        viewModel.retry()
+        runCurrent()
+
+        assertIs<HomeUiState.Loading>(viewModel.uiState.value)
+        assertEquals(2, fakeRecord.callCount)
+
+        gate.complete(Unit)
+        runCurrent()
+
+        val state = assertIs<HomeUiState.Data>(viewModel.uiState.value)
+        assertEquals(7, state.record.win)
+    }
+
+    @Test
+    fun `Data 가 보인 뒤 재조회가 실패하면 화면을 유지하고 스낵바를 낸다`() = runTest {
+        fakeRecord.record = UserRecord(win = 7, lose = 3, draw = 2, currentStreak = 3)
+        fakeChallenges.challenges = emptyList()
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        assertIs<HomeUiState.Data>(viewModel.uiState.value)
+
+        fakeRecord.record = null
+        fakeRecord.error = "전적 조회 실패"
+
+        viewModel.uiEffect.test {
+            viewModel.uiState.restart()
+            runCurrent()
+            val effect = assertIs<HomeUiEffect.ShowMessage>(awaitItem())
+            assertEquals("전적 조회 실패", effect.message)
             cancelAndIgnoreRemainingEvents()
         }
-        assertIs<HomeUiState.Loading>(viewModel.uiState.value)
+        val state = assertIs<HomeUiState.Data>(viewModel.uiState.value)
+        assertEquals(7, state.record.win)
     }
 
     @Test
@@ -506,7 +583,76 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `rejectChallenge 성공 시 해당 id 로 요청하고 목록을 재조회한다`() = runTest {
+    fun `거절을 누르면 확인 다이얼로그만 띄우고 요청은 보내지 않는다`() = runTest {
+        fakeRecord.record = UserRecord.Empty
+        fakeChallenges.challenges = emptyList()
+        fakeChallengeRepo.challenges = listOf(receivedChallenge(challengeId = 87L))
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        val item = (viewModel.uiState.value as HomeUiState.Data).receivedChallenges.first()
+
+        viewModel.requestReject(item)
+
+        val modal = assertIs<HomeModalEffect.RejectConfirm>(viewModel.modalEffect.value)
+        assertEquals(item, modal.challenge)
+        assertEquals(0, fakeChallengeRepo.rejectCallCount)
+    }
+
+    @Test
+    fun `거절 확인을 취소하면 다이얼로그만 내리고 요청은 보내지 않는다`() = runTest {
+        fakeRecord.record = UserRecord.Empty
+        fakeChallenges.challenges = emptyList()
+        fakeChallengeRepo.challenges = listOf(receivedChallenge(challengeId = 87L))
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        val item = (viewModel.uiState.value as HomeUiState.Data).receivedChallenges.first()
+
+        viewModel.requestReject(item)
+        viewModel.dismiss()
+
+        assertEquals(HomeModalEffect.Hidden, viewModel.modalEffect.value)
+        assertEquals(0, fakeChallengeRepo.rejectCallCount)
+    }
+
+    @Test
+    fun `거절 다이얼로그는 1대1 이면 신청자를 그룹이면 null 을 넘긴다`() {
+        val oneOnOne = HomeModalEffect.RejectConfirm(receivedChallenge(challengeId = 1L, nickname = "민수"))
+        val group = HomeModalEffect.RejectConfirm(receivedChallenge(challengeId = 2L, participantCount = 3))
+
+        assertEquals("민수", oneOnOne.counterpartNickname)
+        assertNull(group.counterpartNickname)
+    }
+
+    @Test
+    fun `거절 요청 중에는 다이얼로그를 연 채 로딩으로 두고 끝나면 닫는다`() = runTest {
+        fakeRecord.record = UserRecord.Empty
+        fakeChallenges.challenges = emptyList()
+        fakeChallengeRepo.challenges = listOf(receivedChallenge(challengeId = 86L))
+        val gatedRepo = GatedRejectRepository(fakeChallengeRepo)
+
+        val viewModel = HomeViewModel(
+            GetHomeDataUseCase(fakeRecord, fakeChallenges, fakeUserInfo, gatedRepo, fakeNotification),
+            gatedRepo,
+        )
+        subscribeUiState(viewModel)
+        val item = (viewModel.uiState.value as HomeUiState.Data).receivedChallenges.first()
+
+        viewModel.requestReject(item)
+        viewModel.confirmReject(item)
+        viewModel.dismiss()
+
+        assertEquals(HomeModalEffect.RejectConfirm(item, isLoading = true), viewModel.modalEffect.value)
+
+        gatedRepo.result.complete(null)
+        advanceUntilIdle()
+
+        assertEquals(HomeModalEffect.Hidden, viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `거절을 확인하면 해당 id 로 요청하고 성공 스낵바를 낸 뒤 목록을 재조회한다`() = runTest {
         fakeRecord.record = UserRecord.Empty
         fakeChallenges.challenges = emptyList()
         fakeChallengeRepo.challenges = listOf(receivedChallenge(challengeId = 88L))
@@ -516,16 +662,24 @@ class HomeViewModelTest {
         val item = (viewModel.uiState.value as HomeUiState.Data).receivedChallenges.first()
         val callCountBeforeReject = fakeChallengeRepo.callCount
 
-        viewModel.rejectChallenge(item)
+        viewModel.uiEffect.test {
+            viewModel.requestReject(item)
+            viewModel.confirmReject(item)
+
+            val effect = assertIs<HomeUiEffect.ShowMessage>(awaitItem())
+            assertEquals("도전장을 거절했어요", effect.message)
+            cancelAndIgnoreRemainingEvents()
+        }
         advanceUntilIdle()
 
+        assertEquals(HomeModalEffect.Hidden, viewModel.modalEffect.value)
         assertEquals(1, fakeChallengeRepo.rejectCallCount)
         assertEquals(88L, fakeChallengeRepo.lastRejectedId)
         assertEquals(callCountBeforeReject + 1, fakeChallengeRepo.callCount)
     }
 
     @Test
-    fun `rejectChallenge 실패 시 ShowMessage 를 발행하고 재조회한다`() = runTest {
+    fun `거절 확인 뒤 요청이 실패하면 서버 문구를 띄우고 재조회한다`() = runTest {
         fakeRecord.record = UserRecord.Empty
         fakeChallenges.challenges = emptyList()
         fakeChallengeRepo.challenges = listOf(receivedChallenge(challengeId = 89L))
@@ -537,14 +691,15 @@ class HomeViewModelTest {
         val callCountBeforeReject = fakeChallengeRepo.callCount
 
         viewModel.uiEffect.test {
-            viewModel.rejectChallenge(item)
-            val effect = awaitItem()
-            assertIs<HomeUiEffect.ShowMessage>(effect)
+            viewModel.requestReject(item)
+            viewModel.confirmReject(item)
+            val effect = assertIs<HomeUiEffect.ShowMessage>(awaitItem())
             assertEquals("이미 응답한 도전장이에요", effect.message)
             cancelAndIgnoreRemainingEvents()
         }
         advanceUntilIdle()
 
+        assertEquals(HomeModalEffect.Hidden, viewModel.modalEffect.value)
         assertEquals(callCountBeforeReject + 1, fakeChallengeRepo.callCount)
     }
 
@@ -730,7 +885,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `대기 카드 제목 - 내가 수락한 그룹은 신청자의 도전장과 전체 인원`() = runTest {
+    fun `대기 카드 제목 - 내가 수락한 그룹은 신청자의 도전장이고 인원은 붙이지 않는다`() = runTest {
         val challenge = waitingChallenge(
             sentByMe = false,
             members = listOf(
@@ -740,7 +895,7 @@ class HomeViewModelTest {
         )
         val (_, state) = dataWith(waiting = listOf(challenge))
 
-        assertEquals("지연의 도전장 · 3명", state.waitingTitleOf(challenge))
+        assertEquals("지연의 도전장", state.waitingTitleOf(challenge))
     }
 
     @Test
@@ -752,7 +907,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `대기 카드 요약 - 3명 이상은 나를 더한 서명 수와 거절 수`() = runTest {
+    fun `대기 카드 요약 - 3명 이상은 나를 더한 서명 수이고 거절 수는 꼬리 표식으로 뺀다`() = runTest {
         val challenge = waitingChallenge(
             members = listOf(
                 member("민수", ParticipantResponse.SIGNED),
@@ -763,7 +918,8 @@ class HomeViewModelTest {
         )
         val (_, state) = dataWith(waiting = listOf(challenge))
 
-        assertEquals("3/5명 서명 · 1명 거절", state.waitingSummaryOf(challenge))
+        assertEquals("3/5명 서명", state.waitingSummaryOf(challenge))
+        assertEquals("거절 1", state.waitingRejectedTagOf(challenge))
     }
 
     @Test
@@ -778,6 +934,7 @@ class HomeViewModelTest {
         val (_, state) = dataWith(waiting = listOf(challenge))
 
         assertEquals("2/3명 서명", state.waitingSummaryOf(challenge))
+        assertNull(state.waitingRejectedTagOf(challenge))
     }
 
     // 신청자가 아닌데 canStartNow=true 인 조합은 서버가 주지 않는다. 앱이 sentByMe 로 다시 거르지 않는지 고정한다.
@@ -823,18 +980,18 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `받은 도전장 요약 - 다른 초대자가 2명까지면 이름으로 말한다`() = runTest {
+    fun `받은 도전장 요약 - 다른 초대자가 2명까지면 대기자 이름으로 말한다`() = runTest {
         val challenge = receivedChallenge(
             participantCount = 4,
             members = listOf(member("지연", ParticipantResponse.WAITING), member("민수", ParticipantResponse.SIGNED)),
         )
         val (_, state) = dataWith(received = listOf(challenge))
 
-        assertEquals("민수 수락 · 지연 대기", state.responseSummaryOf(challenge))
+        assertEquals("지연 응답 대기", state.responseSummaryOf(challenge))
     }
 
     @Test
-    fun `받은 도전장 요약 - 다른 초대자가 3명 이상이면 수로 센다`() = runTest {
+    fun `받은 도전장 요약 - 다른 초대자가 3명 이상이면 대기자 수로 센다`() = runTest {
         val challenge = receivedChallenge(
             participantCount = 5,
             members = listOf(
@@ -845,7 +1002,18 @@ class HomeViewModelTest {
         )
         val (_, state) = dataWith(received = listOf(challenge))
 
-        assertEquals("2명 수락 · 1명 대기", state.responseSummaryOf(challenge))
+        assertEquals("1명 응답 대기", state.responseSummaryOf(challenge))
+    }
+
+    @Test
+    fun `받은 도전장 요약 - 대기자가 없으면 모두 수락했다고 말한다`() = runTest {
+        val challenge = receivedChallenge(
+            participantCount = 4,
+            members = listOf(member("지연", ParticipantResponse.SIGNED), member("민수", ParticipantResponse.SIGNED)),
+        )
+        val (_, state) = dataWith(received = listOf(challenge))
+
+        assertEquals("모두 수락했어요", state.responseSummaryOf(challenge))
     }
 
     @Test
@@ -857,7 +1025,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `그룹 거절도 확인 없이 바로 요청한다`() = runTest {
+    fun `그룹 거절도 1대1 과 같은 확인을 거친 뒤 요청한다`() = runTest {
         val challenge = receivedChallenge(
             challengeId = 80L,
             participantCount = 4,
@@ -865,7 +1033,11 @@ class HomeViewModelTest {
         )
         val (viewModel, _) = dataWith(received = listOf(challenge))
 
-        viewModel.rejectChallenge(challenge)
+        viewModel.requestReject(challenge)
+        assertIs<HomeModalEffect.RejectConfirm>(viewModel.modalEffect.value)
+        assertEquals(0, fakeChallengeRepo.rejectCallCount)
+
+        viewModel.confirmReject(challenge)
         advanceUntilIdle()
 
         assertEquals(1, fakeChallengeRepo.rejectCallCount)
@@ -892,6 +1064,23 @@ class HomeViewModelTest {
 
         assertTrue(cardInfo.showsOthersStack)
         assertEquals("외 3명", cardInfo.moreOthersText)
-        assertEquals("3명 중 2명 인증 · 기권 1", cardInfo.othersVerificationSummaryText)
+        assertEquals("3명 중 2명 인증", cardInfo.othersVerificationSummaryText)
+        assertEquals("기권 1", cardInfo.othersForfeitedTagText)
+    }
+}
+
+/** 거절 결과를 [result] 가 채워질 때까지 붙잡아 진행 중 상태를 본다. null 이면 성공, 아니면 그 문구로 실패. */
+private class GatedRejectRepository(
+    private val delegate: FakeChallengeRepository,
+) : ChallengeRepository by delegate {
+
+    val result = CompletableDeferred<String?>()
+
+    override suspend fun rejectChallenge(
+        challengeId: Long,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        result.await().let { if (it == null) onSuccess() else onError(it) }
     }
 }

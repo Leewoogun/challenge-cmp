@@ -5,7 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
-import com.lwg.challenge.designsystem.components.ChallengeTopBar
+import com.lwg.challenge.designsystem.components.ChallengeTabTopBar
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.ThemeMode
 import com.lwg.challenge.feature.mypage.mypage.contract.MyPageModalEffect
@@ -40,6 +40,7 @@ fun MyPageRoute(
         onLogoutClick = mainAction::logout,
         onWithdrawClick = viewModel::requestWithdraw,
         onThemeModeSelected = viewModel::selectThemeMode,
+        onRetryProfileClick = viewModel::retryProfile,
     )
 
     MyPageModalContent(
@@ -65,15 +66,11 @@ private fun MyPageContent(
     onLogoutClick: () -> Unit,
     onWithdrawClick: () -> Unit,
     onThemeModeSelected: (ThemeMode) -> Unit,
+    onRetryProfileClick: () -> Unit,
 ) {
     ChallengeScaffold(
         statusBarColor = ChallengeTheme.colorScheme.background.card,
-        topBar = {
-            ChallengeTopBar(
-                title = "마이페이지",
-                titleStyle = ChallengeTheme.typography.bold20,
-            )
-        },
+        topBar = { ChallengeTabTopBar(title = "마이페이지") },
     ) {
         when (uiState) {
             is MyPageUiState.Loading -> MyPageLoadingScreen()
@@ -84,6 +81,7 @@ private fun MyPageContent(
                 onLogoutClick = onLogoutClick,
                 onWithdrawClick = onWithdrawClick,
                 onThemeModeSelected = onThemeModeSelected,
+                onRetryProfileClick = onRetryProfileClick,
             )
         }
     }

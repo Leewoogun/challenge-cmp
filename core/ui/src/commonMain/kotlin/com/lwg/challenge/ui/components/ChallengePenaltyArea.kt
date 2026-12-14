@@ -24,12 +24,16 @@ import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
-/** @param trailing 오른쪽 끝 값(보관함·홈 결과 카드의 `받은 포인트 +n`). 왼쪽 문구는 1줄 말줄임 */
+/**
+ * @param trailing 오른쪽 끝 값(보관함·홈 결과 카드의 `받은 포인트 +n`). 왼쪽 문구는 1줄 말줄임
+ * @param caption [text] 아래 보조 줄(그룹 결과의 `지연·현우 → 나·민수`). 있으면 [text] 를 굵게 올린다
+ */
 @Composable
 fun ChallengePenaltyArea(
     text: String,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
+    caption: String? = null,
 ) {
     val primary = ChallengeTheme.colorScheme.point
     Row(
@@ -52,14 +56,25 @@ fun ChallengePenaltyArea(
             modifier = Modifier.size(14.dp),
             tint = primary,
         )
-        Text(
-            text = text,
-            style = ChallengeTheme.typography.medium12,
-            color = primary,
-            maxLines = if (trailing != null) 1 else Int.MAX_VALUE,
-            overflow = TextOverflow.Ellipsis,
+        Column(
             modifier = if (trailing != null) Modifier.weight(1f) else Modifier,
-        )
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = text,
+                style = if (caption != null) ChallengeTheme.typography.bold12 else ChallengeTheme.typography.medium12,
+                color = primary,
+                maxLines = if (trailing != null) 1 else Int.MAX_VALUE,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (caption != null) {
+                Text(
+                    text = caption,
+                    style = ChallengeTheme.typography.medium12,
+                    color = ChallengeTheme.colorScheme.text.secondary,
+                )
+            }
+        }
         trailing?.invoke()
     }
 }
@@ -100,6 +115,20 @@ private fun BetStripPayoutPreview() {
         ) {
             ChallengePenaltyArea(text = "내기: 10,000 포인트", trailing = { PayoutTrailing(payout = 20_000) })
             ChallengePenaltyArea(text = "내기: 10,000 포인트", trailing = { PayoutTrailing(payout = 0) })
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun BetStripCaptionPreview() {
+    ChallengeTheme {
+        Box(
+            modifier = Modifier
+                .background(ChallengeTheme.colorScheme.background.screen)
+                .padding(24.dp),
+        ) {
+            ChallengePenaltyArea(text = "치킨 사기", caption = "지연·현우 → 나·민수")
         }
     }
 }

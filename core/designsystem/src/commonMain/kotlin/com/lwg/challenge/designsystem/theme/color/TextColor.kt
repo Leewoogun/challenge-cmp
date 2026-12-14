@@ -8,8 +8,8 @@ import androidx.compose.ui.graphics.Color
  *
  * @property primary 본문
  * @property secondary 보조 · 캡션
- * @property point 브랜드 오렌지 강조 글씨
- * @property onPoint 오렌지 배경 위 글씨 (라벨 등)
+ * @property point 브랜드 주홍 강조 글씨
+ * @property onPoint 주홍 배경 위 글씨 (라벨 등)
  */
 @Immutable
 data class TextColor(

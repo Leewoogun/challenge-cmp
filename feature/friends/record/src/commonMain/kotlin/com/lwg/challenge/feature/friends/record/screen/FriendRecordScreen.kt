@@ -53,7 +53,7 @@ internal fun FriendRecordScreen(
                     friendWinsText = uiState.friendWinsText,
                     friendNickname = uiState.friend.nickname,
                     isMuted = uiState.isScoreMuted,
-                    subLineText = uiState.scoreSubLineText,
+                    subLineItems = uiState.scoreSubLineItems,
                     contentDescription = uiState.scoreContentDescription,
                     onSendChallengeClick = onSendChallengeClick,
                 )

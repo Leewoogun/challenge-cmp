@@ -41,7 +41,7 @@ private const val MY_NAME = "나"
  *
  * @param participants 줄로 그릴 사람만, 그릴 순서대로. 거절자·작성 중인 나를 거르는 건 호출부 몫
  * @param showChallengerCrown 신청자 이름 옆 왕관. 2명이면 누가 걸었는지 이미 분명해 끈다
- * @param rejectedNicknames 명단 아래 `{이름·이름} 거절 — 이 맹세에서 빠졌어요` 한 줄로 묶이는 사람, 표시 순서대로
+ * @param rejectedNicknames 명단 아래 `{이름·이름} 거절` 한 줄로 묶이는 사람, 표시 순서대로
  */
 @Composable
 fun SignerList(
@@ -78,7 +78,7 @@ fun SignerList(
             VerticalSpacer(8.dp)
 
             Text(
-                text = "${rejectedNicknames.joinToString("·")} 거절 — 이 맹세에서 빠졌어요",
+                text = "${rejectedNicknames.joinToString("·")} 거절",
                 style = ChallengeTheme.typography.medium12,
                 color = ChallengeTheme.colorScheme.text.secondary,
             )

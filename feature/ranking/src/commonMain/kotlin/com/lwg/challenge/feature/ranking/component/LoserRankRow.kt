@@ -23,6 +23,7 @@ import com.lwg.challenge.feature.ranking.PreviewLoserRankingEntries
 import com.lwg.challenge.feature.ranking.contract.displayName
 import com.lwg.challenge.feature.ranking.contract.isTopThree
 import com.lwg.challenge.feature.ranking.contract.listCaption
+import com.lwg.challenge.feature.ranking.contract.listLossesText
 import com.lwg.challenge.feature.ranking.contract.streakBadge
 import com.lwg.challenge.ui.components.ProfileImage
 
@@ -33,6 +34,7 @@ internal fun LoserRankRow(
     modifier: Modifier = Modifier,
 ) {
     val streakBadge = entry.streakBadge
+    val lossesText = entry.listLossesText
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -84,12 +86,25 @@ internal fun LoserRankRow(
                 )
             }
 
-            if (streakBadge != null) {
-                Text(
-                    text = streakBadge,
-                    style = ChallengeTheme.typography.medium12,
-                    color = ChallengeTheme.colorScheme.error,
-                )
+            // 순위를 정하는 패 수는 리더보드 관례대로 오른쪽 열에 둔다
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (streakBadge != null) {
+                    Text(
+                        text = streakBadge,
+                        style = ChallengeTheme.typography.medium12,
+                        color = ChallengeTheme.colorScheme.error,
+                    )
+                }
+                if (lossesText != null) {
+                    Text(
+                        text = lossesText,
+                        style = ChallengeTheme.typography.bold14,
+                        color = ChallengeTheme.colorScheme.text.primary,
+                    )
+                }
             }
         }
     }
@@ -139,7 +154,7 @@ private fun LoserRankRowWithoutStreakPreview() {
     }
 }
 
-/** 기록 없음(챌린지 0회)과 전승 0패. 나머지가 같아도 캡션만 갈린다. */
+/** 기록 없음(챌린지 0회)과 전승 0패. 기록 없음은 오른쪽 패 수 열도 비운다. */
 @ThemePreviews
 @Composable
 private fun LoserRankRowNoRecordPreview() {

@@ -5,20 +5,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +26,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.lwg.challenge.designsystem.components.ChallengeBaseTopBar
+import com.lwg.challenge.designsystem.components.ChallengeTopBarBackButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
@@ -47,82 +47,69 @@ internal fun FriendsSearchTopBar(
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = ChallengeTheme.colorScheme.background.card,
+    ChallengeBaseTopBar(
+        modifier = modifier,
+        navigationIcon = { ChallengeTopBarBackButton(onClick = onBack) },
     ) {
-        Row(
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
             modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "뒤로 가기",
-                    modifier = Modifier.size(20.dp),
-                    tint = ChallengeTheme.colorScheme.icon.primary,
-                )
-            }
-
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .focusRequester(focusRequester),
-                singleLine = true,
-                textStyle = ChallengeTheme.typography.medium14.copy(
-                    color = ChallengeTheme.colorScheme.text.primary,
-                ),
-                cursorBrush = SolidColor(ChallengeTheme.colorScheme.point),
-                decorationBox = { innerTextField ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(ChallengeTheme.colorScheme.background.field)
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = ChallengeTheme.colorScheme.icon.secondary,
-                        )
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    text = "닉네임 검색",
-                                    style = ChallengeTheme.typography.medium14,
-                                    color = ChallengeTheme.colorScheme.text.secondary,
-                                )
-                            }
-                            innerTextField()
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .focusRequester(focusRequester),
+            singleLine = true,
+            textStyle = ChallengeTheme.typography.medium14.copy(
+                color = ChallengeTheme.colorScheme.text.primary,
+            ),
+            cursorBrush = SolidColor(ChallengeTheme.colorScheme.point),
+            decorationBox = { innerTextField ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(ChallengeTheme.colorScheme.background.field)
+                        // 지우기 버튼이 48dp 터치 영역 안에 자기 여백을 가진다.
+                        .padding(start = 12.dp, end = if (query.isNotEmpty()) 0.dp else 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = ChallengeTheme.colorScheme.icon.secondary,
+                    )
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = "닉네임 검색",
+                                style = ChallengeTheme.typography.medium14,
+                                color = ChallengeTheme.colorScheme.text.secondary,
+                            )
                         }
-                        if (query.isNotEmpty()) {
+                        innerTextField()
+                    }
+                    if (query.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(role = Role.Button) { onQueryChange("") },
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
                                 contentDescription = "검색어 지우기",
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clickable { onQueryChange("") },
+                                modifier = Modifier.size(16.dp),
                                 tint = ChallengeTheme.colorScheme.icon.secondary,
                             )
                         }
                     }
-                },
-            )
-        }
+                }
+            },
+        )
     }
 }
 
@@ -133,6 +120,20 @@ private fun FriendsSearchTopBarPreview() {
         Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             FriendsSearchTopBar(
                 query = "우건",
+                onQueryChange = {},
+                onBack = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun FriendsSearchTopBarEmptyPreview() {
+    ChallengeTheme {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
+            FriendsSearchTopBar(
+                query = "",
                 onQueryChange = {},
                 onBack = {},
             )

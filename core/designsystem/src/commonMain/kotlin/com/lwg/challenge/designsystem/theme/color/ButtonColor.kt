@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 /**
  * 버튼 색.
  *
- * @property background 메인 버튼 배경 (브랜드 오렌지)
+ * @property background 메인 버튼 배경 (브랜드 주홍)
  * @property text 메인 버튼 글씨
  * @property subBackground 보조 버튼 배경
  * @property subText 보조 버튼 글씨

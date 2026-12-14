@@ -174,13 +174,20 @@ private fun NotificationCardTwoLineBodyPreview() {
     }
 }
 
-/** 대기 중 신청에만 chevron 이 있다. 응답이 끝난 신청과 모르는 타입은 chevron 자리도 비우지 않는다. */
+/** 기권과 모르는 타입만 chevron 이 없고, 그 자리도 비우지 않는다. */
 @ThemePreviews
 @Composable
 private fun NotificationCardChevronPreview() {
     NotificationCardPreviewContainer {
         PreviewCard(notificationPreviewItem(body = "민수과 계약을 하시렵니까?"))
         PreviewCard(PreviewSettledRequestNotification)
+        PreviewCard(
+            notificationPreviewItem(
+                type = PushEvent.TYPE_CHALLENGE_FORFEITED,
+                body = "우건님이 기권했습니다",
+                referencePending = null,
+            ),
+        )
         PreviewCard(PreviewUnknownTypeNotification)
     }
 }

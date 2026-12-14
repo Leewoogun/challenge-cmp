@@ -24,19 +24,14 @@ import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
 private const val EMPTY_VALUE_TEXT = "—"
-private const val PENDING_MISSION_TEXT = "(수락 시 기재)"
-private const val REJECT_RULE_ROW_LABEL = "거절 시"
-private const val SETTLEMENT_ROW_LABEL = "정산"
+private const val PENDING_MISSION_TEXT = "수락하면 정해져요"
 
 /**
  * 챌린지 계약 내용을 보여주는 "영혼의 맹세" 카드. 서명란은 [footer] 슬롯으로 위임한다.
  *
  * @param partyLabel 첫 행 라벨. 값은 [opponentNickname]
  * @param challengerNickname non-null 이면 첫 행 위에 `신청자` 행을 둔다
- * @param extraMissionRows 상대 미션 행 자리에 순서대로 붙는 (라벨, 미션). 미션이 null 이면 `(수락 시 기재)`
- * @param rejectRuleLabel 마감 아래 `거절 시` 한 줄 행 값. 서버 문장이 아직 없는 생성 화면 전용
- * @param ruleSentence 마감 아래 `거절 시` 라벨 위·문장 아래 블록. 서버가 준 문장을 그대로 넣는다
- * @param settlementSentence 거절 시 블록 아래 `정산` 블록. 서버가 준 문장을 그대로 넣는다
+ * @param extraMissionRows 상대 미션 행 자리에 순서대로 붙는 (라벨, 미션). 미션이 null 이면 `수락하면 정해져요`
  */
 @Composable
 fun ContractCard(
@@ -51,9 +46,6 @@ fun ContractCard(
     partyLabel: String = "대결 상대",
     challengerNickname: String? = null,
     extraMissionRows: List<Pair<String, String?>> = emptyList(),
-    rejectRuleLabel: String? = null,
-    ruleSentence: String? = null,
-    settlementSentence: String? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Surface(
@@ -63,14 +55,15 @@ fun ContractCard(
         border = BorderStroke(width = 1.dp, color = ChallengeTheme.colorScheme.line.border),
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            // 계약서는 "문서"처럼 읽히게 다른 카드보다 여백·행 간격을 넓게 둔다
+            modifier = Modifier.padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             ContractTitle()
 
             ContractDivider()
 
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (challengerNickname != null) {
                     ContractRow(label = "신청자", value = challengerNickname)
                 }
@@ -101,18 +94,8 @@ fun ContractCard(
                 ContractRow(
                     label = "내기",
                     value = penalty,
-                    valueColor = ChallengeTheme.colorScheme.text.point,
                 )
                 ContractRow(label = "마감", value = deadlineText)
-                if (rejectRuleLabel != null) {
-                    ContractRow(label = REJECT_RULE_ROW_LABEL, value = rejectRuleLabel)
-                }
-                if (ruleSentence != null) {
-                    ContractSentence(label = REJECT_RULE_ROW_LABEL, sentence = ruleSentence)
-                }
-                if (settlementSentence != null) {
-                    ContractSentence(label = SETTLEMENT_ROW_LABEL, sentence = settlementSentence)
-                }
             }
 
             if (footer != null) {
@@ -132,7 +115,7 @@ private fun ContractTitle() {
         Text(
             text = "영혼의 맹세",
             style = ChallengeTheme.typography.bold18,
-            color = ChallengeTheme.colorScheme.text.point,
+            color = ChallengeTheme.colorScheme.text.primary,
         )
 
         VerticalSpacer(4.dp)
@@ -171,29 +154,10 @@ private fun ContractRow(
         )
         Text(
             text = value,
-            style = ChallengeTheme.typography.bold14,
+            style = ChallengeTheme.typography.medium14,
             color = valueColor,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun ContractSentence(label: String, sentence: String) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            style = ChallengeTheme.typography.medium14,
-            color = ChallengeTheme.colorScheme.text.secondary,
-        )
-
-        VerticalSpacer(4.dp)
-
-        Text(
-            text = sentence,
-            style = ChallengeTheme.typography.bold14,
-            color = ChallengeTheme.colorScheme.text.primary,
         )
     }
 }
@@ -320,7 +284,6 @@ private fun ContractCardGroupCreatePreview() {
                 myMission = "오늘 운동 1시간 하기",
                 penalty = "커피 사기",
                 deadlineText = "7/28 24:00",
-                rejectRuleLabel = REJECT_RULE_TEXT,
             )
         }
     }
@@ -328,7 +291,7 @@ private fun ContractCardGroupCreatePreview() {
 
 @ThemePreviews
 @Composable
-private fun ContractCardRuleSentencePreview() {
+private fun ContractCardGroupMissionRowsPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
@@ -346,7 +309,6 @@ private fun ContractCardRuleSentencePreview() {
                     "민수의 미션" to "책 30페이지 읽기",
                     "현우의 미션" to null,
                 ),
-                ruleSentence = "미리보기용 문장 — 서버가 내려준 거절 규칙 문장이 이 자리에 그대로 들어간다.",
             )
         }
     }
@@ -354,7 +316,7 @@ private fun ContractCardRuleSentencePreview() {
 
 @ThemePreviews
 @Composable
-private fun ContractCardPointSettlementPreview() {
+private fun ContractCardPointPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
@@ -367,7 +329,6 @@ private fun ContractCardPointSettlementPreview() {
                 opponentMission = "책 30페이지 읽기",
                 penalty = "1인당 10,000 포인트",
                 deadlineText = "7/28 24:00",
-                settlementSentence = "판돈은 이기거나 비긴 사람이 나눠 갖고, 그런 사람이 없으면 사라진다. 기권하면 건 포인트를 돌려받지 못한다.",
             )
         }
     }

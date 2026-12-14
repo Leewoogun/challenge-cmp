@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -30,7 +30,6 @@ object ChallengeTopBarDefaults {
     val Height = 56.dp
     val HorizontalPadding = 20.dp
     val ItemSpacing = 8.dp
-    val IconButtonSize = 40.dp
     val IconSize = 20.dp
 }
 
@@ -52,7 +51,7 @@ fun ChallengeBaseTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(ChallengeTopBarDefaults.Height)
+                .heightIn(min = ChallengeTopBarDefaults.Height)
                 .padding(
                     start = if (navigationIcon != null) 0.dp else ChallengeTopBarDefaults.HorizontalPadding,
                     end = ChallengeTopBarDefaults.HorizontalPadding,
@@ -98,6 +97,23 @@ fun ChallengeTopBar(
     )
 }
 
+/**
+ * 하단 탭 첫 화면용 상단바. 탭 제목은 bold20, push 화면은 [ChallengeTopBar] 기본 bold18 을 쓴다.
+ */
+@Composable
+fun ChallengeTabTopBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    ChallengeTopBar(
+        title = title,
+        modifier = modifier,
+        titleStyle = ChallengeTheme.typography.bold20,
+        actions = actions,
+    )
+}
+
 @Composable
 fun ChallengeTopBarBackButton(
     onClick: () -> Unit,
@@ -105,7 +121,7 @@ fun ChallengeTopBarBackButton(
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(ChallengeTopBarDefaults.IconButtonSize),
+        modifier = modifier,
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -158,6 +174,16 @@ private fun ChallengeTopBarWithActionsPreview() {
                     }
                 },
             )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ChallengeTabTopBarPreview() {
+    ChallengeTheme {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
+            ChallengeTabTopBar(title = "친구")
         }
     }
 }

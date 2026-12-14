@@ -28,6 +28,15 @@ class MainNavigator(
         }
     }
 
+    override fun replace(route: Route) {
+        // 아래가 이미 같은 화면이면 교체하지 않고 내려가 같은 화면 두 겹을 막는다.
+        if (backStack.getOrNull(backStack.lastIndex - 1) == route) {
+            popBackStack()
+            return
+        }
+        backStack[backStack.lastIndex] = route
+    }
+
     override fun switchTab(route: Route) {
         backStack.clear()
         backStack.add(route)

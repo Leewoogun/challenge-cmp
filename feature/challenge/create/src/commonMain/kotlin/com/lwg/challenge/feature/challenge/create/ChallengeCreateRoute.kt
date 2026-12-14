@@ -4,12 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lwg.challenge.designsystem.components.ChallengeLoadingScreen
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeTopBar
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
-import com.lwg.challenge.feature.challenge.create.component.ChallengeCreateLoading
+import com.lwg.challenge.feature.challenge.create.component.BetIneligibleSheet
 import com.lwg.challenge.feature.challenge.create.component.DeadlineCalendarSheet
 import com.lwg.challenge.feature.challenge.create.component.WizardProgressBar
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateModalEffect
@@ -17,6 +18,8 @@ import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateStep
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiEffect
 import com.lwg.challenge.feature.challenge.create.contract.BetType
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
+import com.lwg.challenge.feature.challenge.create.screen.BetInputScreen
+import com.lwg.challenge.feature.challenge.create.screen.DeadlineInputScreen
 import com.lwg.challenge.feature.challenge.create.screen.FriendPickScreen
 import com.lwg.challenge.feature.challenge.create.screen.MissionInputScreen
 import com.lwg.challenge.feature.challenge.create.screen.OathScreen
@@ -61,7 +64,7 @@ fun ChallengeCreateRoute(
         uiState = uiState,
         onBack = onBack,
         onToggleFriend = viewModel::toggleFriend,
-        onConfirmFriends = viewModel::goToMissionInputStep,
+        onConfirmFriends = viewModel::goToNextStep,
         onClickAddFriend = { navigator.navigateTo(Route.Friends.Search) },
         onRetryLoadFriends = viewModel::retryLoadFriends,
         onMyMissionChange = viewModel::updateMyMission,
@@ -69,8 +72,11 @@ fun ChallengeCreateRoute(
         onChallengeDateChange = viewModel::selectChallengeDate,
         onOpenDeadlineCalendar = viewModel::openDeadlineCalendar,
         onBetTypeSelect = viewModel::selectBetType,
-        onBetPointChange = viewModel::updateBetPoint,
-        onNext = viewModel::goToOathStep,
+        onPointDigit = viewModel::appendBetPointDigit,
+        onPointDelete = viewModel::deleteBetPointDigit,
+        onPointClear = viewModel::clearBetPoint,
+        onPointAdd = viewModel::addBetPoint,
+        onNext = viewModel::goToNextStep,
         onSignatureChange = viewModel::updateSignature,
         onSubmit = viewModel::submit,
     )
@@ -79,6 +85,8 @@ fun ChallengeCreateRoute(
         modalEffect = modalEffect,
         uiState = uiState,
         onChallengeDateChange = viewModel::selectChallengeDate,
+        onChangeBetAmount = viewModel::changeBetAmount,
+        onExcludeIneligibleFriends = viewModel::excludeIneligibleFriends,
         onDismiss = viewModel::dismissModal,
     )
 }
@@ -96,7 +104,10 @@ private fun ChallengeCreateContent(
     onChallengeDateChange: (LocalDate) -> Unit,
     onOpenDeadlineCalendar: () -> Unit,
     onBetTypeSelect: (BetType) -> Unit,
-    onBetPointChange: (String) -> Unit,
+    onPointDigit: (Int) -> Unit,
+    onPointDelete: () -> Unit,
+    onPointClear: () -> Unit,
+    onPointAdd: (Long) -> Unit,
     onNext: () -> Unit,
     onSignatureChange: (Signature) -> Unit,
     onSubmit: () -> Unit,
@@ -112,7 +123,7 @@ private fun ChallengeCreateContent(
         },
     ) {
         when (uiState) {
-            ChallengeCreateUiState.Loading -> ChallengeCreateLoading()
+            ChallengeCreateUiState.Loading -> ChallengeLoadingScreen()
 
             is ChallengeCreateUiState.FriendPick -> FriendPickScreen(
                 uiState = uiState,
@@ -125,11 +136,24 @@ private fun ChallengeCreateContent(
             is ChallengeCreateUiState.MissionInput -> MissionInputScreen(
                 uiState = uiState,
                 onMyMissionChange = onMyMissionChange,
+                onNext = onNext,
+            )
+
+            is ChallengeCreateUiState.BetInput -> BetInputScreen(
+                uiState = uiState,
+                onBetTypeSelect = onBetTypeSelect,
                 onPenaltyChange = onPenaltyChange,
+                onPointDigit = onPointDigit,
+                onPointDelete = onPointDelete,
+                onPointClear = onPointClear,
+                onPointAdd = onPointAdd,
+                onNext = onNext,
+            )
+
+            is ChallengeCreateUiState.DeadlineInput -> DeadlineInputScreen(
+                uiState = uiState,
                 onChallengeDateChange = onChallengeDateChange,
                 onOpenDeadlineCalendar = onOpenDeadlineCalendar,
-                onBetTypeSelect = onBetTypeSelect,
-                onBetPointChange = onBetPointChange,
                 onNext = onNext,
             )
 
@@ -147,12 +171,14 @@ private fun ChallengeCreateModalContent(
     modalEffect: ChallengeCreateModalEffect,
     uiState: ChallengeCreateUiState,
     onChallengeDateChange: (LocalDate) -> Unit,
+    onChangeBetAmount: () -> Unit,
+    onExcludeIneligibleFriends: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     when (modalEffect) {
         ChallengeCreateModalEffect.Hidden -> Unit
 
-        ChallengeCreateModalEffect.DeadlineCalendar -> if (uiState is ChallengeCreateUiState.MissionInput) {
+        ChallengeCreateModalEffect.DeadlineCalendar -> if (uiState is ChallengeCreateUiState.DeadlineInput) {
             DeadlineCalendarSheet(
                 challengeDate = uiState.challengeDate,
                 today = uiState.today,
@@ -161,5 +187,12 @@ private fun ChallengeCreateModalContent(
                 onDismiss = onDismiss,
             )
         }
+
+        is ChallengeCreateModalEffect.BetIneligible -> BetIneligibleSheet(
+            sheet = modalEffect,
+            onChangeAmount = onChangeBetAmount,
+            onExclude = onExcludeIneligibleFriends,
+            onDismiss = onDismiss,
+        )
     }
 }

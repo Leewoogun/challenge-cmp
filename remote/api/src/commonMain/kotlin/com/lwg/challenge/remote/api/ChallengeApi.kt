@@ -2,6 +2,7 @@ package com.lwg.challenge.remote.api
 
 import com.lwg.challenge.remote.model.challenge.AcceptChallengeBody
 import com.lwg.challenge.remote.model.challenge.AcceptChallengeResponse
+import com.lwg.challenge.remote.model.challenge.BetEligibilityResponse
 import com.lwg.challenge.remote.model.challenge.CancelChallengeResponse
 import com.lwg.challenge.remote.model.challenge.ChallengeCreateBody
 import com.lwg.challenge.remote.model.challenge.ChallengeCreateResponse
@@ -32,6 +33,17 @@ interface ChallengeApi {
     suspend fun createChallenge(
         @Body body: ChallengeCreateBody,
     ): ApiResult<ChallengeCreateResponse>
+
+    /**
+     * GET /api/v1/challenges/bet-eligibility — 초대할 친구들이 [betPoint] 를 걸 수 있는지.
+     *
+     * @param userIds 쉼표 구분 (`12,15`). `encoded` 를 빼면 쉼표가 `%2C` 로 나간다.
+     */
+    @GET("api/v1/challenges/bet-eligibility")
+    suspend fun getBetEligibility(
+        @Query("betPoint") betPoint: Long,
+        @Query("userIds", encoded = true) userIds: String,
+    ): ApiResult<BetEligibilityResponse>
 
     /** GET /api/v1/challenges/{id} — 챌린지 상세 + 계약서 + 참가자별 서명·인증. */
     @GET("api/v1/challenges/{id}")

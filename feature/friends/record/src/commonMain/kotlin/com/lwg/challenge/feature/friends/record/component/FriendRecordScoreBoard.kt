@@ -1,6 +1,7 @@
 package com.lwg.challenge.feature.friends.record.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +30,7 @@ import com.lwg.challenge.feature.friends.record.friendRecordPreviewData
  * 스코어 행 + 보조 줄 + 재대결 CTA.
  * 친구 승은 내 패의 일부일 뿐이라 `error` 로 칠하지 않는다 — 빨간 숫자는 "N패" 로 읽힌다.
  *
- * @param subLineText null 이면 보조 줄을 그리지 않는다.
+ * @param subLineItems 보조 줄의 라벨-값 쌍(`무 2`). null 이면 보조 줄을 그리지 않는다.
  */
 @Composable
 internal fun FriendRecordScoreBoard(
@@ -37,7 +38,7 @@ internal fun FriendRecordScoreBoard(
     friendWinsText: String,
     friendNickname: String,
     isMuted: Boolean,
-    subLineText: String?,
+    subLineItems: List<String>?,
     contentDescription: String,
     onSendChallengeClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -71,13 +72,17 @@ internal fun FriendRecordScoreBoard(
             )
         }
 
-        if (subLineText != null) {
+        if (subLineItems != null) {
             VerticalSpacer(12.dp)
-            Text(
-                text = subLineText,
-                style = ChallengeTheme.typography.medium12,
-                color = ChallengeTheme.colorScheme.text.secondary,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                subLineItems.forEach { item ->
+                    Text(
+                        text = item,
+                        style = ChallengeTheme.typography.medium12,
+                        color = ChallengeTheme.colorScheme.text.secondary,
+                    )
+                }
+            }
         }
 
         VerticalSpacer(16.dp)
@@ -118,7 +123,7 @@ private fun ScoreCell(
     }
 }
 
-/** 무·양측 패배 둘 다 있음 — `무 1 · 양측 패배 1`. */
+/** 무·양측 패배 둘 다 있음 — `무 1` `양측 패배 1` 을 간격으로 나란히. */
 @ThemePreviews
 @Composable
 private fun FriendRecordScoreBoardBothSubPreview() {
@@ -168,7 +173,7 @@ private fun FriendRecordScoreBoardLongNicknamePreview() {
                 friendWinsText = "9",
                 friendNickname = "오늘도지지않는불꽃같은도전자김준혁입니다",
                 isMuted = false,
-                subLineText = null,
+                subLineItems = null,
                 contentDescription = "",
                 onSendChallengeClick = {},
             )
@@ -189,7 +194,7 @@ private fun FriendRecordScoreBoardPreview(data: FriendRecordUiState.Data) {
                 friendWinsText = data.friendWinsText,
                 friendNickname = data.friend.nickname,
                 isMuted = data.isScoreMuted,
-                subLineText = data.scoreSubLineText,
+                subLineItems = data.scoreSubLineItems,
                 contentDescription = data.scoreContentDescription,
                 onSendChallengeClick = {},
             )

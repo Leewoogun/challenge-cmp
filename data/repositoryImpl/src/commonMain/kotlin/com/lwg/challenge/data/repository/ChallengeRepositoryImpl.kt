@@ -1,6 +1,7 @@
 package com.lwg.challenge.data.repository
 
 import com.lwg.challenge.data.datasource.remote.ChallengeRemoteDataSource
+import com.lwg.challenge.domain.model.challenge.BetEligibility
 import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
@@ -37,6 +38,12 @@ class ChallengeRepositoryImpl(
     ) {
         challengeRemoteDataSource.createChallenge(input, onSuccess, onError)
     }
+
+    override fun getBetEligibility(
+        betPoint: Long,
+        userIds: List<Long>,
+        onError: (String) -> Unit,
+    ): Flow<BetEligibility> = challengeRemoteDataSource.getBetEligibility(betPoint, userIds, onError)
 
     override fun getChallengeDetail(
         challengeId: Long,

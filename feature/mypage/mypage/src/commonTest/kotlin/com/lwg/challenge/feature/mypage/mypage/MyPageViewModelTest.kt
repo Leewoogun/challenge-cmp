@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -170,7 +171,7 @@ class MyPageViewModelTest {
         subscribeUiState(viewModel)
         val state = viewModel.uiState.value as MyPageUiState.Data
 
-        assertEquals("총 3챌린지 · 승률 0%", state.recordSummary)
+        assertEquals("승률 0%", state.recordSummary)
     }
 
     @Test
@@ -181,7 +182,7 @@ class MyPageViewModelTest {
         subscribeUiState(viewModel)
         val state = viewModel.uiState.value as MyPageUiState.Data
 
-        assertEquals("총 12챌린지 · 승률 58%", state.recordSummary)
+        assertEquals("승률 58%", state.recordSummary)
     }
 
     /** 5/8 = 62.5% — 정수 나눗셈이면 62 가 나온다. 서버 `Math.round` 와 방향을 맞춘 것을 고정한다. */
@@ -193,22 +194,24 @@ class MyPageViewModelTest {
         subscribeUiState(viewModel)
         val state = viewModel.uiState.value as MyPageUiState.Data
 
-        assertEquals("총 8챌린지 · 승률 63%", state.recordSummary)
+        assertEquals("승률 63%", state.recordSummary)
     }
 
+    /** 처음 그릴 때의 실패는 캡션이 말한다 — 스낵바까지 내면 실패 개수만큼 쌓인다. */
     @Test
-    fun `전적 조회가 실패하면 ShowMessage 를 발행한다`() = runTest {
+    fun `전적 조회가 처음 실패하면 스낵바 없이 캡션으로만 알린다`() = runTest {
         fakeRecord.error = "전적 조회 실패"
+        fakeUserInfo.seedCache(
+            UserInfo(id = 12, kakaoId = 999, nickname = "이우건", profileImageUrl = null),
+        )
 
         val viewModel = createViewModel()
 
         viewModel.uiEffect.test {
             subscribeUiState(viewModel)
-            val effect = awaitItem()
-            assertIs<MyPageUiEffect.ShowMessage>(effect)
-            assertEquals("전적 조회 실패", effect.message)
-            cancelAndIgnoreRemainingEvents()
+            expectNoEvents()
         }
+        assertEquals("전적을 불러오지 못했어요", assertIs<MyPageUiState.Data>(viewModel.uiState.value).recordSummary)
     }
 
     /**
@@ -244,7 +247,7 @@ class MyPageViewModelTest {
     }
 
     @Test
-    fun `유저 조회가 실패하면 ShowMessage 를 발행한다`() = runTest {
+    fun `유저 정보를 처음 불러오지 못하면 프로필 실패 상태이고 스낵바는 내지 않는다`() = runTest {
         fakeRecord.record = UserRecord.Empty
         fakeUserInfo.error = "유저 조회 실패"
 
@@ -252,11 +255,60 @@ class MyPageViewModelTest {
 
         viewModel.uiEffect.test {
             subscribeUiState(viewModel)
-            val effect = awaitItem()
-            assertIs<MyPageUiEffect.ShowMessage>(effect)
-            assertEquals("유저 조회 실패", effect.message)
+            expectNoEvents()
+        }
+        assertTrue(assertIs<MyPageUiState.Data>(viewModel.uiState.value).isProfileLoadFailed)
+    }
+
+    @Test
+    fun `프로필 실패에서 다시 시도하면 Loading 을 거쳐 프로필이 채워진다`() = runTest {
+        fakeRecord.record = UserRecord.Empty
+        fakeUserInfo.error = "유저 조회 실패"
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        assertTrue(assertIs<MyPageUiState.Data>(viewModel.uiState.value).isProfileLoadFailed)
+
+        fakeUserInfo.error = null
+        fakeUserInfo.fetchResult = UserInfo(id = 12, kakaoId = 999, nickname = "이우건", profileImageUrl = null)
+        val gate = CompletableDeferred<Unit>()
+        fakeUserInfo.gate = gate
+        viewModel.retryProfile()
+        runCurrent()
+
+        assertIs<MyPageUiState.Loading>(viewModel.uiState.value)
+
+        gate.complete(Unit)
+        runCurrent()
+
+        val state = assertIs<MyPageUiState.Data>(viewModel.uiState.value)
+        assertFalse(state.isProfileLoadFailed)
+        assertEquals("이우건", state.userInfo?.nickname)
+    }
+
+    @Test
+    fun `프로필이 보인 뒤 재조회가 실패하면 화면을 유지하고 스낵바를 낸다`() = runTest {
+        fakeRecord.record = UserRecord(win = 7, lose = 3, draw = 2, currentStreak = 3)
+        fakeUserInfo.seedCache(
+            UserInfo(id = 12, kakaoId = 999, nickname = "이우건", profileImageUrl = null),
+        )
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        assertIs<MyPageUiState.Data>(viewModel.uiState.value)
+
+        fakeRecord.record = null
+        fakeRecord.error = "전적 조회 실패"
+
+        viewModel.uiEffect.test {
+            viewModel.uiState.restart()
+            runCurrent()
+            val effect = assertIs<MyPageUiEffect.ShowMessage>(awaitItem())
+            assertEquals("전적 조회 실패", effect.message)
             cancelAndIgnoreRemainingEvents()
         }
+        val state = assertIs<MyPageUiState.Data>(viewModel.uiState.value)
+        assertEquals("이우건", state.userInfo?.nickname)
     }
 
     @Test

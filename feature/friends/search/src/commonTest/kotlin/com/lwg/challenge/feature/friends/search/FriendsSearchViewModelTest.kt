@@ -106,6 +106,76 @@ class FriendsSearchViewModelTest {
     }
 
     @Test
+    fun `검색이 실패하면 Error 가 되고 스낵바는 내지 않는다`() = runTest {
+        fakeRepository.searchInitialError = "검색 실패"
+
+        val viewModel = createViewModel()
+
+        viewModel.uiEffect.test {
+            viewModel.search("ab")
+            advanceUntilIdle()
+            expectNoEvents()
+        }
+        assertEquals(FriendsSearchUiState.Error, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `Error 에서 다시 시도하면 지금 검색어로 Searching 을 거쳐 Result 가 된다`() = runTest {
+        fakeRepository.searchInitialError = "검색 실패"
+        fakeRepository.searchResultsFlow.value = listOf(sample(1))
+
+        val viewModel = createViewModel()
+        viewModel.search("ab")
+        advanceUntilIdle()
+        assertEquals(FriendsSearchUiState.Error, viewModel.uiState.value)
+
+        fakeRepository.searchInitialError = null
+        val gate = CompletableDeferred<Unit>()
+        fakeRepository.searchGate = gate
+        viewModel.retrySearch()
+        advanceUntilIdle()
+
+        assertEquals(FriendsSearchUiState.Searching, viewModel.uiState.value)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertIs<FriendsSearchUiState.Result>(viewModel.uiState.value)
+        assertEquals(listOf("ab", "ab"), fakeRepository.searchCalls)
+    }
+
+    @Test
+    fun `Error 에서 검색어를 바꾸면 Error 가 풀린다`() = runTest {
+        fakeRepository.searchInitialError = "검색 실패"
+
+        val viewModel = createViewModel()
+        viewModel.search("ab")
+        advanceUntilIdle()
+        assertEquals(FriendsSearchUiState.Error, viewModel.uiState.value)
+
+        viewModel.search("a")
+        advanceUntilIdle()
+
+        assertEquals(FriendsSearchUiState.Idle, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `결과를 보던 중 새 검색어 검색이 실패하면 Error 로 바뀐다`() = runTest {
+        fakeRepository.searchResultsFlow.value = listOf(sample(1))
+
+        val viewModel = createViewModel()
+        viewModel.search("ab")
+        advanceUntilIdle()
+        assertIs<FriendsSearchUiState.Result>(viewModel.uiState.value)
+
+        fakeRepository.searchInitialError = "검색 실패"
+        viewModel.search("abc")
+        advanceUntilIdle()
+
+        assertEquals(FriendsSearchUiState.Error, viewModel.uiState.value)
+    }
+
+    @Test
     fun `debounce 안에 query 변경 시 마지막 query 만 검색`() = runTest {
         fakeRepository.searchResultsFlow.value = listOf(sample(1))
 

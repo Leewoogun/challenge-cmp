@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -64,27 +65,38 @@ internal fun VsHeaderCard(
 
             VerticalSpacer(16.dp)
 
-            Row(
+            Box(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = visual.icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = visual.accent,
-                )
-                Text(
-                    text = headlineText,
-                    style = ChallengeTheme.typography.medium14,
-                    color = visual.accent,
-                )
+                Row(
+                    modifier = if (visual.badgeBrush != null) {
+                        Modifier
+                            .background(brush = visual.badgeBrush, shape = RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    } else {
+                        Modifier
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = visual.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = visual.iconTint,
+                    )
+                    Text(
+                        text = headlineText,
+                        style = visual.textStyle,
+                        color = visual.textColor,
+                    )
+                }
             }
 
             if (payoutText != null) {
-                VerticalSpacer(4.dp)
-                PayoutLine(payoutText = payoutText, isPositive = isPayoutPositive)
+                VerticalSpacer(8.dp)
+                PayoutBlock(payoutText = payoutText, isPositive = isPayoutPositive)
             }
 
             if (forfeitText != null) {
@@ -102,20 +114,19 @@ internal fun VsHeaderCard(
 }
 
 @Composable
-private fun PayoutLine(payoutText: String, isPositive: Boolean) {
-    Row(
+private fun PayoutBlock(payoutText: String, isPositive: Boolean) {
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "받은 포인트 ",
+            text = "받은 포인트",
             style = ChallengeTheme.typography.medium12,
             color = ChallengeTheme.colorScheme.text.secondary,
         )
         Text(
             text = payoutText,
-            style = ChallengeTheme.typography.bold12,
+            style = ChallengeTheme.typography.bold30,
             color = if (isPositive) ChallengeTheme.colorScheme.text.point else ChallengeTheme.colorScheme.text.secondary,
         )
     }
@@ -183,23 +194,37 @@ internal fun PartyAvatarRow(
 }
 
 private data class HeadlineVisual(
-    val accent: Color,
+    val textColor: Color,
+    val iconTint: Color,
     val icon: ImageVector,
+    val textStyle: TextStyle,
+    val badgeBrush: Brush? = null,
 )
 
 @Composable
 private fun headlineVisualOf(tone: HeadlineTone): HeadlineVisual = when (tone) {
     HeadlineTone.URGENT -> HeadlineVisual(
-        accent = ChallengeTheme.colorScheme.warning,
+        textColor = ChallengeTheme.colorScheme.warning,
+        iconTint = ChallengeTheme.colorScheme.warning,
         icon = Icons.Filled.Schedule,
+        textStyle = ChallengeTheme.typography.medium14,
     )
 
     HeadlineTone.NEUTRAL -> HeadlineVisual(
-        accent = ChallengeTheme.colorScheme.text.secondary,
+        textColor = ChallengeTheme.colorScheme.text.secondary,
+        iconTint = ChallengeTheme.colorScheme.text.secondary,
         icon = Icons.Filled.Schedule,
+        textStyle = ChallengeTheme.typography.medium14,
     )
 
-    HeadlineTone.WIN -> outcomeVisual(ChallengeOutcome.WIN)
+    // 그라데이션은 글자색으로 쓰면 다크 카드 위 대비가 모자라 배지 배경으로만 쓴다
+    HeadlineTone.WIN -> HeadlineVisual(
+        textColor = ChallengeTheme.colorScheme.text.onPoint,
+        iconTint = ChallengeTheme.colorScheme.icon.onPoint,
+        icon = challengeOutcomeVisualOf(ChallengeOutcome.WIN).icon,
+        textStyle = ChallengeTheme.typography.bold20,
+        badgeBrush = ChallengeTheme.brushes.fire,
+    )
 
     HeadlineTone.LOSE -> outcomeVisual(ChallengeOutcome.LOSE)
 
@@ -208,7 +233,14 @@ private fun headlineVisualOf(tone: HeadlineTone): HeadlineVisual = when (tone) {
 
 @Composable
 private fun outcomeVisual(outcome: ChallengeOutcome): HeadlineVisual =
-    with(challengeOutcomeVisualOf(outcome)) { HeadlineVisual(accent = accent, icon = icon) }
+    with(challengeOutcomeVisualOf(outcome)) {
+        HeadlineVisual(
+            textColor = accent,
+            iconTint = accent,
+            icon = icon,
+            textStyle = ChallengeTheme.typography.bold20,
+        )
+    }
 
 @Composable
 private fun PartyColumn(
@@ -270,7 +302,7 @@ private fun VsColumn() {
 private fun VsHeaderCardBeforeDeadlinePreview() {
     VsHeaderCardPreviewContainer {
         VsHeaderCard(
-            headlineText = "남은 시간: 5시간 32분",
+            headlineText = "5시간 32분",
             headlineTone = HeadlineTone.URGENT,
         ) {
             VersusParties(me = previewMe, opponent = previewOpponent, nameOf = ::previewNameOf)
@@ -330,6 +362,36 @@ private fun VsHeaderCardDrawPreview() {
     }
 }
 
+/** 1:1 포인트 내기 승리 — 받은 포인트가 헤드라인 아래 큰 숫자로 붙는다. */
+@ThemePreviews
+@Composable
+private fun VsHeaderCardWinPayoutPreview() {
+    VsHeaderCardPreviewContainer {
+        VsHeaderCard(
+            headlineText = "승리",
+            headlineTone = HeadlineTone.WIN,
+            payoutText = "+20,000",
+            isPayoutPositive = true,
+        ) {
+            VersusParties(me = previewMe, opponent = previewOpponent, nameOf = ::previewNameOf)
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun VsHeaderCardLoseZeroPayoutPreview() {
+    VsHeaderCardPreviewContainer {
+        VsHeaderCard(
+            headlineText = "패배",
+            headlineTone = HeadlineTone.LOSE,
+            payoutText = "0",
+        ) {
+            VersusParties(me = previewMe, opponent = previewOpponent, nameOf = ::previewNameOf)
+        }
+    }
+}
+
 /** 판정 완료 + 기권 안내 — 결과 한 줄 아래에 어떻게 끝났는지가 한 단계 낮은 위계로 붙는다. */
 @ThemePreviews
 @Composable
@@ -355,7 +417,7 @@ private fun VsHeaderCardForfeitedPreview() {
 private fun VsHeaderCardGroupPreview() {
     VsHeaderCardPreviewContainer {
         VsHeaderCard(
-            headlineText = "남은 시간: 5시간 32분",
+            headlineText = "5시간 32분",
             headlineTone = HeadlineTone.URGENT,
         ) {
             PartyAvatarRow(parties = previewGroup.take(3), nameOf = ::previewNameOf)

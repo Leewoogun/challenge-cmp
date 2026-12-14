@@ -55,12 +55,11 @@ sealed interface FriendRecordUiState {
         val isScoreMuted: Boolean
             get() = with(record.score) { myWins == 0 && friendWins == 0 && draws == 0 && bothLose == 0 }
 
-        /** 0인 항목은 빼고, 둘 다 0이면 null(줄 없음). */
-        val scoreSubLineText: String?
-            get() = listOfNotNull(
-                record.score.draws.takeIf { it > 0 }?.let { "무 $it" },
-                record.score.bothLose.takeIf { it > 0 }?.let { "$RESULT_BOTH_LOSE_TEXT $it" },
-            ).joinToString(" · ").ifEmpty { null }
+        /** 라벨-값 쌍 하나가 1항목. 0인 항목은 빼고, 둘 다 0이면 null(줄 없음). */
+        val scoreSubLineItems: List<String>? = listOfNotNull(
+            record.score.draws.takeIf { it > 0 }?.let { "무 $it" },
+            record.score.bothLose.takeIf { it > 0 }?.let { "$RESULT_BOTH_LOSE_TEXT $it" },
+        ).ifEmpty { null }
 
         val scoreContentDescription: String
             get() = "나 ${record.score.myWins}승, ${friend.nickname} ${record.score.friendWins}승"

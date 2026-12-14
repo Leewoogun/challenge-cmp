@@ -187,26 +187,26 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `CHALLENGE_REQUEST 는 홈으로 간다`() = runTest {
+    fun `CHALLENGE_REQUEST 는 맹세 화면으로 간다`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.uiEffect.test {
             viewModel.setAuthenticatedArea(true)
             pushEventBus.emit(PushEvent.ChallengeRequest(7L))
 
-            assertEquals(MainUiEffect.NavigateToPush(Route.Home), awaitItem())
+            assertEquals(MainUiEffect.NavigateToPush(Route.Challenge.Oath(7L)), awaitItem())
         }
     }
 
     @Test
-    fun `CHALLENGE_REJECTED 는 홈으로 간다`() = runTest {
+    fun `CHALLENGE_REJECTED 는 상세로 간다`() = runTest {
         val viewModel = createViewModel()
 
         viewModel.uiEffect.test {
             viewModel.setAuthenticatedArea(true)
             pushEventBus.emit(PushEvent.ChallengeRejected(7L))
 
-            assertEquals(MainUiEffect.NavigateToPush(Route.Home), awaitItem())
+            assertEquals(MainUiEffect.NavigateToPush(Route.Challenge.Detail(7L)), awaitItem())
         }
     }
 

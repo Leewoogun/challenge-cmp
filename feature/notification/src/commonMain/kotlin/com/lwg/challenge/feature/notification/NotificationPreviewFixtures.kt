@@ -34,7 +34,7 @@ internal val PreviewLongBodyNotification: Notification = notificationPreviewItem
     createdAt = LocalDateTime(2026, 8, 31, 20, 0),
 )
 
-/** 이미 응답했거나 만료된 신청. 대기 중 신청과 같은 타입인데 chevron 이 없다. */
+/** 이미 응답했거나 만료된 신청. 맹세 화면이 상세로 넘겨 주므로 대기 중 신청처럼 탭할 수 있다. */
 internal val PreviewSettledRequestNotification: Notification = notificationPreviewItem(
     notificationId = 7L,
     body = "지훈과 계약을 하시렵니까?",

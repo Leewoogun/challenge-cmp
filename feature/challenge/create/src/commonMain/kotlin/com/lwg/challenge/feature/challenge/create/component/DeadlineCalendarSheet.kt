@@ -59,14 +59,6 @@ private fun DeadlineCalendarSheetContent(
             color = ChallengeTheme.colorScheme.text.primary,
         )
 
-        VerticalSpacer(4.dp)
-
-        Text(
-            text = "오늘부터 3개월 뒤까지 고를 수 있어",
-            style = ChallengeTheme.typography.medium12,
-            color = ChallengeTheme.colorScheme.text.secondary,
-        )
-
         VerticalSpacer(16.dp)
 
         ChallengeCalendar(

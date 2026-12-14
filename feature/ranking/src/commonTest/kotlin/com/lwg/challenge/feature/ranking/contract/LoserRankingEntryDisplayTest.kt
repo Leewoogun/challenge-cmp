@@ -48,31 +48,34 @@ class LoserRankingEntryDisplayTest {
         val item = entry(totalChallenges = 0, losses = 0, lossRate = 0)
 
         assertEquals("아직 기록 없음", item.listCaption)
+        assertNull(item.listLossesText)
     }
 
     @Test
-    fun `기록이 있으면 명단 캡션이 패 수와 패배율이다`() {
+    fun `기록이 있으면 명단 캡션은 패배율이고 패 수는 오른쪽 열로 간다`() {
         val item = entry(totalChallenges = 32, losses = 25, lossRate = 78)
 
-        assertEquals("25패 · 패배율 78%", item.listCaption)
+        assertEquals("패배율 78%", item.listCaption)
+        assertEquals("25패", item.listLossesText)
     }
 
-    /** 둘 다 `0패 · 패배율 0%` 인데 한 명은 한 번도 안 했고 한 명은 전승이다. */
+    /** 둘 다 `패배율 0%` 인데 한 명은 한 번도 안 했고 한 명은 전승이다. */
     @Test
     fun `기록 없는 사람과 전승자는 수치가 같아도 명단 캡션이 서로 다르다`() {
         val noRecord = entry(totalChallenges = 0, losses = 0, lossRate = 0)
         val allWins = entry(totalChallenges = 12, losses = 0, lossRate = 0)
 
         assertEquals("아직 기록 없음", noRecord.listCaption)
-        assertEquals("0패 · 패배율 0%", allWins.listCaption)
+        assertEquals("패배율 0%", allWins.listCaption)
         assertNotEquals(noRecord.listCaption, allWins.listCaption)
     }
 
     @Test
-    fun `1위이고 연패 중이면 Top3 카드 캡션에 돼지 연패 절이 붙는다`() {
+    fun `1위이고 연패 중이면 Top3 카드 패 수 아래에 돼지 연패 줄이 붙는다`() {
         val item = entry(rank = 1, currentLossStreak = 7, losses = 25)
 
-        assertEquals("🐷7연패 · 25패", item.cardCaption)
+        assertEquals("25패", item.cardCaption)
+        assertEquals("🐷7연패", item.cardStreakCaption)
     }
 
     /** 정렬 1차 키가 패 수라 연패 0 인 1위가 실제로 나온다. 조건부가 없으면 `🐷0연패` 가 찍힌다. */
@@ -81,6 +84,7 @@ class LoserRankingEntryDisplayTest {
         val item = entry(rank = 1, currentLossStreak = 0, losses = 25)
 
         assertEquals("25패", item.cardCaption)
+        assertNull(item.cardStreakCaption)
     }
 
     @Test
@@ -88,7 +92,7 @@ class LoserRankingEntryDisplayTest {
         val item = entry(rank = 2, currentLossStreak = 4, losses = 18)
 
         assertEquals("18패", item.cardCaption)
-        assertFalse(item.cardCaption.contains("연패"))
+        assertNull(item.cardStreakCaption)
     }
 
     @Test
@@ -96,7 +100,7 @@ class LoserRankingEntryDisplayTest {
         val item = entry(rank = 3, currentLossStreak = 2, losses = 12)
 
         assertEquals("12패", item.cardCaption)
-        assertFalse(item.cardCaption.contains("연패"))
+        assertNull(item.cardStreakCaption)
     }
 
     @Test

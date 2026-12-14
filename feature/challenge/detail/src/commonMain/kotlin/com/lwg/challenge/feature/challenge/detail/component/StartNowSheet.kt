@@ -7,14 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -22,18 +19,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
-import com.lwg.challenge.designsystem.components.button.NormalButton
+import com.lwg.challenge.designsystem.components.button.IconTextButton
+import com.lwg.challenge.designsystem.components.button.IconTextButtonStyle
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 
 private const val SHEET_TITLE = "지금 시작하면"
-private const val SHEET_SUBTITLE = "시작하면 되돌릴 수 없어요."
-private const val LEAVERS_NOTICE = "응답하지 않아 거절로 처리돼요"
+private const val SHEET_SUBTITLE = "되돌릴 수 없어요."
+private const val LEAVERS_NOTICE = "거절로 처리돼요"
 private const val WAIT_LABEL = "더 기다리기"
-
-private val ButtonHeight = 52.dp
 
 /** 되돌릴 수 없어 빠지는 사람을 이름으로 보여 준다 — 미응답자는 거절로 처리된다. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,31 +124,21 @@ private fun StartNowSheetContent(
         VerticalSpacer(16.dp)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            IconTextButton(
+                text = WAIT_LABEL,
+                icon = null,
                 onClick = onDismiss,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(ButtonHeight),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(width = 1.dp, color = ChallengeTheme.colorScheme.button.border),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = ChallengeTheme.colorScheme.button.subText),
-            ) {
-                Text(
-                    text = WAIT_LABEL,
-                    style = ChallengeTheme.typography.bold16,
-                    color = ChallengeTheme.colorScheme.button.subText,
-                )
-            }
-            NormalButton(
-                text = confirmLabel,
-                onClick = onConfirm,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(ButtonHeight),
-                containerColor = ChallengeTheme.colorScheme.button.background,
-                contentColor = ChallengeTheme.colorScheme.button.text,
+                modifier = Modifier.weight(1f),
+                style = IconTextButtonStyle.Outlined,
                 textStyle = ChallengeTheme.typography.bold16,
-                shape = RoundedCornerShape(12.dp),
+            )
+            LoadingIconButton(
+                text = confirmLabel,
+                icon = null,
+                enabled = true,
+                loading = false,
+                onClick = onConfirm,
+                modifier = Modifier.weight(1f),
             )
         }
     }

@@ -229,28 +229,28 @@ class FriendRecordViewModelTest {
     fun `무와 양측 패배가 둘 다 있으면 보조 줄에 둘 다 쓴다`() = runTest {
         val state = loadData(score = FriendScore(myWins = 2, friendWins = 1, draws = 1, bothLose = 1))
 
-        assertEquals("무 1 · 양측 패배 1", state.scoreSubLineText)
+        assertEquals(listOf("무 1", "양측 패배 1"), state.scoreSubLineItems)
     }
 
     @Test
     fun `양측 패배가 0이면 보조 줄에 무만 쓴다`() = runTest {
         val state = loadData(score = FriendScore(myWins = 1, friendWins = 1, draws = 2, bothLose = 0))
 
-        assertEquals("무 2", state.scoreSubLineText)
+        assertEquals(listOf("무 2"), state.scoreSubLineItems)
     }
 
     @Test
     fun `무가 0이면 보조 줄에 양측 패배만 쓴다`() = runTest {
         val state = loadData(score = FriendScore(myWins = 1, friendWins = 1, draws = 0, bothLose = 3))
 
-        assertEquals("양측 패배 3", state.scoreSubLineText)
+        assertEquals(listOf("양측 패배 3"), state.scoreSubLineItems)
     }
 
     @Test
     fun `무와 양측 패배가 둘 다 0이면 보조 줄이 없다`() = runTest {
         val state = loadData(score = FriendScore(myWins = 4, friendWins = 2, draws = 0, bothLose = 0))
 
-        assertNull(state.scoreSubLineText)
+        assertNull(state.scoreSubLineItems)
     }
 
     // endregion
