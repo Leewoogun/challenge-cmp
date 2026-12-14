@@ -39,7 +39,7 @@ sealed interface NotificationUiState {
         /** 목록에서 탭했을 때 갈 곳. 목적지는 푸시와 같은 [toRoute] 를 쓰고, 목록만 [isTappableInList] 게이트를 얹는다. */
         fun routeOf(notification: Notification): Route? =
             PushEvent.of(notification.type, notification.referenceId)
-                ?.takeIf { it.isTappableInList(notification.referencePending) }
+                ?.takeIf { it.isTappableInList() }
                 ?.toRoute()
     }
 
@@ -80,17 +80,15 @@ private fun List<Notification>.groupByDateRun(today: LocalDate): List<Notificati
 }
 
 /**
- * 목록에서 이 행을 탭할 수 있는가. 푸시는 방금 온 사건이라 막지 않지만, 목록엔 이미 끝난 대상의 행이 남는다.
+ * 목록에서 이 행을 탭할 수 있는가. 도전장은 이미 응답·만료됐어도 맹세 화면이 상세로 넘겨 주므로 막지 않는다.
  * `else` 를 쓰지 않아 새 타입이 생기면 [toRoute] 와 여기 양쪽이 컴파일 에러로 답을 요구한다.
  */
-private fun PushEvent.isTappableInList(referencePending: Boolean?): Boolean = when (this) {
-    // 수락·거절은 홈 '받은 도전장' 에만 있어 이미 응답했거나 만료된 신청은 갈 자리가 없다.
-    is PushEvent.ChallengeRequest -> referencePending == true
-    // 상대 인증 사진은 챌린지가 끝난 뒤에도 상세에 남는다.
+private fun PushEvent.isTappableInList(): Boolean = when (this) {
+    is PushEvent.ChallengeRequest -> true
     is PushEvent.OpponentVerified -> true
-    is PushEvent.ChallengeAccepted -> false
-    is PushEvent.ChallengeRejected -> false
-    // 목록에서 이동하지 않는 것이 사용자 결정이라 referencePending 에 매달지 않고 타입에서 닫는다.
+    is PushEvent.ChallengeAccepted -> true
+    is PushEvent.ChallengeRejected -> true
+    is PushEvent.ChallengeStarted -> true
+    // 목록에서 이동하지 않는 것이 사용자 결정이다.
     is PushEvent.ChallengeForfeited -> false
-    is PushEvent.ChallengeStarted -> false
 }

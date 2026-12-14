@@ -71,7 +71,7 @@ sealed interface Route : NavKey {
         data class Detail(val challengeId: Long) : Challenge
 
         /**
-         * 상대방 맹세 화면. 홈 '받은 도전장' 수락 탭 진입.
+         * 상대방 맹세 화면. 홈 '받은 도전장' 수락 · 친구 전적 · 도전장 알림(푸시·목록) 진입.
          * 수락+서명이 단일 원자 요청이라 이 화면을 통과해야 챌린지가 시작된다.
          */
         @Serializable

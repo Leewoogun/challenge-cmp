@@ -123,9 +123,8 @@ fun MainRoute(
                     val route = effect.route
                     if (backStack.lastOrNull() == route) return@collect
 
-                    // 탭 루트가 목적지면 백스택을 정리한다 — 뒤로가기가 알림 전 화면으로 돌아가면 혼란스럽다.
-                    if (BottomNavItem.find(route) != null) navigator.switchTab(route)
-                    else navigator.navigateTo(route)
+                    // 알림 목적지는 탭 루트가 아니라서 위에 쌓는다 — switchTab 은 작성 중인 스택을 비운다.
+                    navigator.navigateTo(route)
                 }
             }
         }

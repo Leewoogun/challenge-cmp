@@ -35,52 +35,30 @@ class NotificationUiStateDataTest {
     private fun timeTextOf(notification: Notification) =
         NotificationUiState.Data(listOf(notification), now).timeTextOf(notification)
 
-    /** 수락·거절 액션이 홈 '받은 도전장' 섹션에만 있다. */
+    /** referencePending 세 값을 다 넣어야 "타입이 정한다" 가 고정된다 — 처리된 도전장도 맹세가 상세로 넘긴다. */
     @Test
-    fun `응답을 기다리는 신청은 홈으로 보낸다`() {
-        val state = item(PushEvent.TYPE_CHALLENGE_REQUEST, referencePending = true)
-
-        assertEquals(Route.Home, routeOf(state))
-    }
-
-    /** 이미 응답했거나 만료된 신청은 홈에서 사라져, 보내면 빈 자리에 닿는다. */
-    @Test
-    fun `응답이 끝난 신청은 목적지가 없고 탭할 수 없다`() {
-        val state = item(PushEvent.TYPE_CHALLENGE_REQUEST, referencePending = false)
-
-        assertNull(routeOf(state))
-    }
-
-    /** null 을 비탭으로 접지 않았다 — 상대 인증은 이 값이 늘 null 이다. */
-    @Test
-    fun `상대 인증 알림은 referencePending 이 null 이어도 상세로 보낸다`() {
-        val state = item(
-            PushEvent.TYPE_OPPONENT_VERIFIED,
-            referenceId = 2001L,
-            referencePending = null,
+    fun `목록 목적지는 기권만 막고 나머지는 푸시와 같은 곳으로 보낸다`() {
+        val expected = mapOf(
+            PushEvent.TYPE_CHALLENGE_REQUEST to Route.Challenge.Oath(1005L),
+            PushEvent.TYPE_CHALLENGE_ACCEPTED to Route.Challenge.Detail(1005L),
+            PushEvent.TYPE_CHALLENGE_REJECTED to Route.Challenge.Detail(1005L),
+            PushEvent.TYPE_OPPONENT_VERIFIED to Route.Challenge.Detail(1005L),
+            PushEvent.TYPE_CHALLENGE_STARTED to Route.Challenge.Detail(1005L),
+            PushEvent.TYPE_CHALLENGE_FORFEITED to null,
         )
 
-        assertEquals(Route.Challenge.Detail(2001L), routeOf(state))
-    }
-
-    /** null 을 탭 가능으로 접지도 않았다 — 판정은 타입이 먼저 내린다. */
-    @Test
-    fun `수락과 거절 알림은 referencePending 이 null 이어도 탭할 수 없다`() {
-        val accepted = item(PushEvent.TYPE_CHALLENGE_ACCEPTED, referencePending = null)
-        val rejected = item(PushEvent.TYPE_CHALLENGE_REJECTED, referencePending = null)
-
-        assertNull(routeOf(accepted))
-        assertNull(routeOf(rejected))
-    }
-
-    /** 세 값을 다 넣어야 "타입이 닫았다" 와 "그 값이 닫았다" 가 갈린다. */
-    @Test
-    fun `기권 알림은 referencePending 이 무엇이든 목록에서 탭할 수 없다`() {
-        listOf(true, false, null).forEach { pending ->
-            val state = item(PushEvent.TYPE_CHALLENGE_FORFEITED, referencePending = pending)
-
-            assertNull(routeOf(state), "referencePending = $pending")
+        expected.forEach { (type, route) ->
+            listOf(true, false, null).forEach { pending ->
+                assertEquals(route, routeOf(item(type, referencePending = pending)), "$type pending=$pending")
+            }
         }
+    }
+
+    @Test
+    fun `응답이 끝난 도전장도 맹세 화면으로 보낸다`() {
+        val state = item(PushEvent.TYPE_CHALLENGE_REQUEST, referencePending = false)
+
+        assertEquals(Route.Challenge.Oath(1005L), routeOf(state))
     }
 
     /** 모르는 타입은 숨기지 않고 탭만 막는다. */
