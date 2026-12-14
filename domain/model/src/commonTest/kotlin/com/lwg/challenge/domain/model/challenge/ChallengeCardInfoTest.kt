@@ -116,7 +116,8 @@ class ChallengeCardInfoTest {
             ),
         )
 
-        assertEquals("3명 중 2명 인증 · 기권 1", info.othersVerificationSummaryText)
+        assertEquals("3명 중 2명 인증", info.othersVerificationSummaryText)
+        assertEquals("기권 1", info.othersForfeitedTagText)
     }
 
     @Test
@@ -124,6 +125,7 @@ class ChallengeCardInfoTest {
         val info = ChallengeCardInfo(active(listOf(other("민수", VerificationStatus.VERIFIED), other("지연"))))
 
         assertEquals("2명 중 1명 인증", info.othersVerificationSummaryText)
+        assertNull(info.othersForfeitedTagText)
     }
 
     @Test

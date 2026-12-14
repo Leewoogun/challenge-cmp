@@ -171,7 +171,7 @@ class MyPageViewModelTest {
         subscribeUiState(viewModel)
         val state = viewModel.uiState.value as MyPageUiState.Data
 
-        assertEquals("총 3챌린지 · 승률 0%", state.recordSummary)
+        assertEquals("승률 0%", state.recordSummary)
     }
 
     @Test
@@ -182,7 +182,7 @@ class MyPageViewModelTest {
         subscribeUiState(viewModel)
         val state = viewModel.uiState.value as MyPageUiState.Data
 
-        assertEquals("총 12챌린지 · 승률 58%", state.recordSummary)
+        assertEquals("승률 58%", state.recordSummary)
     }
 
     /** 5/8 = 62.5% — 정수 나눗셈이면 62 가 나온다. 서버 `Math.round` 와 방향을 맞춘 것을 고정한다. */
@@ -194,7 +194,7 @@ class MyPageViewModelTest {
         subscribeUiState(viewModel)
         val state = viewModel.uiState.value as MyPageUiState.Data
 
-        assertEquals("총 8챌린지 · 승률 63%", state.recordSummary)
+        assertEquals("승률 63%", state.recordSummary)
     }
 
     /** 처음 그릴 때의 실패는 캡션이 말한다 — 스낵바까지 내면 실패 개수만큼 쌓인다. */

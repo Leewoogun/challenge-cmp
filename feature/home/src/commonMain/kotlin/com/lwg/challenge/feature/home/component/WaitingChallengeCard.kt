@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -24,10 +25,12 @@ import com.lwg.challenge.ui.components.card.component.ChallengeCardMissionRow
 import com.lwg.challenge.ui.components.card.component.MemberAvatar
 import com.lwg.challenge.ui.components.card.component.MemberAvatarDot
 import com.lwg.challenge.ui.components.card.component.MemberAvatarStackWithSummary
+import com.lwg.challenge.ui.components.card.component.MemberSummaryTag
 
 /**
  * 내가 서명하고 시작을 기다리는 챌린지 카드.
  *
+ * @param rejectedTagText 서명 요약 뒤 거절 꼬리 표식. 거절자가 없으면 null
  * @param showsStartNowHint 신청자에게 "지금 시작" 이 열렸다는 안내. 버튼은 상세에만 있다.
  */
 @Composable
@@ -37,6 +40,7 @@ internal fun WaitingChallengeCard(
     myMission: String,
     avatars: List<MemberAvatar>,
     summaryText: String,
+    rejectedTagText: String?,
     penalty: String,
     showsStartNowHint: Boolean,
     onClick: () -> Unit,
@@ -45,7 +49,13 @@ internal fun WaitingChallengeCard(
     ChallengeCardContainer(onClick = onClick, modifier = modifier) {
         ChallengeCardHeader(leadingText = titleText, outcome = null, deadlineTimeText = deadlineText)
         ChallengeCardMissionRow(label = "나의 미션", mission = myMission, isMine = true, verificationStatus = null)
-        MemberAvatarStackWithSummary(avatars = avatars, summaryText = summaryText)
+        MemberAvatarStackWithSummary(
+            avatars = avatars,
+            summaryText = summaryText,
+            trailing = rejectedTagText?.let { tagText ->
+                { MemberSummaryTag(icon = Icons.Filled.Block, text = tagText, color = ChallengeTheme.colorScheme.error) }
+            },
+        )
         ChallengePenaltyArea(text = "내기: $penalty")
         if (showsStartNowHint) {
             StartNowHint(modifier = Modifier.align(Alignment.End))
@@ -90,7 +100,8 @@ private fun WaitingChallengeCardSentGroupPreview() {
             deadlineText = "5시간 32분",
             myMission = "오늘 운동 1시간 하기",
             avatars = previewGroupAvatars,
-            summaryText = "3/5명 서명 · 1명 거절",
+            summaryText = "3/5명 서명",
+            rejectedTagText = "거절 1",
             penalty = "치킨 사기 🍗",
             showsStartNowHint = true,
             onClick = {},
@@ -104,7 +115,7 @@ private fun WaitingChallengeCardSentGroupPreview() {
 private fun WaitingChallengeCardAcceptedPreview() {
     WaitingChallengeCardPreviewContainer {
         WaitingChallengeCard(
-            titleText = "지연의 도전장 · 3명",
+            titleText = "지연의 도전장",
             deadlineText = "8시간 15분",
             myMission = "물 2L 마시기",
             avatars = listOf(
@@ -112,6 +123,7 @@ private fun WaitingChallengeCardAcceptedPreview() {
                 MemberAvatar(nickname = "현우", profileImageUrl = null, dot = MemberAvatarDot.WARNING),
             ),
             summaryText = "2/3명 서명",
+            rejectedTagText = null,
             penalty = "밥 사기 🍚",
             showsStartNowHint = false,
             onClick = {},
@@ -130,6 +142,7 @@ private fun WaitingChallengeCardOneOnOnePreview() {
             myMission = "아침 6시 기상하기",
             avatars = listOf(MemberAvatar(nickname = "수아", profileImageUrl = null, dot = MemberAvatarDot.WARNING)),
             summaryText = "수아의 응답을 기다리는 중",
+            rejectedTagText = null,
             penalty = "설거지 일주일 🧽",
             showsStartNowHint = false,
             onClick = {},

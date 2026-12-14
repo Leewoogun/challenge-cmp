@@ -1149,10 +1149,8 @@ class ChallengeCreateViewModelTest {
         viewModel.goToNextStep()
 
         val oath = viewModel.oath()
-        assertEquals(1, oath.notices.size)
-        assertEquals(CtaNoticeTone.SECONDARY, oath.notices.single().tone)
-        assertTrue(oath.notices.single().text.contains("10,000 포인트가 바로 빠져요"))
-        assertTrue(oath.notices.single().text.contains("내 포인트 100,000"))
+        assertEquals(listOf("내 포인트 100,000", "신청하면 10,000 포인트가 바로 빠져요"), oath.notices.map { it.text })
+        assertTrue(oath.notices.all { it.tone == CtaNoticeTone.SECONDARY })
     }
 
     @Test
@@ -1165,7 +1163,7 @@ class ChallengeCreateViewModelTest {
     }
 
     @Test
-    fun `계약서 안내에서 잔액 조회 실패면 내 포인트 부분이 빠진다`() = runTest {
+    fun `계약서 안내에서 잔액 조회 실패면 내 포인트 줄이 빠진다`() = runTest {
         fakeUserInfoRepository.points = null
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
@@ -1175,8 +1173,7 @@ class ChallengeCreateViewModelTest {
         viewModel.goToNextStep()
 
         val notice = viewModel.oath().notices.single()
-        assertTrue(notice.text.startsWith("신청하면"))
-        assertFalse(notice.text.contains("내 포인트"))
+        assertEquals("신청하면 5,000 포인트가 바로 빠져요", notice.text)
     }
 
     @Test

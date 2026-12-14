@@ -88,12 +88,16 @@ sealed interface OathUiState {
                 return myPoints != null && myPoints < amount
             }
 
-        val pointNoticeText: String?
+        val pointBalanceNoticeText: String?
             get() {
-                val amount = pointBetAmount ?: return null
+                if (pointBetAmount == null) return null
                 val points = myPoints ?: return null
-                return "내 포인트 ${formatPoint(points)} · 서명하면 ${formatPoint(amount)} 포인트가 바로 빠져요"
+                return "내 포인트 ${formatPoint(points)}"
             }
+
+        /** 차감 경고는 잔액과 무관하게 서명 직전에 알아야 해서 잔액 조회에 실패해도 남긴다. */
+        val pointDeductionNoticeText: String?
+            get() = pointBetAmount?.let { "서명하면 ${formatPoint(it)} 포인트가 바로 빠져요" }
 
         val requiredPointsText: String get() = pointBetAmount?.let(::formatPoint).orEmpty()
 

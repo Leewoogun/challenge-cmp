@@ -299,7 +299,8 @@ class OathViewModelTest {
 
         val state = viewModel.data()
         assertFalse(state.isPointShort)
-        assertEquals("내 포인트 1,000,000 · 서명하면 10,000 포인트가 바로 빠져요", state.pointNoticeText)
+        assertEquals("내 포인트 1,000,000", state.pointBalanceNoticeText)
+        assertEquals("서명하면 10,000 포인트가 바로 빠져요", state.pointDeductionNoticeText)
         assertTrue(state.canSubmit)
     }
 
@@ -320,14 +321,15 @@ class OathViewModelTest {
     }
 
     @Test
-    fun `잔액 조회에 실패하면 부족 판정을 서버에 맡기고 안내 줄도 없다`() = runTest {
+    fun `잔액 조회에 실패하면 부족 판정을 서버에 맡기고 차감 안내만 남긴다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000))
         fakeUserInfoRepository.points = null
 
         val state = createViewModel().data()
 
         assertFalse(state.isPointShort)
-        assertNull(state.pointNoticeText)
+        assertNull(state.pointBalanceNoticeText)
+        assertEquals("서명하면 10,000 포인트가 바로 빠져요", state.pointDeductionNoticeText)
     }
 
     @Test
@@ -335,7 +337,8 @@ class OathViewModelTest {
         val state = createViewModel().data()
 
         assertFalse(state.isPointShort)
-        assertNull(state.pointNoticeText)
+        assertNull(state.pointBalanceNoticeText)
+        assertNull(state.pointDeductionNoticeText)
         assertEquals("커피 사기", state.betText)
     }
 

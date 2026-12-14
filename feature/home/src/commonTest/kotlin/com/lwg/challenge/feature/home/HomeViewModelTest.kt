@@ -805,7 +805,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `대기 카드 제목 - 내가 수락한 그룹은 신청자의 도전장과 전체 인원`() = runTest {
+    fun `대기 카드 제목 - 내가 수락한 그룹은 신청자의 도전장이고 인원은 붙이지 않는다`() = runTest {
         val challenge = waitingChallenge(
             sentByMe = false,
             members = listOf(
@@ -815,7 +815,7 @@ class HomeViewModelTest {
         )
         val (_, state) = dataWith(waiting = listOf(challenge))
 
-        assertEquals("지연의 도전장 · 3명", state.waitingTitleOf(challenge))
+        assertEquals("지연의 도전장", state.waitingTitleOf(challenge))
     }
 
     @Test
@@ -827,7 +827,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `대기 카드 요약 - 3명 이상은 나를 더한 서명 수와 거절 수`() = runTest {
+    fun `대기 카드 요약 - 3명 이상은 나를 더한 서명 수이고 거절 수는 꼬리 표식으로 뺀다`() = runTest {
         val challenge = waitingChallenge(
             members = listOf(
                 member("민수", ParticipantResponse.SIGNED),
@@ -838,7 +838,8 @@ class HomeViewModelTest {
         )
         val (_, state) = dataWith(waiting = listOf(challenge))
 
-        assertEquals("3/5명 서명 · 1명 거절", state.waitingSummaryOf(challenge))
+        assertEquals("3/5명 서명", state.waitingSummaryOf(challenge))
+        assertEquals("거절 1", state.waitingRejectedTagOf(challenge))
     }
 
     @Test
@@ -853,6 +854,7 @@ class HomeViewModelTest {
         val (_, state) = dataWith(waiting = listOf(challenge))
 
         assertEquals("2/3명 서명", state.waitingSummaryOf(challenge))
+        assertNull(state.waitingRejectedTagOf(challenge))
     }
 
     // 신청자가 아닌데 canStartNow=true 인 조합은 서버가 주지 않는다. 앱이 sentByMe 로 다시 거르지 않는지 고정한다.
@@ -898,18 +900,18 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `받은 도전장 요약 - 다른 초대자가 2명까지면 이름으로 말한다`() = runTest {
+    fun `받은 도전장 요약 - 다른 초대자가 2명까지면 대기자 이름으로 말한다`() = runTest {
         val challenge = receivedChallenge(
             participantCount = 4,
             members = listOf(member("지연", ParticipantResponse.WAITING), member("민수", ParticipantResponse.SIGNED)),
         )
         val (_, state) = dataWith(received = listOf(challenge))
 
-        assertEquals("민수 수락 · 지연 대기", state.responseSummaryOf(challenge))
+        assertEquals("지연 응답 대기", state.responseSummaryOf(challenge))
     }
 
     @Test
-    fun `받은 도전장 요약 - 다른 초대자가 3명 이상이면 수로 센다`() = runTest {
+    fun `받은 도전장 요약 - 다른 초대자가 3명 이상이면 대기자 수로 센다`() = runTest {
         val challenge = receivedChallenge(
             participantCount = 5,
             members = listOf(
@@ -920,7 +922,18 @@ class HomeViewModelTest {
         )
         val (_, state) = dataWith(received = listOf(challenge))
 
-        assertEquals("2명 수락 · 1명 대기", state.responseSummaryOf(challenge))
+        assertEquals("1명 응답 대기", state.responseSummaryOf(challenge))
+    }
+
+    @Test
+    fun `받은 도전장 요약 - 대기자가 없으면 모두 수락했다고 말한다`() = runTest {
+        val challenge = receivedChallenge(
+            participantCount = 4,
+            members = listOf(member("지연", ParticipantResponse.SIGNED), member("민수", ParticipantResponse.SIGNED)),
+        )
+        val (_, state) = dataWith(received = listOf(challenge))
+
+        assertEquals("모두 수락했어요", state.responseSummaryOf(challenge))
     }
 
     @Test
@@ -967,6 +980,7 @@ class HomeViewModelTest {
 
         assertTrue(cardInfo.showsOthersStack)
         assertEquals("외 3명", cardInfo.moreOthersText)
-        assertEquals("3명 중 2명 인증 · 기권 1", cardInfo.othersVerificationSummaryText)
+        assertEquals("3명 중 2명 인증", cardInfo.othersVerificationSummaryText)
+        assertEquals("기권 1", cardInfo.othersForfeitedTagText)
     }
 }

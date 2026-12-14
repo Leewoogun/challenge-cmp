@@ -181,7 +181,7 @@ private fun ProfileCardAllDrawPreview() {
             ProfileCard(
                 nickname = "이우건",
                 profileImageUrl = null,
-                summary = "총 3챌린지 · 승률 0%",
+                summary = "승률 0%",
                 record = UserRecord(win = 0, lose = 0, draw = 3, currentStreak = 0),
                 muted = false,
             )
@@ -201,7 +201,7 @@ private fun ProfileCardPreview() {
             ProfileCard(
                 nickname = "이우건",
                 profileImageUrl = null,
-                summary = "총 12챌린지 · 승률 58%",
+                summary = "승률 58%",
                 record = UserRecord(win = 7, lose = 3, draw = 2, currentStreak = 3),
                 muted = false,
             )
@@ -221,7 +221,7 @@ private fun ProfileCardLongNicknamePreview() {
             ProfileCard(
                 nickname = "오늘도지지않는불꽃같은도전자이우건입니다",
                 profileImageUrl = null,
-                summary = "총 12챌린지 · 승률 58%",
+                summary = "승률 58%",
                 record = UserRecord(win = 7, lose = 3, draw = 2, currentStreak = 3),
                 muted = false,
             )
@@ -241,7 +241,7 @@ private fun ProfileCardProfileFailedPreview() {
             ProfileCard(
                 nickname = "",
                 profileImageUrl = null,
-                summary = "총 12챌린지 · 승률 58%",
+                summary = "승률 58%",
                 record = UserRecord(win = 7, lose = 3, draw = 2, currentStreak = 3),
                 muted = false,
                 isProfileLoadFailed = true,

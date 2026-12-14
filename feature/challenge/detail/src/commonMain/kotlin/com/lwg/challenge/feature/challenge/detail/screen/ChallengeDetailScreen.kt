@@ -351,7 +351,7 @@ private fun ChallengeDetailScreenGroupForfeitedByMePreview() {
     )
 }
 
-/** 1:1 보낸 도전장 · 시작 대기 — `시작 전` 히어로, 참가 현황 행 2줄, 바 없음. */
+/** 1:1 보낸 도전장 · 시작 대기 — 서명 현황 히어로, 참가 현황 행 2줄, 바 없음. */
 @ThemePreviews
 @Composable
 private fun ChallengeDetailScreenOneOnOnePendingPreview() {

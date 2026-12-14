@@ -311,7 +311,7 @@ private fun ReceivedChallengeCardGroupPreview() {
                     MemberAvatar(nickname = "민수", profileImageUrl = null, dot = MemberAvatarDot.SUCCESS),
                     MemberAvatar(nickname = "지연", profileImageUrl = null, dot = MemberAvatarDot.WARNING),
                 ),
-                responseSummary = "민수 수락 · 지연 대기",
+                responseSummary = "지연 응답 대기",
             )
         }
     }

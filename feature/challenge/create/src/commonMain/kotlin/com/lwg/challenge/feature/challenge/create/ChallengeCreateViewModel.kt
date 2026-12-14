@@ -336,10 +336,11 @@ class ChallengeCreateViewModel(
     }
 }
 
-/** 계약서 단계 하단 안내. 포인트 내기일 때만, 잔액 조회 실패면 앞부분 생략. */
+/** 계약서 단계 하단 안내. 포인트 내기일 때만, 잔액 조회 실패면 잔액 줄 생략. */
 private fun buildOathNotices(bet: Bet, myPoints: Long?): List<CtaNotice> {
     if (bet !is Bet.Point) return emptyList()
-    val amountText = formatPoint(bet.amount)
-    val prefix = myPoints?.let { "내 포인트 ${formatPoint(it)} · " } ?: ""
-    return listOf(CtaNotice("${prefix}신청하면 $amountText 포인트가 바로 빠져요", CtaNoticeTone.SECONDARY))
+    return listOfNotNull(
+        myPoints?.let { CtaNotice("내 포인트 ${formatPoint(it)}", CtaNoticeTone.SECONDARY) },
+        CtaNotice("신청하면 ${formatPoint(bet.amount)} 포인트가 바로 빠져요", CtaNoticeTone.SECONDARY),
+    )
 }

@@ -126,6 +126,7 @@ private fun LazyListScope.waitingChallengesSection(
             myMission = challenge.myMission,
             avatars = uiState.avatarsOf(challenge),
             summaryText = uiState.waitingSummaryOf(challenge),
+            rejectedTagText = uiState.waitingRejectedTagOf(challenge),
             penalty = challenge.bet.text,
             showsStartNowHint = uiState.isStartNowHintVisible(challenge),
             onClick = { onChallengeClick(challenge.challengeId) },

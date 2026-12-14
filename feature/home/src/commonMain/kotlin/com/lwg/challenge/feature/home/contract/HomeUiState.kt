@@ -91,16 +91,15 @@ sealed interface HomeUiState {
         fun avatarsOf(challenge: ReceivedChallenge): List<MemberAvatar> =
             receivedAvatars[challenge.challengeId].orEmpty()
 
-        /** 다른 초대자가 2명까지면 이름으로, 그보다 많으면 수로 센다. 1:1 은 줄째 없다. */
+        /** 수락은 아바타 스택이 보여 주므로 대기자만 말한다. 2명까지면 이름, 그보다 많으면 수. 1:1 은 줄째 없다. */
         fun responseSummaryOf(challenge: ReceivedChallenge): String? {
             val members = challenge.members
             if (members.isEmpty()) return null
-            val signed = members.filter { it.response == ParticipantResponse.SIGNED }
             val waiting = members.filter { it.response == ParticipantResponse.WAITING }
-            return if (members.size <= 2) {
-                (signed.map { "${it.nickname} 수락" } + waiting.map { "${it.nickname} 대기" }).joinToString(" · ")
-            } else {
-                "${signed.size}명 수락 · ${waiting.size}명 대기"
+            return when {
+                waiting.isEmpty() -> "모두 수락했어요"
+                members.size <= 2 -> "${waiting.joinToString("·") { it.nickname }} 응답 대기"
+                else -> "${waiting.size}명 응답 대기"
             }
         }
 
@@ -117,7 +116,7 @@ sealed interface HomeUiState {
                 if (total == 2) "vs $first" else "vs $first 외 ${total - 2}명"
             } else {
                 val challenger = challenge.members.firstOrNull { it.isChallenger } ?: challenge.members.first()
-                "${challenger.nickname}의 도전장 · ${total}명"
+                "${challenger.nickname}의 도전장"
             }
         }
 
@@ -127,9 +126,14 @@ sealed interface HomeUiState {
             val total = members.size + 1
             if (total == 2) return "${members.first().nickname}의 응답을 기다리는 중"
             val signed = members.count { it.response == ParticipantResponse.SIGNED } + 1
-            val rejected = members.count { it.response == ParticipantResponse.REJECTED }
-            val base = "$signed/${total}명 서명"
-            return if (rejected > 0) "$base · ${rejected}명 거절" else base
+            return "$signed/${total}명 서명"
+        }
+
+        /** 요약 뒤 꼬리 표식. 1:1 이거나 거절자가 없으면 null. */
+        fun waitingRejectedTagOf(challenge: WaitingChallenge): String? {
+            if (challenge.members.size < 2) return null
+            val rejected = challenge.members.count { it.response == ParticipantResponse.REJECTED }
+            return if (rejected > 0) "거절 $rejected" else null
         }
 
         fun avatarsOf(challenge: WaitingChallenge): List<MemberAvatar> =

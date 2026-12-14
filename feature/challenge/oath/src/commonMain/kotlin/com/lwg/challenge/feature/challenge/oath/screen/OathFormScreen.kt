@@ -64,8 +64,9 @@ internal fun OathFormScreen(
     var isSigning by remember { mutableStateOf(false) }
     var isRulesSheetVisible by rememberSaveable { mutableStateOf(false) }
     // 매 recomposition 새 List 를 넘기면 바 skipping 이 깨진다
-    val notices = remember(uiState.startNoticeText, uiState.pointNoticeText) {
-        listOfNotNull(uiState.startNoticeText, uiState.pointNoticeText).map { CtaNotice(it, CtaNoticeTone.SECONDARY) }
+    val notices = remember(uiState.startNoticeText, uiState.pointBalanceNoticeText, uiState.pointDeductionNoticeText) {
+        listOfNotNull(uiState.startNoticeText, uiState.pointBalanceNoticeText, uiState.pointDeductionNoticeText)
+            .map { CtaNotice(it, CtaNoticeTone.SECONDARY) }
     }
 
     Column(modifier = modifier.fillMaxSize()) {

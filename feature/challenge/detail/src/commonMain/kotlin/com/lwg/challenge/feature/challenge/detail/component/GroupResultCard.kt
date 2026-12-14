@@ -99,9 +99,9 @@ internal fun GroupResultCard(
                 }
             }
 
-            result.betDirectionText?.let { text ->
+            result.betText?.let { text ->
                 VerticalSpacer(12.dp)
-                ChallengePenaltyArea(text = text)
+                ChallengePenaltyArea(text = text, caption = result.betDirectionText)
             }
         }
     }
@@ -191,7 +191,8 @@ private fun GroupResultCardWinLosePreview() {
                     winners = listOf(previewPerson(1, "이우건", isMe = true), previewPerson(2, "민수")),
                     losers = listOf(previewPerson(3, "지연"), previewPerson(4, "현우", forfeited = true)),
                 ),
-                betDirectionText = "지연·현우 → 나·민수 · 치킨 사기",
+                betText = "치킨 사기",
+                betDirectionText = "지연·현우 → 나·민수",
             ),
             nameOf = previewNameOf,
         )
@@ -209,7 +210,8 @@ private fun GroupResultCardDrawPreview() {
                     drawn = listOf(previewPerson(1, "이우건", isMe = true), previewPerson(2, "민수")),
                     forfeiters = listOf(previewPerson(4, "현우", forfeited = true)),
                 ),
-                betDirectionText = NO_WINNER_BET_TEXT,
+                betText = NO_WINNER_BET_TEXT,
+                betDirectionText = null,
             ),
             nameOf = previewNameOf,
         )
@@ -230,7 +232,8 @@ private fun GroupResultCardAllLosePreview() {
                     ),
                     forfeiters = emptyList(),
                 ),
-                betDirectionText = NO_WINNER_BET_TEXT,
+                betText = NO_WINNER_BET_TEXT,
+                betDirectionText = null,
             ),
             nameOf = previewNameOf,
         )
@@ -261,7 +264,8 @@ private fun GroupResultCardPointPreview() {
                     winners = listOf(previewPerson(1, "이우건", isMe = true), previewPerson(2, "민수"), previewPerson(3, "지연")),
                     losers = listOf(previewPerson(4, "현우"), previewPerson(5, "소영", forfeited = true)),
                 ),
-                betDirectionText = "판돈 5,000 포인트를 나눠 가졌어요",
+                betText = "판돈 5,000 포인트를 나눠 가졌어요",
+                betDirectionText = null,
             ),
             nameOf = previewNameOf,
             payoutOf = { if (it.isMe) "+1,668" else if (it.userId <= 3) "+1,666" else null },
@@ -280,6 +284,7 @@ private fun GroupResultCardPointWithoutPotPreview() {
                     winners = listOf(previewPerson(1, "이우건", isMe = true), previewPerson(2, "민수")),
                     losers = listOf(previewPerson(3, "지연")),
                 ),
+                betText = null,
                 betDirectionText = null,
             ),
             nameOf = previewNameOf,

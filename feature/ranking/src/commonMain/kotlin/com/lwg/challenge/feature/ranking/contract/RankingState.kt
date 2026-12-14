@@ -53,17 +53,19 @@ internal val LoserRankingEntry.displayName: String get() = if (isMe) MY_LABEL el
 /** 카드 보더를 error 계열로 올릴지. 2위도 포함돼 순위 숫자 색([RankingNumberLabel])과 축이 다르다. */
 internal val LoserRankingEntry.isTopThree: Boolean get() = rank <= THIRD_RANK
 
-/** 기록 없는 사람과 전승자는 둘 다 `0패 · 패배율 0%` 라 기록 없음을 따로 적는다. */
+/** 기록 없는 사람과 전승자는 둘 다 `패배율 0%` 라 기록 없음을 따로 적는다. */
 internal val LoserRankingEntry.listCaption: String
-    get() = if (totalChallenges == 0) NO_RECORD_TEXT else "${losses}패 · 패배율 ${lossRate}%"
+    get() = if (totalChallenges == 0) NO_RECORD_TEXT else "패배율 ${lossRate}%"
 
-/** 연패 절은 1위·연패 중일 때만. 정렬 1차 키가 패 수라 연패 0 인 1위가 실제로 나와 `🐷0연패` 를 막는다. */
-internal val LoserRankingEntry.cardCaption: String
-    get() = if (rank == FIRST_RANK && currentLossStreak > 0) {
-        "🐷${currentLossStreak}연패 · ${losses}패"
-    } else {
-        "${losses}패"
-    }
+/** 명단 행 오른쪽 열의 순위 기준 값. 기록이 없으면 캡션이 말하므로 비운다. */
+internal val LoserRankingEntry.listLossesText: String?
+    get() = if (totalChallenges == 0) null else "${losses}패"
+
+internal val LoserRankingEntry.cardCaption: String get() = "${losses}패"
+
+/** 1위·연패 중일 때만. 정렬 1차 키가 패 수라 연패 0 인 1위가 실제로 나와 `🐷0연패` 를 막는다. */
+internal val LoserRankingEntry.cardStreakCaption: String?
+    get() = if (rank == FIRST_RANK && currentLossStreak > 0) "🐷${currentLossStreak}연패" else null
 
 /** 연패 중일 때만 붙는 뱃지. null 이면 그리지 않는다. */
 internal val LoserRankingEntry.streakBadge: String?

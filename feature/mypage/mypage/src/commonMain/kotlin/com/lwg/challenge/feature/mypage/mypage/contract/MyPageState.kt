@@ -47,7 +47,7 @@ sealed interface MyPageUiState {
                 if (total == 0) return "아직 기록이 없어요"
 
                 val rate = floor(current.win * 100.0 / total + 0.5).toInt()
-                return "총 ${total}챌린지 · 승률 $rate%"
+                return "승률 $rate%"
             }
     }
 }

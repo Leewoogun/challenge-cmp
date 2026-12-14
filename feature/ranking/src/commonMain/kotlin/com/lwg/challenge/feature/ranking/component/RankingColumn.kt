@@ -31,6 +31,7 @@ import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.ranking.LoserRankingEntry
 import com.lwg.challenge.feature.ranking.contract.cardCaption
+import com.lwg.challenge.feature.ranking.contract.cardStreakCaption
 import com.lwg.challenge.feature.ranking.contract.displayName
 
 private val PedestalShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
@@ -102,6 +103,18 @@ internal fun RankingColumn(
                 .padding(top = 2.dp)
                 .width(pedestalWidth),
         )
+
+        entry.cardStreakCaption?.let { streakCaption ->
+            Text(
+                text = streakCaption,
+                style = ChallengeTheme.typography.medium10,
+                color = ChallengeTheme.colorScheme.error,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(pedestalWidth),
+            )
+        }
 
         Box(
             modifier = Modifier
@@ -216,7 +229,7 @@ private fun RankingColumnRunnerUpsPreview() {
     }
 }
 
-/** 연패 0 인 1위 — 캡션에서 🐷 절이 통째로 사라진다. */
+/** 연패 0 인 1위 — 🐷 연패 줄이 통째로 사라진다. */
 @ThemePreviews
 @Composable
 private fun RankingColumnFirstWithoutStreakPreview() {

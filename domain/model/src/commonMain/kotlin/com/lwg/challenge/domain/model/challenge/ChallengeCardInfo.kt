@@ -63,10 +63,12 @@ data class ChallengeCardInfo(
         get() {
             val active = others.filterNot { it.forfeited }
             val verified = active.count { it.verification == VerificationStatus.VERIFIED }
-            val forfeited = others.size - active.size
-            val base = "${active.size}명 중 ${verified}명 인증"
-            return if (forfeited > 0) "$base · 기권 $forfeited" else base
+            return "${active.size}명 중 ${verified}명 인증"
         }
+
+    /** 요약 뒤 꼬리 표식. 기권자가 없으면 null. */
+    val othersForfeitedTagText: String?
+        get() = others.count { it.forfeited }.takeIf { it > 0 }?.let { "기권 $it" }
 }
 
 /**

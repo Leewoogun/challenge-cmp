@@ -244,13 +244,13 @@ private fun myProgressChipVisualOf(chip: MyProgressChip): MyProgressChipVisual =
         MyProgressChipVisual("기권했어요", ChallengeTheme.colorScheme.error, Icons.Filled.Flag)
 }
 
-/** 1:1 시작 대기 — 카운트다운 없이 `시작 전` + 서명 현황 + 절대 마감. */
+/** 1:1 시작 대기 — 카운트다운 없이 서명 현황 + 절대 마감. */
 @ThemePreviews
 @Composable
 private fun PendingHeroOneOnOnePreview() {
     HeroPreviewBox {
         PendingHero(
-            labelText = "시작 전 · 나 vs 수아",
+            labelText = "나 vs 수아",
             signedCountText = "1/2",
             startConditionText = "모두 응답하면 시작돼요.",
             deadlineText = "마감 7/28 24:00",
@@ -264,7 +264,7 @@ private fun PendingHeroOneOnOnePreview() {
 private fun PendingHeroGroupPreview() {
     HeroPreviewBox {
         PendingHero(
-            labelText = "시작 전 · 4명",
+            labelText = "4명",
             signedCountText = "2/5",
             startConditionText = "모두 응답하거나 민수님이 시작하면 시작돼요.",
             deadlineText = "마감 7/28 24:00",

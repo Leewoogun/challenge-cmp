@@ -192,7 +192,11 @@ private fun OathScreenPointBetNoticePreview() {
                     bet = Bet.Point(10_000),
                     notices = listOf(
                         com.lwg.challenge.ui.components.CtaNotice(
-                            "내 포인트 1,000,000 · 신청하면 10,000 포인트가 바로 빠져요",
+                            "내 포인트 1,000,000",
+                            com.lwg.challenge.ui.components.CtaNoticeTone.SECONDARY,
+                        ),
+                        com.lwg.challenge.ui.components.CtaNotice(
+                            "신청하면 10,000 포인트가 바로 빠져요",
                             com.lwg.challenge.ui.components.CtaNoticeTone.SECONDARY,
                         ),
                     ),

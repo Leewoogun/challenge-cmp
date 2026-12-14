@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
@@ -146,6 +147,7 @@ private fun ColumnScope.RulesBody(
                         onClick = { scope.launch { pagerState.animateScrollToPage(POINT_PAGE) } },
                         modifier = Modifier.fillMaxWidth(),
                         textStyle = ChallengeTheme.typography.bold14,
+                        trailingIcon = Icons.Rounded.ChevronRight,
                     )
                 }
                 else -> {

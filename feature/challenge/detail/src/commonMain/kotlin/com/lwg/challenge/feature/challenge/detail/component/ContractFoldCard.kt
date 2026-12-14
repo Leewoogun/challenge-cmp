@@ -325,7 +325,7 @@ private fun ContractFoldCardNoContractPreview() {
 private fun ContractFoldCardPointCollapsedPreview() {
     ContractFoldCardPreviewBox {
         ContractFoldCard(
-            summaryText = "1인당 10,000 포인트 · 판돈 20,000 포인트",
+            summaryText = "1인당 10,000 포인트",
             expanded = false,
             onToggle = {},
             betText = "1인당 10,000 포인트",
@@ -345,7 +345,7 @@ private fun ContractFoldCardPointCollapsedPreview() {
 private fun ContractFoldCardPointPendingExpandedPreview() {
     ContractFoldCardPreviewBox {
         ContractFoldCard(
-            summaryText = "1인당 10,000 포인트 · 판돈 10,000 포인트",
+            summaryText = "1인당 10,000 포인트",
             expanded = true,
             onToggle = {},
             betText = "1인당 10,000 포인트",

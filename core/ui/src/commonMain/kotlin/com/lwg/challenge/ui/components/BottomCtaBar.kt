@@ -33,7 +33,7 @@ enum class CtaNoticeTone {
 }
 
 /**
- * 화면 하단 고정 CTA 바 — 구분선 + 안내 줄(0~2) + 버튼(보통 `LoadingIconButton` 하나).
+ * 화면 하단 고정 CTA 바 — 구분선 + 안내 줄(0~3) + 버튼(보통 `LoadingIconButton` 하나).
  *
  * `imePadding()` 을 걸지 않는다. `ChallengeScaffold` 가 이미 IME 를 반영해 바가 키보드 위로 올라온다.
  */

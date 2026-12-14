@@ -143,15 +143,11 @@ sealed interface ChallengeDetailUiState {
 
         val isPointBet: Boolean get() = detail.bet is Bet.Point
 
-        /** 마감은 히어로가 말해서 요약에서 뺀다. 환불된 파기·만료는 판돈이 의미 없어 뺀다. */
+        /** 마감은 히어로가 말해서 요약에서 뺀다. 판돈은 펼친 계약서에만 둔다. */
         val contractSummaryText: String
             get() = when (val bet = detail.bet) {
                 is Bet.Text -> "진 사람이 ${bet.content}"
-                is Bet.Point -> if (isEndedBeforeStart) {
-                    betText
-                } else {
-                    potText?.let { "$betText · 판돈 $it" } ?: betText
-                }
+                is Bet.Point -> betText
             }
 
         val potText: String? get() = detail.pot?.let { "${formatPoint(it)} 포인트" }
@@ -187,8 +183,8 @@ sealed interface ChallengeDetailUiState {
                     return if (isGroupBeforeStart) "${detail.participants.size}명" else "나 vs ${versusOpponent.nickname}"
                 }
                 if (heroPhase == DetailHeroPhase.UNKNOWN_ENDED) return UNKNOWN_ENDED_LABEL
-                val who = if (isGroupLayout) "${parties.size}명" else "나 vs ${versusOpponent.nickname}"
-                return if (isPending) "시작 전 · $who" else who
+                // 대기 단계는 히어로 큰 줄·하단 버튼이 이미 말하므로 `시작 전` 을 붙이지 않는다
+                return if (isGroupLayout) "${parties.size}명" else "나 vs ${versusOpponent.nickname}"
             }
 
         val heroDeadlineText: String get() = "마감 $deadlineAbsoluteText"
@@ -445,12 +441,8 @@ private fun groupResultOf(parties: List<ChallengeParticipant>, bet: Bet, pot: Lo
         drawn.isNotEmpty() -> GroupResultSplit.Draw(drawn = drawn, forfeiters = forfeiters)
         else -> GroupResultSplit.AllLose(losers = losers.filterNot { it.forfeited }, forfeiters = forfeiters)
     }
-    val betDirectionText = when (bet) {
-        is Bet.Text -> if (winners.isNotEmpty()) {
-            "${losers.joinedNames()} → ${winners.joinedNames()} · ${bet.content}"
-        } else {
-            NO_WINNER_BET_TEXT
-        }
+    val betText = when (bet) {
+        is Bet.Text -> if (winners.isNotEmpty()) bet.content else NO_WINNER_BET_TEXT
         // 받은 사람이 있는지는 서버 payout 만 본다 — outcome 으로 정산 규칙을 다시 세우지 않는다
         is Bet.Point -> pot?.let { amount ->
             val potText = "${formatPoint(amount)} 포인트"
@@ -461,7 +453,12 @@ private fun groupResultOf(parties: List<ChallengeParticipant>, bet: Bet, pot: Lo
             }
         }
     }
-    return GroupResult(split = split, betDirectionText = betDirectionText)
+    val betDirectionText = if (bet is Bet.Text && winners.isNotEmpty()) {
+        "${losers.joinedNames()} → ${winners.joinedNames()}"
+    } else {
+        null
+    }
+    return GroupResult(split = split, betText = betText, betDirectionText = betDirectionText)
 }
 
 /** URL 에 쿼리를 붙이지 않고 캐시 키만 제출 시각으로 가른다. */
@@ -554,11 +551,13 @@ enum class DetailPrimaryAction {
 /**
  * 그룹(3명+) 판정 완료 카드.
  *
- * @property betDirectionText 포인트 내기인데 서버 판돈이 없으면 null 이고 띠를 뺀다.
+ * @property betText 띠 첫 줄. 포인트 내기인데 서버 판돈이 없으면 null 이고 띠를 뺀다.
+ * @property betDirectionText 띠 둘째 줄 `진 사람 → 이긴 사람`. 텍스트 내기에 이긴 사람이 있을 때만.
  */
 @Immutable
 data class GroupResult(
     val split: GroupResultSplit,
+    val betText: String?,
     val betDirectionText: String?,
 )
 

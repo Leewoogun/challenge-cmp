@@ -1433,17 +1433,17 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `시작 대기 히어로는 시작 전과 서명 수와 마감 절대 시각을 말한다`() = runTest {
+    fun `시작 대기 히어로 라벨은 다른 단계와 같고 서명 수와 마감 절대 시각을 말한다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail()
         val group = createViewModel().data()
-        assertEquals("시작 전 · 4명", group.heroLabelText, "거절자는 함께하는 인원에서 빠진다")
+        assertEquals("4명", group.heroLabelText, "거절자는 함께하는 인원에서 빠진다")
         assertEquals("2/5", group.signedCountText)
         assertEquals("마감 1/1 24:00", group.heroDeadlineText)
 
         fakeChallengeRepository.detail = pendingDetail(
             participants = listOf(meAsChallenger(), waitingParticipant(OPPONENT_USER_ID, OPPONENT_NICKNAME)),
         )
-        assertEquals("시작 전 · 나 vs $OPPONENT_NICKNAME", createViewModel().data().heroLabelText)
+        assertEquals("나 vs $OPPONENT_NICKNAME", createViewModel().data().heroLabelText)
     }
 
     @Test
@@ -1600,25 +1600,23 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `시작 대기 계약서 요약도 판돈 라벨을 그대로 쓴다`() = runTest {
+    fun `시작 대기 계약서 요약도 1인당 금액만 쓴다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail().copy(bet = Bet.Point(10_000), pot = 20_000)
 
         val state = createViewModel().data()
 
-        assertEquals("1인당 10,000 포인트 · 판돈 20,000 포인트", state.contractSummaryText)
+        assertEquals("1인당 10,000 포인트", state.contractSummaryText)
     }
 
     @Test
-    fun `접힌 계약서 요약은 내기와 판돈만 말하고 새로 계산하지 않는다`() = runTest {
+    fun `접힌 계약서 요약은 내기만 말하고 판돈은 펼친 계약서에 둔다`() = runTest {
         assertEquals("진 사람이 커피 사기", createViewModel().data().contractSummaryText)
 
         fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000), pot = 20_000)
         val point = createViewModel().data()
-        assertEquals("1인당 10,000 포인트 · 판돈 20,000 포인트", point.contractSummaryText)
+        assertEquals("1인당 10,000 포인트", point.contractSummaryText)
+        assertEquals("20,000 포인트", point.potText)
         assertTrue(point.isPointBet)
-
-        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000), pot = null)
-        assertEquals("1인당 10,000 포인트", createViewModel().data().contractSummaryText, "판돈이 없으면 지어내지 않는다")
     }
 
     @Test
@@ -1680,7 +1678,7 @@ class ChallengeDetailViewModelTest {
 
         val state = createViewModel().data()
 
-        assertEquals("판돈 5,000 포인트를 나눠 가졌어요", state.groupResult?.betDirectionText)
+        assertEquals("판돈 5,000 포인트를 나눠 가졌어요", state.groupResult?.betText)
         assertEquals(
             listOf("+1,668", "+1,666", "+1,666", null, null),
             state.parties.map(state::groupPayoutTextOf),
@@ -1700,7 +1698,7 @@ class ChallengeDetailViewModelTest {
             ),
         )
 
-        assertEquals("판돈 30,000 포인트가 사라졌어요", createViewModel().data().groupResult?.betDirectionText)
+        assertEquals("판돈 30,000 포인트가 사라졌어요", createViewModel().data().groupResult?.betText)
     }
 
     @Test
@@ -1719,7 +1717,7 @@ class ChallengeDetailViewModelTest {
         val result = createViewModel().data().groupResult
 
         assertIs<GroupResultSplit.WinLose>(result?.split)
-        assertNull(result?.betDirectionText)
+        assertNull(result?.betText)
     }
 
     // endregion
@@ -1765,10 +1763,10 @@ class ChallengeDetailViewModelTest {
             ),
         )
 
-        assertEquals(
-            "소영·현우 → $MY_LABEL·$OPPONENT_NICKNAME · 치킨 사기",
-            createViewModel().data().groupResult?.betDirectionText,
-        )
+        val result = createViewModel().data().groupResult
+
+        assertEquals("치킨 사기", result?.betText)
+        assertEquals("소영·현우 → $MY_LABEL·$OPPONENT_NICKNAME", result?.betDirectionText)
     }
 
     @Test
@@ -1787,7 +1785,8 @@ class ChallengeDetailViewModelTest {
 
         assertEquals(listOf(MY_USER_ID, OPPONENT_USER_ID, 3L), split.drawn.map { it.userId })
         assertEquals(listOf(4L), split.forfeiters.map { it.userId })
-        assertEquals(NO_WINNER_BET_TEXT, result?.betDirectionText)
+        assertEquals(NO_WINNER_BET_TEXT, result?.betText)
+        assertNull(result?.betDirectionText)
     }
 
     @Test
@@ -1806,7 +1805,7 @@ class ChallengeDetailViewModelTest {
 
         assertEquals(listOf(MY_USER_ID, OPPONENT_USER_ID, 3L), split.losers.map { it.userId })
         assertEquals(listOf(4L), split.forfeiters.map { it.userId })
-        assertEquals(NO_WINNER_BET_TEXT, result?.betDirectionText)
+        assertEquals(NO_WINNER_BET_TEXT, result?.betText)
     }
 
     @Test
