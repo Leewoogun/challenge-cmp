@@ -17,20 +17,43 @@ import com.lwg.challenge.domain.usecase.GetChallengeDetailDataUseCase
 import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailModalEffect
 import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailUiEffect
 import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailUiState
+import com.lwg.challenge.feature.challenge.detail.contract.DetailHeroPhase
+import com.lwg.challenge.feature.challenge.detail.contract.DetailPrimaryAction
 import com.lwg.challenge.feature.challenge.detail.contract.DEADLINE_AWAITING_JUDGEMENT_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.DEADLINE_REMAINING_PREFIX
 import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_BY_ME_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_BY_OTHER_SUFFIX
 import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_DIALOG_MESSAGE
+import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_1V1_BODY
+import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_1V1_CHALLENGER_SUFFIX
+import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_1V1_REJECTED_BY_ME
+import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_GROUP_BODY
+import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_GROUP_HEADLINE
+import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_LABEL_PREFIX
+import com.lwg.challenge.feature.challenge.detail.contract.EXPIRED_BODY
+import com.lwg.challenge.feature.challenge.detail.contract.EXPIRED_HEADLINE
+import com.lwg.challenge.feature.challenge.detail.contract.REFUND_SUFFIX
+import com.lwg.challenge.feature.challenge.detail.contract.STATUS_EXPIRED
+import com.lwg.challenge.feature.challenge.detail.contract.STATUS_REJECTED
+import com.lwg.challenge.feature.challenge.detail.contract.UNKNOWN_ENDED_HEADLINE
+import com.lwg.challenge.feature.challenge.detail.contract.UNKNOWN_ENDED_LABEL
+import com.lwg.challenge.feature.challenge.detail.contract.GROUP_PARTICIPANTS_TITLE
 import com.lwg.challenge.feature.challenge.detail.contract.GroupResultSplit
 import com.lwg.challenge.feature.challenge.detail.contract.HeadlineTone
 import com.lwg.challenge.feature.challenge.detail.contract.MY_LABEL
 import com.lwg.challenge.feature.challenge.detail.contract.MY_MISSION_LABEL
+import com.lwg.challenge.feature.challenge.detail.contract.MY_PHOTO_DESCRIPTION
 import com.lwg.challenge.feature.challenge.detail.contract.MissionPill
 import com.lwg.challenge.feature.challenge.detail.contract.MyMissionSlot
+import com.lwg.challenge.feature.challenge.detail.contract.MyProgressChip
 import com.lwg.challenge.feature.challenge.detail.contract.NO_WINNER_BET_TEXT
+import com.lwg.challenge.feature.challenge.detail.contract.OPPONENT_TITLE
+import com.lwg.challenge.feature.challenge.detail.contract.PARTICIPATION_TITLE
+import com.lwg.challenge.feature.challenge.detail.contract.PENDING_MISSION_TEXT
+import com.lwg.challenge.feature.challenge.detail.contract.REJECTED_MISSION_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.START_CONDITION_CHALLENGER_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.VERIFICATION_REJECTED_PREFIX
+import com.lwg.challenge.feature.challenge.detail.contract.headlineDisplay
 import com.lwg.challenge.ui.components.RESULT_ALL_LOSE_TEXT
 import com.lwg.challenge.ui.components.RESULT_BOTH_LOSE_TEXT
 import com.lwg.challenge.ui.components.RESULT_DRAW_TEXT
@@ -75,6 +98,8 @@ private val PAST_DEADLINE = LocalDateTime.parse("2026-01-01T00:00:00")
 private val CHALLENGE_DATE = LocalDate.parse("2026-01-01")
 
 private val EXCLUSIVE_END_DEADLINE = LocalDateTime.parse("2026-01-02T00:00:00")
+
+private val ONE_MINUTE_BEFORE_EXCLUSIVE_END = LocalDateTime.parse("2026-01-01T23:59:00")
 
 private val FUTURE_DEADLINE = LocalDateTime.parse("2099-12-31T23:59:00")
 
@@ -580,8 +605,15 @@ class ChallengeDetailViewModelTest {
     // region 인증 진입점·내 미션 슬롯
 
     @Test
-    fun `IN_PROGRESS 면 인증 진입점이 열린다`() = runTest {
-        assertTrue(createViewModel().data().canVerify)
+    fun `마감 전 IN_PROGRESS 면 인증 진입점이 열린다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(deadline = FUTURE_DEADLINE)
+
+        val state = createViewModel().data()
+
+        assertTrue(state.canVerify)
+        assertEquals(DetailPrimaryAction.VERIFY, state.primaryAction)
+
+        viewModelStore.clear()
     }
 
     @Test
@@ -607,12 +639,18 @@ class ChallengeDetailViewModelTest {
         assertFalse(state.canVerify, "기권자의 인증은 서버가 705 로 거부한다")
         assertEquals(MyMissionSlot.NONE, state.myMissionSlot)
         assertFalse(state.canForfeit)
+        assertNull(state.primaryAction)
+        assertFalse(state.isForfeitVisible)
     }
 
     @Test
-    fun `내가 이미 인증했어도 재촬영 진입점이 열린다`() = runTest {
-        fakeChallengeRepository.detail = detailWithMyVerification(
-            verification(status = VerificationStatus.VERIFIED, photoUrl = MY_PHOTO_URL),
+    fun `마감 전이면 내가 이미 인증했어도 재촬영 진입점이 열린다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            deadline = FUTURE_DEADLINE,
+            participants = listOf(
+                me(verification = verification(status = VerificationStatus.VERIFIED, photoUrl = MY_PHOTO_URL)),
+                opponent(),
+            ),
         )
 
         val state = createViewModel().data()
@@ -620,6 +658,9 @@ class ChallengeDetailViewModelTest {
         assertTrue(state.canVerify)
         assertTrue(state.isMyVerified)
         assertEquals(MyMissionSlot.MY_PHOTO_WITH_RETAKE, state.myMissionSlot)
+        assertEquals(DetailPrimaryAction.RETAKE, state.primaryAction)
+
+        viewModelStore.clear()
     }
 
     @Test
@@ -675,6 +716,7 @@ class ChallengeDetailViewModelTest {
         val state = createViewModel().data()
 
         assertEquals(MyMissionSlot.MY_PHOTO, state.myMissionSlot)
+        assertTrue(state.isMyPhotoVisible)
         assertEquals(MY_PHOTO_URL, state.me.verification?.photoUrl, "반려돼도 낸 사진은 남는다")
         assertFalse(state.canVerify, "판정은 마감 시점에 내려지므로 재촬영 창이 없다")
     }
@@ -689,7 +731,18 @@ class ChallengeDetailViewModelTest {
         val state = createViewModel().data()
 
         assertEquals(MyMissionSlot.NONE, state.myMissionSlot)
+        assertFalse(state.isMyPhotoVisible)
         assertNull(state.myPhotoCacheKey)
+    }
+
+    @Test
+    fun `인증하기와 다시 찍기는 하단 바로 옮겨 내 카드엔 낸 사진만 남는다`() = runTest {
+        assertFalse(createViewModel().data().isMyPhotoVisible, "인증 전엔 카드에 그릴 사진이 없다")
+
+        fakeChallengeRepository.detail = detailWithMyVerification(
+            verification(status = VerificationStatus.VERIFIED, photoUrl = MY_PHOTO_URL),
+        )
+        assertTrue(createViewModel().data().isMyPhotoVisible, "다시 찍을 수 있어도 낸 사진은 카드에 남는다")
     }
 
     // endregion
@@ -714,9 +767,9 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `시작 대기가 아닌데 인증 행이 없으면 pill 과 사진 슬롯이 없다`() = runTest {
+    fun `시작 뒤인데 인증 행이 없으면 pill 과 사진 슬롯이 없다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(
-            status = "REJECTED",
+            status = "COMPLETED",
             participants = listOf(me(verification = null), opponent(verification = null)),
         )
 
@@ -912,23 +965,36 @@ class ChallengeDetailViewModelTest {
     // region 기권
 
     @Test
-    fun `IN_PROGRESS 이고 내 인증이 없으면 기권 진입점이 열린다`() = runTest {
+    fun `마감 전 IN_PROGRESS 이고 내 인증이 없으면 기권 진입점이 열린다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(deadline = FUTURE_DEADLINE)
+
         val state = createViewModel().data()
 
         assertTrue(state.canForfeit)
+        assertTrue(state.isForfeitVisible)
         assertEquals(MyMissionSlot.VERIFY_CTA, state.myMissionSlot)
+
+        viewModelStore.clear()
     }
 
     @Test
-    fun `내가 인증하면 기권 진입점이 닫히고 그 자리가 다시 찍기로 바뀐다`() = runTest {
-        fakeChallengeRepository.detail = detailWithMyVerification(
-            verification(status = VerificationStatus.VERIFIED, photoUrl = MY_PHOTO_URL),
+    fun `마감 전 내가 인증하면 기권 진입점이 닫히고 그 자리가 다시 찍기로 바뀐다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            deadline = FUTURE_DEADLINE,
+            participants = listOf(
+                me(verification = verification(status = VerificationStatus.VERIFIED, photoUrl = MY_PHOTO_URL)),
+                opponent(),
+            ),
         )
 
         val state = createViewModel().data()
 
         assertFalse(state.canForfeit)
+        assertFalse(state.isForfeitVisible)
         assertEquals(MyMissionSlot.MY_PHOTO_WITH_RETAKE, state.myMissionSlot)
+        assertEquals(DetailPrimaryAction.RETAKE, state.primaryAction)
+
+        viewModelStore.clear()
     }
 
     @Test
@@ -942,22 +1008,29 @@ class ChallengeDetailViewModelTest {
 
         for (challengeStatus in listOf("IN_PROGRESS", "COMPLETED")) {
             for (myStatus in myStatuses) {
-                fakeChallengeRepository.detail = detailWithMyVerification(
-                    verification = myStatus?.let {
-                        verification(
-                            status = it,
-                            photoUrl = MY_PHOTO_URL.takeIf { _ -> it == VerificationStatus.VERIFIED },
-                        )
-                    },
+                fakeChallengeRepository.detail = sampleDetail(
                     status = challengeStatus,
+                    deadline = FUTURE_DEADLINE,
+                    participants = listOf(
+                        me(
+                            verification = myStatus?.let {
+                                verification(
+                                    status = it,
+                                    photoUrl = MY_PHOTO_URL.takeIf { _ -> it == VerificationStatus.VERIFIED },
+                                )
+                            },
+                        ),
+                        opponent(),
+                    ),
                 )
 
                 val state = createViewModel().data()
 
                 assertFalse(
-                    state.canForfeit && state.myMissionSlot == MyMissionSlot.MY_PHOTO_WITH_RETAKE,
+                    state.isForfeitVisible && state.primaryAction == DetailPrimaryAction.RETAKE,
                     "challengeStatus=$challengeStatus / myStatus=$myStatus 에서 둘이 함께 열렸다",
                 )
+                viewModelStore.clear()
             }
         }
     }
@@ -966,7 +1039,9 @@ class ChallengeDetailViewModelTest {
     fun `COMPLETED 면 기권 진입점이 닫힌다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(status = "COMPLETED")
 
-        assertFalse(createViewModel().data().canForfeit)
+        val state = createViewModel().data()
+        assertFalse(state.canForfeit)
+        assertFalse(state.isForfeitVisible)
     }
 
     @Test
@@ -974,6 +1049,7 @@ class ChallengeDetailViewModelTest {
         val viewModel = createViewModel()
 
         assertEquals(FORFEIT_DIALOG_MESSAGE, viewModel.data().forfeitDialogMessage)
+        assertEquals("기권하면 이 챌린지는 바로 끝나고, 상대가 이겨요. 되돌릴 수 없어요.", FORFEIT_DIALOG_MESSAGE)
 
         viewModel.requestForfeit()
 
@@ -1292,7 +1368,6 @@ class ChallengeDetailViewModelTest {
 
         val state = createViewModel().data()
 
-        assertEquals("거절 시 · 남은 사람끼리 진행", state.rejectRuleText)
         assertEquals(START_CONDITION_CHALLENGER_TEXT, state.startConditionText)
     }
 
@@ -1309,7 +1384,7 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `1대1 보낸 도전장도 그룹과 같은 규칙과 시작 조건 문구를 쓴다`() = runTest {
+    fun `1대1 보낸 도전장도 그룹과 같은 시작 조건 문구를 쓴다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail(
             participants = listOf(meAsChallenger(), waitingParticipant(OPPONENT_USER_ID, OPPONENT_NICKNAME)),
         )
@@ -1318,8 +1393,76 @@ class ChallengeDetailViewModelTest {
 
         assertTrue(state.isPending)
         assertEquals("1/2명 서명", state.participationCountText)
-        assertEquals("거절 시 · 남은 사람끼리 진행", state.rejectRuleText)
         assertEquals(START_CONDITION_CHALLENGER_TEXT, state.startConditionText)
+    }
+
+    @Test
+    fun `시작 대기 참가 행은 나와 거절자를 포함한 전원이고 서명 현황을 단다`() = runTest {
+        fakeChallengeRepository.detail = pendingDetail()
+
+        val state = createViewModel().data()
+
+        assertEquals(listOf(MY_USER_ID, 3L, 4L, 5L, 6L), state.participantRows.map { it.userId })
+        assertEquals(PARTICIPATION_TITLE, state.participantRowsTitle)
+        assertEquals("2/5명 서명", state.participantRowsCountText)
+    }
+
+    @Test
+    fun `시작 대기 행의 미션 자리는 거절이면 참여하지 않아요이고 미수락이면 자리표시다`() = runTest {
+        fakeChallengeRepository.detail = pendingDetail()
+
+        val state = createViewModel().data()
+
+        assertEquals(MY_MISSION, state.rowMissionTextOf(state.me))
+        assertEquals(PENDING_MISSION_TEXT, state.rowMissionTextOf(state.participant(4)))
+        assertEquals(REJECTED_MISSION_TEXT, state.rowMissionTextOf(state.participant(6)))
+        assertTrue(state.isAvatarDimmed(state.participant(6)))
+        assertFalse(state.isAvatarDimmed(state.participant(4)))
+    }
+
+    @Test
+    fun `시작 뒤 참가 행은 나와 거절자를 뺀 다른 당사자이고 1대1 은 상대라고 부른다`() = runTest {
+        val oneOnOne = createViewModel().data()
+        assertEquals(listOf(OPPONENT_USER_ID), oneOnOne.participantRows.map { it.userId })
+        assertEquals(OPPONENT_TITLE, oneOnOne.participantRowsTitle)
+        assertNull(oneOnOne.participantRowsCountText)
+
+        fakeChallengeRepository.detail = sampleDetail(
+            participants = group(
+                extra = listOf(
+                    participant(userId = 3, nickname = "소영", forfeited = true),
+                    rejectedParticipant(4, "현우"),
+                ),
+            ),
+        )
+        val group = createViewModel().data()
+        assertEquals(listOf(OPPONENT_USER_ID, 3L), group.participantRows.map { it.userId })
+        assertEquals(GROUP_PARTICIPANTS_TITLE, group.participantRowsTitle)
+        assertTrue(group.isAvatarDimmed(group.participant(3)), "기권자 아바타는 흐리다")
+    }
+
+    @Test
+    fun `시작 대기 히어로는 시작 전과 서명 수와 마감 절대 시각을 말한다`() = runTest {
+        fakeChallengeRepository.detail = pendingDetail()
+        val group = createViewModel().data()
+        assertEquals("시작 전 · 4명이 함께해요", group.heroLabelText, "거절자는 함께하는 인원에서 빠진다")
+        assertEquals("2/5", group.signedCountText)
+        assertEquals("마감 1/1 24:00", group.heroDeadlineText)
+
+        fakeChallengeRepository.detail = pendingDetail(
+            participants = listOf(meAsChallenger(), waitingParticipant(OPPONENT_USER_ID, OPPONENT_NICKNAME)),
+        )
+        assertEquals("시작 전 · 나 vs $OPPONENT_NICKNAME", createViewModel().data().heroLabelText)
+    }
+
+    @Test
+    fun `시작 뒤 히어로 라벨에는 시작 전이 붙지 않는다`() = runTest {
+        assertEquals("나 vs $OPPONENT_NICKNAME", createViewModel().data().heroLabelText)
+
+        fakeChallengeRepository.detail = sampleDetail(
+            participants = group(extra = listOf(participant(userId = 3, nickname = "소영"))),
+        )
+        assertEquals("3명이 함께해요", createViewModel().data().heroLabelText)
     }
 
     // endregion
@@ -1471,7 +1614,23 @@ class ChallengeDetailViewModelTest {
     fun `시작 대기 판돈 라벨은 서명한 사람 몫이라고 말한다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail().copy(bet = Bet.Point(10_000), pot = 20_000)
 
-        assertEquals("지금 판돈 · 서명한 사람 몫", createViewModel().data().potLabelText)
+        val state = createViewModel().data()
+
+        assertEquals("지금 판돈 · 서명한 사람 몫", state.potLabelText)
+        assertEquals("1인당 10,000 포인트 · 지금 판돈 20,000 포인트", state.contractSummaryText)
+    }
+
+    @Test
+    fun `접힌 계약서 요약은 내기와 판돈만 말하고 새로 계산하지 않는다`() = runTest {
+        assertEquals("진 사람이 커피 사기", createViewModel().data().contractSummaryText)
+
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000), pot = 20_000)
+        val point = createViewModel().data()
+        assertEquals("1인당 10,000 포인트 · 판돈 20,000 포인트", point.contractSummaryText)
+        assertTrue(point.isPointBet)
+
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000), pot = null)
+        assertEquals("1인당 10,000 포인트", createViewModel().data().contractSummaryText, "판돈이 없으면 지어내지 않는다")
     }
 
     @Test
@@ -1554,6 +1713,25 @@ class ChallengeDetailViewModelTest {
         )
 
         assertEquals("받을 사람이 없어 판돈 30,000 포인트가 사라졌어요", createViewModel().data().groupResult?.betDirectionText)
+    }
+
+    @Test
+    fun `포인트 그룹 결과에 서버 판돈이 없으면 띠 문구를 빼고 0 으로 지어내지 않는다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            status = "COMPLETED",
+            bet = Bet.Point(10_000),
+            pot = null,
+            participants = listOf(
+                me(outcome = ChallengeOutcome.WIN).copy(payout = 15_000),
+                opponent().copy(outcome = ChallengeOutcome.WIN, payout = 15_000),
+                participant(userId = 3, nickname = "소영", outcome = ChallengeOutcome.LOSE, payout = 0),
+            ),
+        )
+
+        val result = createViewModel().data().groupResult
+
+        assertIs<GroupResultSplit.WinLose>(result?.split)
+        assertNull(result?.betDirectionText)
     }
 
     // endregion
@@ -1701,6 +1879,594 @@ class ChallengeDetailViewModelTest {
 
         assertEquals(listOf(MY_USER_ID), split.winners.map { it.userId })
         assertEquals(listOf(OPPONENT_USER_ID, 3L), split.losers.map { it.userId })
+    }
+
+    // endregion
+
+    // region 마감 경계
+
+    @Test
+    fun `마감 1분 전이면 마감 전으로 보고 남은 시간이 나온다`() {
+        val headline = headlineDisplay(
+            result = null,
+            deadline = EXCLUSIVE_END_DEADLINE,
+            now = ONE_MINUTE_BEFORE_EXCLUSIVE_END,
+            isGroupLayout = false,
+        )
+
+        assertFalse(headline.isDeadlinePassed)
+        assertEquals(HeadlineTone.URGENT, headline.tone)
+        assertEquals(DEADLINE_REMAINING_PREFIX + headline.remainingText, headline.text)
+    }
+
+    @Test
+    fun `마감 시각 정각이면 마감이 지난 것으로 본다`() {
+        val headline = headlineDisplay(
+            result = null,
+            deadline = EXCLUSIVE_END_DEADLINE,
+            now = EXCLUSIVE_END_DEADLINE,
+            isGroupLayout = false,
+        )
+
+        assertTrue(headline.isDeadlinePassed)
+        assertEquals(HeadlineTone.NEUTRAL, headline.tone)
+        assertNull(headline.remainingText)
+    }
+
+    @Test
+    fun `결과가 먼저 나와도 마감 여부와 남은 시간은 같은 시각으로 잰다`() {
+        val before = headlineDisplay(
+            result = ChallengeOutcome.LOSE,
+            deadline = EXCLUSIVE_END_DEADLINE,
+            now = ONE_MINUTE_BEFORE_EXCLUSIVE_END,
+            isGroupLayout = true,
+        )
+        val after = headlineDisplay(
+            result = ChallengeOutcome.LOSE,
+            deadline = EXCLUSIVE_END_DEADLINE,
+            now = EXCLUSIVE_END_DEADLINE,
+            isGroupLayout = true,
+        )
+
+        assertEquals(RESULT_LOSE_TEXT, before.text)
+        assertFalse(before.isDeadlinePassed)
+        assertTrue(before.remainingText != null)
+        assertTrue(after.isDeadlinePassed)
+        assertNull(after.remainingText)
+    }
+
+    @Test
+    fun `마감이 지나면 Data 의 마감 판단도 헤드라인과 같다`() = runTest {
+        val state = createViewModel().data()
+
+        assertTrue(state.isDeadlinePassed)
+        assertEquals(DEADLINE_AWAITING_JUDGEMENT_TEXT, state.headline.text)
+    }
+
+    @Test
+    fun `마감 전이면 Data 의 마감 판단도 헤드라인과 같다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(deadline = FUTURE_DEADLINE)
+
+        val state = createViewModel().data()
+
+        assertFalse(state.isDeadlinePassed)
+        assertEquals(HeadlineTone.URGENT, state.headline.tone)
+
+        viewModelStore.clear()
+    }
+
+    // endregion
+
+    // region 히어로
+
+    @Test
+    fun `시작 대기면 히어로가 PENDING 이고 남은 시간을 세지 않는다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(status = "PENDING", deadline = FUTURE_DEADLINE)
+
+        val state = createViewModel().data()
+
+        assertEquals(DetailHeroPhase.PENDING, state.heroPhase)
+        assertNull(state.heroRemainingText)
+        assertNull(state.myProgressChip)
+
+        viewModelStore.clear()
+    }
+
+    @Test
+    fun `진행 중 마감 전이면 히어로가 IN_PROGRESS 이고 남은 시간이 나온다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(deadline = FUTURE_DEADLINE)
+
+        val state = createViewModel().data()
+
+        assertEquals(DetailHeroPhase.IN_PROGRESS, state.heroPhase)
+        assertEquals(state.headline.remainingText, state.heroRemainingText)
+        assertTrue(state.heroRemainingText != null)
+
+        viewModelStore.clear()
+    }
+
+    @Test
+    fun `진행 중인데 마감이 지나면 히어로가 판정 대기다`() = runTest {
+        val state = createViewModel().data()
+
+        assertEquals(DetailHeroPhase.AWAITING_JUDGEMENT, state.heroPhase)
+        assertNull(state.heroRemainingText)
+    }
+
+    @Test
+    fun `완료에 내 결과가 있으면 히어로가 RESULT 다`() = runTest {
+        fakeChallengeRepository.detail = completedDetail(ChallengeOutcome.WIN)
+
+        assertEquals(DetailHeroPhase.RESULT, createViewModel().data().heroPhase)
+    }
+
+    @Test
+    fun `완료인데 내 결과가 없으면 히어로가 판정 대기다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(status = "COMPLETED")
+
+        assertEquals(DetailHeroPhase.AWAITING_JUDGEMENT, createViewModel().data().heroPhase)
+    }
+
+    @Test
+    fun `진행 중 인증 전이면 내 상태 칩이 NOT_VERIFIED 다`() = runTest {
+        assertEquals(MyProgressChip.NOT_VERIFIED, createViewModel().data().myProgressChip)
+    }
+
+    @Test
+    fun `진행 중 인증했으면 내 상태 칩이 VERIFIED 다`() = runTest {
+        fakeChallengeRepository.detail = detailWithMyVerification(
+            verification(status = VerificationStatus.VERIFIED, photoUrl = MY_PHOTO_URL),
+        )
+
+        assertEquals(MyProgressChip.VERIFIED, createViewModel().data().myProgressChip)
+    }
+
+    @Test
+    fun `진행 중 사진이 반려됐으면 내 상태 칩이 REJECTED 다`() = runTest {
+        fakeChallengeRepository.detail = detailWithMyVerification(
+            verification(status = VerificationStatus.FAILED, photoUrl = MY_PHOTO_URL, aiReason = AI_REASON),
+        )
+
+        assertEquals(MyProgressChip.REJECTED, createViewModel().data().myProgressChip)
+    }
+
+    @Test
+    fun `진행 중 사진 없이 실패했으면 내 상태 칩이 FAILED 다`() = runTest {
+        fakeChallengeRepository.detail = detailWithMyVerification(verification(status = VerificationStatus.FAILED))
+
+        assertEquals(MyProgressChip.FAILED, createViewModel().data().myProgressChip)
+    }
+
+    @Test
+    fun `완료된 챌린지엔 내 상태 칩이 없다`() = runTest {
+        fakeChallengeRepository.detail = completedDetail(ChallengeOutcome.LOSE)
+
+        assertNull(createViewModel().data().myProgressChip)
+    }
+
+    // endregion
+
+    // region 그룹 진행 중 기권
+
+    @Test
+    fun `그룹 진행 중 내가 기권하면 결과 대신 진행 중 히어로와 기권 칩이 나온다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            deadline = FUTURE_DEADLINE,
+            participants = group(
+                me = me(forfeited = true, outcome = ChallengeOutcome.LOSE),
+                extra = listOf(participant(userId = 3, nickname = "소영")),
+            ),
+        )
+
+        val state = createViewModel().data()
+
+        assertTrue(state.isMyForfeitedInGroup)
+        assertEquals(DetailHeroPhase.IN_PROGRESS, state.heroPhase)
+        assertEquals(MyProgressChip.FORFEITED, state.myProgressChip)
+        assertTrue(state.heroRemainingText != null, "결과가 먼저 와도 남은 시간을 보여 줘야 한다")
+        assertNull(state.primaryAction)
+        assertFalse(state.isForfeitVisible)
+
+        viewModelStore.clear()
+    }
+
+    @Test
+    fun `그룹 진행 중 기권자가 다른 사람이면 내 그룹 기권이 아니다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            participants = group(extra = listOf(participant(userId = 3, nickname = "소영", forfeited = true))),
+        )
+
+        assertFalse(createViewModel().data().isMyForfeitedInGroup)
+    }
+
+    @Test
+    fun `1대1 에서 내 기권은 그룹 진행 중 기권으로 보지 않는다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            status = "COMPLETED",
+            participants = listOf(me(forfeited = true, outcome = ChallengeOutcome.LOSE), opponent()),
+        )
+
+        val state = createViewModel().data()
+
+        assertFalse(state.isMyForfeitedInGroup)
+        assertEquals(DetailHeroPhase.RESULT, state.heroPhase)
+    }
+
+    @Test
+    fun `그룹 판정이 끝난 뒤 내 기권은 결과로 보여 준다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            status = "COMPLETED",
+            participants = group(
+                me = me(forfeited = true, outcome = ChallengeOutcome.LOSE),
+                extra = listOf(participant(userId = 3, nickname = "소영", outcome = ChallengeOutcome.WIN)),
+            ),
+        )
+
+        val state = createViewModel().data()
+
+        assertFalse(state.isMyForfeitedInGroup)
+        assertEquals(DetailHeroPhase.RESULT, state.heroPhase)
+    }
+
+    // endregion
+
+    // region 하단 주 버튼 · 마감 뒤 숨김
+
+    @Test
+    fun `마감 전 인증 전이면 주 버튼이 인증하기이고 기권이 보인다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(deadline = FUTURE_DEADLINE)
+
+        val state = createViewModel().data()
+
+        assertEquals(DetailPrimaryAction.VERIFY, state.primaryAction)
+        assertTrue(state.isVerifyVisible)
+        assertTrue(state.isForfeitVisible)
+
+        viewModelStore.clear()
+    }
+
+    @Test
+    fun `마감이 지나면 인증하기와 기권을 숨긴다`() = runTest {
+        val state = createViewModel().data()
+
+        assertNull(state.primaryAction)
+        assertFalse(state.isVerifyVisible)
+        assertFalse(state.isForfeitVisible)
+    }
+
+    @Test
+    fun `마감 전 인증을 마쳤으면 주 버튼이 다시 찍기이고 기권은 숨긴다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            deadline = FUTURE_DEADLINE,
+            participants = listOf(
+                me(verification = verification(status = VerificationStatus.VERIFIED, photoUrl = MY_PHOTO_URL)),
+                opponent(),
+            ),
+        )
+
+        val state = createViewModel().data()
+
+        assertEquals(DetailPrimaryAction.RETAKE, state.primaryAction)
+        assertTrue(state.isVerifyVisible)
+        assertFalse(state.isForfeitVisible)
+
+        viewModelStore.clear()
+    }
+
+    @Test
+    fun `마감이 지나면 다시 찍기도 숨긴다`() = runTest {
+        fakeChallengeRepository.detail = detailWithMyVerification(
+            verification(status = VerificationStatus.VERIFIED, photoUrl = MY_PHOTO_URL),
+        )
+
+        val state = createViewModel().data()
+
+        assertNull(state.primaryAction)
+        assertFalse(state.isVerifyVisible)
+    }
+
+    @Test
+    fun `시작 대기에서 서버가 지금 시작을 허락하면 주 버튼이 지금 시작이다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(status = "PENDING", canStartNow = true)
+
+        val state = createViewModel().data()
+
+        assertEquals(DetailPrimaryAction.START_NOW, state.primaryAction)
+        assertFalse(state.isVerifyVisible)
+        assertFalse(state.isForfeitVisible)
+    }
+
+    @Test
+    fun `시작 대기에서 지금 시작을 못 하면 주 버튼이 없다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(status = "PENDING", deadline = FUTURE_DEADLINE)
+
+        assertNull(createViewModel().data().primaryAction)
+
+        viewModelStore.clear()
+    }
+
+    @Test
+    fun `완료된 챌린지엔 주 버튼이 없다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            status = "COMPLETED",
+            deadline = FUTURE_DEADLINE,
+            participants = listOf(me(outcome = ChallengeOutcome.WIN), opponent()),
+        )
+
+        val state = createViewModel().data()
+
+        assertNull(state.primaryAction)
+        assertFalse(state.isForfeitVisible)
+
+        viewModelStore.clear()
+    }
+
+    // endregion
+
+    // region 펼침
+
+    private fun photoParticipant(userId: Long) = participant(
+        userId = userId,
+        nickname = "참가자$userId",
+        verification = verification(status = VerificationStatus.VERIFIED, photoUrl = "/photos/$userId"),
+    )
+
+    private fun detailWithOtherPhotos() = sampleDetail(
+        participants = listOf(
+            me(),
+            opponent(verification = verification(status = VerificationStatus.VERIFIED, photoUrl = OPPONENT_PHOTO_URL)),
+            photoParticipant(3),
+            participant(userId = 4, nickname = "미인증"),
+        ),
+    )
+
+    @Test
+    fun `사진을 낸 다른 참가자는 펼칠 수 있다`() = runTest {
+        fakeChallengeRepository.detail = detailWithOtherPhotos()
+
+        val state = createViewModel().data()
+
+        assertTrue(state.isParticipantExpandable(state.participant(OPPONENT_USER_ID)))
+        assertTrue(state.isParticipantExpandable(state.participant(3L)))
+    }
+
+    @Test
+    fun `사진이 없는 참가자와 나는 펼칠 수 없다`() = runTest {
+        fakeChallengeRepository.detail = detailWithOtherPhotos()
+
+        val state = createViewModel().data()
+
+        assertFalse(state.isParticipantExpandable(state.participant(4L)))
+        assertFalse(state.isParticipantExpandable(state.me))
+    }
+
+    @Test
+    fun `탈퇴로 사진이 삭제된 참가자도 펼쳐 삭제 문구를 보여 준다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            participants = listOf(
+                me(),
+                opponent(verification = verification(status = VerificationStatus.VERIFIED, photoDeleted = true)),
+            ),
+        )
+
+        val state = createViewModel().data()
+
+        assertTrue(state.isParticipantExpandable(state.participant(OPPONENT_USER_ID)))
+    }
+
+    @Test
+    fun `기권한 참가자는 사진이 있어도 펼칠 수 없다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            participants = listOf(
+                me(),
+                opponent(
+                    forfeited = true,
+                    verification = verification(status = VerificationStatus.VERIFIED, photoUrl = OPPONENT_PHOTO_URL),
+                ),
+            ),
+        )
+
+        val state = createViewModel().data()
+
+        assertFalse(state.isParticipantExpandable(state.participant(OPPONENT_USER_ID)))
+    }
+
+    @Test
+    fun `인증 사진 이름은 나와 다른 사람을 가른다`() = runTest {
+        val state = createViewModel().data()
+
+        assertEquals(MY_PHOTO_DESCRIPTION, state.photoDescriptionOf(state.me))
+        assertEquals("${OPPONENT_NICKNAME}의 인증 사진", state.photoDescriptionOf(state.versusOpponent))
+    }
+
+    // endregion
+
+    // region 파기·만료 (§12-1)
+
+    private fun cancelled1v1ChallengerDetail() = sampleDetail(
+        status = STATUS_REJECTED,
+        participants = listOf(
+            me(verification = null).copy(isChallenger = true),
+            opponent(verification = null, response = ParticipantResponse.REJECTED, signature = null, signedAt = null),
+        ),
+        contract = Contract(content = "영혼의 맹세", isFinalized = false),
+    )
+
+    private fun cancelled1v1RejectedByMeDetail() = sampleDetail(
+        status = STATUS_REJECTED,
+        participants = listOf(
+            me(verification = null).copy(response = ParticipantResponse.REJECTED, signature = null, signedAt = null),
+            opponent(verification = null).copy(isChallenger = true),
+        ),
+        contract = Contract(content = "영혼의 맹세", isFinalized = false),
+    )
+
+    private fun cancelledGroupDetail(bet: Bet = Bet.Text("커피 사기"), pot: Long? = null) = sampleDetail(
+        status = STATUS_REJECTED,
+        bet = bet,
+        pot = pot,
+        participants = listOf(
+            me(verification = null),
+            opponent(verification = null).copy(isChallenger = true),
+            participant(userId = 3, nickname = "지연", verification = null, response = ParticipantResponse.REJECTED,
+                mission = null, signature = null, signedAt = null),
+            participant(userId = 4, nickname = "현우", verification = null, response = ParticipantResponse.REJECTED,
+                mission = null, signature = null, signedAt = null),
+        ),
+        contract = Contract(content = "영혼의 맹세", isFinalized = false),
+    )
+
+    private fun expiredDetail(bet: Bet = Bet.Text("커피 사기"), pot: Long? = null) = sampleDetail(
+        status = STATUS_EXPIRED,
+        bet = bet,
+        pot = pot,
+        participants = listOf(
+            me(verification = null).copy(isChallenger = true),
+            opponent(verification = null, response = ParticipantResponse.WAITING, signature = null, signedAt = null),
+        ),
+        contract = Contract(content = "영혼의 맹세", isFinalized = false),
+    )
+
+    @Test
+    fun `일대일 파기 · 신청자 시점이면 CANCELLED 히어로에 상대 이름이 나온다`() = runTest {
+        fakeChallengeRepository.detail = cancelled1v1ChallengerDetail()
+
+        val state = createViewModel().data()
+
+        assertEquals(DetailHeroPhase.CANCELLED, state.heroPhase)
+        assertNull(state.primaryAction)
+        assertFalse(state.isForfeitVisible)
+        assertFalse(state.isRulesEntryVisible)
+        assertFalse(state.isMyMissionVisible)
+        assertEquals("${CANCELLED_LABEL_PREFIX}나 vs $OPPONENT_NICKNAME", state.heroLabelText)
+        assertEquals("$OPPONENT_NICKNAME$CANCELLED_1V1_CHALLENGER_SUFFIX", state.cancelledHeadlineText)
+        assertEquals(CANCELLED_1V1_BODY, state.cancelledBodyText)
+        assertNull(state.refundText)
+        assertEquals(PARTICIPATION_TITLE, state.participantRowsTitle)
+        assertEquals("1/2명 서명", state.participantRowsCountText)
+    }
+
+    @Test
+    fun `일대일 파기 · 거절한 나 시점이면 이름 없이 거절 문구가 나온다`() = runTest {
+        fakeChallengeRepository.detail = cancelled1v1RejectedByMeDetail()
+
+        val state = createViewModel().data()
+
+        assertEquals(DetailHeroPhase.CANCELLED, state.heroPhase)
+        assertEquals(CANCELLED_1V1_REJECTED_BY_ME, state.cancelledHeadlineText)
+        assertEquals(CANCELLED_1V1_BODY, state.cancelledBodyText)
+        assertNull(state.primaryAction)
+        assertFalse(state.isForfeitVisible)
+    }
+
+    @Test
+    fun `그룹 파기면 함께할 사람이 모이지 않았다고 말한다`() = runTest {
+        fakeChallengeRepository.detail = cancelledGroupDetail()
+
+        val state = createViewModel().data()
+
+        assertEquals(DetailHeroPhase.CANCELLED, state.heroPhase)
+        assertEquals(CANCELLED_GROUP_HEADLINE, state.cancelledHeadlineText)
+        assertEquals(CANCELLED_GROUP_BODY, state.cancelledBodyText)
+        assertNull(state.primaryAction)
+        assertFalse(state.isForfeitVisible)
+        assertFalse(state.isRulesEntryVisible)
+        assertEquals(PARTICIPATION_TITLE, state.participantRowsTitle)
+    }
+
+    @Test
+    fun `그룹 포인트 파기 · 서명한 나면 환불 줄이 나온다`() = runTest {
+        fakeChallengeRepository.detail = cancelledGroupDetail(bet = Bet.Point(10_000), pot = 20_000)
+
+        val state = createViewModel().data()
+
+        assertEquals("건 10,000$REFUND_SUFFIX", state.refundText)
+    }
+
+    @Test
+    fun `파기 포인트 서명하지 않은 나면 환불 줄이 없다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            status = STATUS_REJECTED,
+            bet = Bet.Point(10_000),
+            pot = 10_000,
+            participants = listOf(
+                me(verification = null).copy(response = ParticipantResponse.REJECTED, signature = null, signedAt = null),
+                opponent(verification = null).copy(isChallenger = true),
+            ),
+        )
+
+        assertNull(createViewModel().data().refundText)
+    }
+
+    @Test
+    fun `파기 텍스트 내기면 환불 줄이 없다`() = runTest {
+        fakeChallengeRepository.detail = cancelled1v1ChallengerDetail()
+
+        assertNull(createViewModel().data().refundText)
+    }
+
+    @Test
+    fun `만료면 EXPIRED 히어로에 마감 문구가 나온다`() = runTest {
+        fakeChallengeRepository.detail = expiredDetail()
+
+        val state = createViewModel().data()
+
+        assertEquals(DetailHeroPhase.EXPIRED, state.heroPhase)
+        assertNull(state.primaryAction)
+        assertFalse(state.isForfeitVisible)
+        assertFalse(state.isRulesEntryVisible)
+        assertFalse(state.isMyMissionVisible)
+        assertEquals(EXPIRED_HEADLINE, state.cancelledHeadlineText)
+        assertEquals(EXPIRED_BODY, state.cancelledBodyText)
+    }
+
+    @Test
+    fun `만료 포인트 서명한 나면 환불 줄이 나온다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            status = STATUS_EXPIRED,
+            bet = Bet.Point(5_000),
+            pot = 5_000,
+            participants = listOf(
+                me(verification = null).copy(isChallenger = true),
+                opponent(verification = null, response = ParticipantResponse.WAITING, signature = null, signedAt = null),
+            ),
+        )
+
+        assertEquals("건 5,000$REFUND_SUFFIX", createViewModel().data().refundText)
+    }
+
+    @Test
+    fun `파기와 만료 계약서 요약은 판돈을 생략한다`() = runTest {
+        fakeChallengeRepository.detail = cancelledGroupDetail(bet = Bet.Point(10_000), pot = 20_000)
+        assertEquals("1인당 10,000 포인트", createViewModel().data().contractSummaryText)
+
+        fakeChallengeRepository.detail = cancelled1v1ChallengerDetail()
+        assertEquals("진 사람이 커피 사기", createViewModel().data().contractSummaryText)
+    }
+
+    @Test
+    fun `파기와 만료 참가 행은 대기처럼 전원이고 응답 pill 이다`() = runTest {
+        fakeChallengeRepository.detail = cancelled1v1ChallengerDetail()
+        val state = createViewModel().data()
+        assertEquals(2, state.participantRows.size)
+        assertTrue(state.participantRows.any { it.response == ParticipantResponse.REJECTED })
+
+        val pill = state.missionPillOf(state.participantRows.first { it.response == ParticipantResponse.REJECTED })
+        assertIs<MissionPill.Response>(pill)
+    }
+
+    @Test
+    fun `알 수 없는 상태는 UNKNOWN_ENDED 히어로로 떨어진다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(status = "SOME_FUTURE_STATUS")
+
+        val state = createViewModel().data()
+
+        assertEquals(DetailHeroPhase.UNKNOWN_ENDED, state.heroPhase)
+        assertNull(state.primaryAction)
+        assertFalse(state.isForfeitVisible)
+        assertEquals(UNKNOWN_ENDED_LABEL, state.heroLabelText)
+        assertEquals(UNKNOWN_ENDED_HEADLINE, state.cancelledHeadlineText)
+        assertNull(state.cancelledBodyText)
     }
 
     // endregion

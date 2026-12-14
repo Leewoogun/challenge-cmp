@@ -12,6 +12,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.ChallengeLoadingScreen
@@ -27,6 +31,8 @@ import com.lwg.challenge.domain.model.signature.SignatureStroke
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
+import com.lwg.challenge.ui.components.ChallengeRulesEntryButton
+import com.lwg.challenge.ui.components.ChallengeRulesSheet
 import com.lwg.challenge.ui.components.ContractCard
 import com.lwg.challenge.ui.components.signature.SignatureField
 import kotlinx.datetime.LocalDateTime
@@ -60,6 +66,8 @@ private fun OathForm(
     onSignatureChange: (Signature) -> Unit,
     onSubmit: () -> Unit,
 ) {
+    var isRulesSheetVisible by rememberSaveable { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -81,8 +89,11 @@ private fun OathForm(
                 myMission = uiState.myMission,
                 penalty = uiState.betText,
                 deadlineText = uiState.deadlineText,
-                rejectRuleLabel = uiState.rejectRuleLabel,
             )
+
+            VerticalSpacer(4.dp)
+
+            ChallengeRulesEntryButton(onClick = { isRulesSheetVisible = true })
         }
 
         // 서명 캔버스를 스크롤 안에 넣으면 드래그가 스크롤과 다퉈 고정 영역에 둔다
@@ -115,6 +126,14 @@ private fun OathForm(
                 onClick = onSubmit,
             )
         }
+    }
+
+    if (isRulesSheetVisible) {
+        ChallengeRulesSheet(
+            isGroup = uiState.isGroup,
+            isPointBet = uiState.isPointBet,
+            onDismiss = { isRulesSheetVisible = false },
+        )
     }
 }
 

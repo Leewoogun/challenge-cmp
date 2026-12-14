@@ -487,7 +487,7 @@ class ChallengeCreateViewModelTest {
     }
 
     @Test
-    fun `맹세 단계는 1명이면 대결 상대 행이고 규칙 행이 없다`() = runTest {
+    fun `맹세 단계는 1명이면 대결 상대 행이고 1대1 규칙을 보인다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
         viewModel.fillMissionAndGoToOath(listOf(sampleFriend(1, "민수")))
@@ -495,11 +495,11 @@ class ChallengeCreateViewModelTest {
         val state = viewModel.oath()
         assertEquals("대결 상대", state.partyLabel)
         assertEquals("민수", state.partyText)
-        assertEquals(null, state.rejectRuleLabel)
+        assertFalse(state.isGroup)
     }
 
     @Test
-    fun `맹세 단계는 2명 이상이면 함께하는 사람을 고른 순서로 잇고 규칙 라벨을 보인다`() = runTest {
+    fun `맹세 단계는 2명 이상이면 함께하는 사람을 고른 순서로 잇고 그룹 규칙을 보인다`() = runTest {
         val viewModel = createViewModel()
         subscribeUiState(viewModel)
         viewModel.fillMissionAndGoToOath(listOf(sampleFriend(1, "민수"), sampleFriend(2, "지연"), sampleFriend(3, "현우")))
@@ -507,7 +507,7 @@ class ChallengeCreateViewModelTest {
         val state = viewModel.oath()
         assertEquals("함께하는 사람", state.partyLabel)
         assertEquals("민수·지연·현우", state.partyText)
-        assertEquals("남은 사람끼리 진행", state.rejectRuleLabel)
+        assertTrue(state.isGroup)
     }
 
     @Test

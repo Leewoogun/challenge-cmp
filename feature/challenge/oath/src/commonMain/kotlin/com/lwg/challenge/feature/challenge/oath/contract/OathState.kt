@@ -77,6 +77,8 @@ sealed interface OathUiState {
 
         val betText: String get() = detail.bet.contractText
 
+        val isPointBet: Boolean get() = detail.bet is Bet.Point
+
         private val pointBetAmount: Long? get() = (detail.bet as? Bet.Point)?.amount
 
         // 잔액 비교는 입력 검증일 뿐이다. 잔액을 모르면 서버(705)에 맡긴다

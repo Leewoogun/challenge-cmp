@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
 import com.lwg.challenge.designsystem.preview.ThemePreviews
@@ -97,9 +99,10 @@ internal fun GroupResultCard(
                 }
             }
 
-            VerticalSpacer(12.dp)
-
-            ChallengePenaltyArea(text = result.betDirectionText)
+            result.betDirectionText?.let { text ->
+                VerticalSpacer(12.dp)
+                ChallengePenaltyArea(text = text)
+            }
         }
     }
 }
@@ -165,6 +168,7 @@ private fun ResultSection(
             )
             Text(
                 text = title,
+                modifier = Modifier.semantics { heading() },
                 style = ChallengeTheme.typography.bold12,
                 color = accent,
             )
@@ -261,6 +265,24 @@ private fun GroupResultCardPointPreview() {
             ),
             nameOf = previewNameOf,
             payoutOf = { if (it.isMe) "+1,668" else if (it.userId <= 3) "+1,666" else null },
+        )
+    }
+}
+
+/** 포인트 내기인데 서버 판돈이 없음 — 0 으로 지어내지 않고 띠를 뺀다. */
+@ThemePreviews
+@Composable
+private fun GroupResultCardPointWithoutPotPreview() {
+    GroupResultCardPreviewBox {
+        GroupResultCard(
+            result = GroupResult(
+                split = GroupResultSplit.WinLose(
+                    winners = listOf(previewPerson(1, "이우건", isMe = true), previewPerson(2, "민수")),
+                    losers = listOf(previewPerson(3, "지연")),
+                ),
+                betDirectionText = null,
+            ),
+            nameOf = previewNameOf,
         )
     }
 }

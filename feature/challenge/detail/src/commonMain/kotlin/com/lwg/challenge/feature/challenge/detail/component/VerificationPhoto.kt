@@ -43,6 +43,7 @@ private const val PHOTO_DELETED_TEXT = "탈퇴한 사용자의 사진은 삭제�
  *
  * @param cacheKey 교체해도 URL 이 같아 옛 사진이 돌아오므로 필수로 받는다.
  * @param photoDeleted 탈퇴로 사진이 영구 삭제된 칸. 다시 받을 대상이 없어 재시도를 열지 않는다.
+ * @param contentDescription 사진이 그려질 때 읽어 줄 이름. 문구 칸은 글자가 스스로 읽힌다.
  */
 @Composable
 internal fun VerificationPhoto(
@@ -51,6 +52,7 @@ internal fun VerificationPhoto(
     cacheKey: String?,
     modifier: Modifier = Modifier,
     photoDeleted: Boolean = false,
+    contentDescription: String? = null,
 ) {
     Box(
         modifier = modifier
@@ -66,14 +68,14 @@ internal fun VerificationPhoto(
             status == VerificationStatus.FAILED && photoUrl == null ->
                 PhotoMessage(VERIFICATION_FAILED_TEXT)
             photoUrl == null -> PhotoMessage(LOAD_FAILED_TEXT)
-            else -> RemotePhoto(url = photoUrl, cacheKey = cacheKey)
+            else -> RemotePhoto(url = photoUrl, cacheKey = cacheKey, contentDescription = contentDescription)
         }
     }
 }
 
 /** 로드 실패를 빈 칸으로 삼키면 URL 조인 사고가 QA 를 통과하므로 문구와 재시도를 남긴다. */
 @Composable
-private fun RemotePhoto(url: String, cacheKey: String?) {
+private fun RemotePhoto(url: String, cacheKey: String?, contentDescription: String?) {
     val context = LocalPlatformContext.current
 
     val request = remember(context, url, cacheKey) {
@@ -90,7 +92,7 @@ private fun RemotePhoto(url: String, cacheKey: String?) {
     key(retryTick) {
         SubcomposeAsyncImage(
             model = request,
-            contentDescription = null,
+            contentDescription = contentDescription,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
             loading = { CenteredSlot { PhotoMessage(LOADING_TEXT) } },

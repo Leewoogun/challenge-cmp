@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
@@ -36,6 +37,8 @@ import com.lwg.challenge.domain.model.signature.SignatureStroke
 import com.lwg.challenge.feature.challenge.oath.component.InsufficientPointsCard
 import com.lwg.challenge.feature.challenge.oath.contract.OathUiState
 import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
+import com.lwg.challenge.ui.components.ChallengeRulesEntryButton
+import com.lwg.challenge.ui.components.ChallengeRulesSheet
 import com.lwg.challenge.ui.components.ContractCard
 import com.lwg.challenge.ui.components.CtaNotice
 import com.lwg.challenge.ui.components.CtaNoticeTone
@@ -59,6 +62,7 @@ internal fun OathFormScreen(
     modifier: Modifier = Modifier,
 ) {
     var isSigning by remember { mutableStateOf(false) }
+    var isRulesSheetVisible by rememberSaveable { mutableStateOf(false) }
     // 매 recomposition 새 List 를 넘기면 바 skipping 이 깨진다
     val notices = remember(uiState.startNoticeText, uiState.pointNoticeText) {
         listOfNotNull(uiState.startNoticeText, uiState.pointNoticeText).map { CtaNotice(it, CtaNoticeTone.SECONDARY) }
@@ -98,8 +102,6 @@ internal fun OathFormScreen(
                 penalty = uiState.betText,
                 deadlineText = uiState.deadlineText,
                 extraMissionRows = uiState.missionRows,
-                ruleSentence = uiState.detail.ruleSentence,
-                settlementSentence = uiState.detail.settlementSentence,
                 footer = {
                     // 내 서명은 카드 밖 패드가 받으므로 명단엔 나를 넣지 않는다. 미션은 바로 위 행에 이미 있다.
                     SignerList(
@@ -111,7 +113,11 @@ internal fun OathFormScreen(
                 },
             )
 
-            VerticalSpacer(16.dp)
+            VerticalSpacer(4.dp)
+
+            ChallengeRulesEntryButton(onClick = { isRulesSheetVisible = true })
+
+            VerticalSpacer(12.dp)
 
             if (uiState.isPointShort) {
                 InsufficientPointsCard(
@@ -171,6 +177,14 @@ internal fun OathFormScreen(
                 onClick = onSubmit,
             )
         }
+    }
+
+    if (isRulesSheetVisible) {
+        ChallengeRulesSheet(
+            isGroup = uiState.isGroupLayout,
+            isPointBet = uiState.isPointBet,
+            onDismiss = { isRulesSheetVisible = false },
+        )
     }
 }
 

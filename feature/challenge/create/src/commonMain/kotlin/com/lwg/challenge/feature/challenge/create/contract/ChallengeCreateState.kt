@@ -7,7 +7,6 @@ import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.ui.components.CtaNotice
 import com.lwg.challenge.ui.components.CtaNoticeTone
-import com.lwg.challenge.ui.components.REJECT_RULE_TEXT
 import com.lwg.challenge.ui.components.contractText
 import com.lwg.challenge.ui.components.formatPoint
 import com.lwg.challenge.utils.datetime.kstDeadlineHintText
@@ -173,16 +172,15 @@ sealed interface ChallengeCreateUiState {
         override val step: ChallengeCreateStep
             get() = ChallengeCreateStep.OATH
 
-        private val isGroup: Boolean get() = opponents.size >= 2
+        val isGroup: Boolean get() = opponents.size >= 2
+
+        val isPointBet: Boolean get() = bet is Bet.Point
 
         val partyLabel: String get() = if (isGroup) "함께하는 사람" else "대결 상대"
 
         val partyText: String get() = opponents.joinToString("·") { it.nickname }
 
         val betText: String get() = bet.contractText
-
-        // 3명 이상이면 계약서에 규칙 문장이 실리므로 신청자도 서명 전에 규칙을 본다
-        val rejectRuleLabel: String? get() = if (isGroup) REJECT_RULE_TEXT else null
 
         /**
          * 유효 서명 판정은 "획 ≥ 1개" 뿐이다 — 서버 검증과 규칙이 갈라지면 클라를 통과한 서명이

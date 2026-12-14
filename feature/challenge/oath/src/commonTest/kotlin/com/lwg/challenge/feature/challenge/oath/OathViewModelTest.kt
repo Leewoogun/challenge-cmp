@@ -272,13 +272,20 @@ class OathViewModelTest {
     }
 
     @Test
-    fun `포인트 내기는 계약서 내기 행에 1인당 금액을 쓰고 정산 문장을 그대로 싣는다`() = runTest {
-        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000), settlementSentence = "정산 문장")
+    fun `포인트 내기는 계약서 내기 행에 1인당 금액을 쓰고 포인트 규칙 창을 고른다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000))
 
         val state = createViewModel().data()
 
         assertEquals("1인당 10,000 포인트", state.betText)
-        assertEquals("정산 문장", state.detail.settlementSentence)
+        assertTrue(state.isPointBet)
+    }
+
+    @Test
+    fun `텍스트 내기는 텍스트 규칙 창을 고른다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Text("커피 사기"))
+
+        assertFalse(createViewModel().data().isPointBet)
     }
 
     @Test

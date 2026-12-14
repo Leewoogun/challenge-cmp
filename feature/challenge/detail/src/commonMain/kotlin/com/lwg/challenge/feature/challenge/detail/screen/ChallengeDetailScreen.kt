@@ -4,31 +4,29 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
 import com.lwg.challenge.designsystem.components.button.ChallengeTextButton
-import com.lwg.challenge.designsystem.components.button.IconTextButton
-import com.lwg.challenge.designsystem.components.button.IconTextButtonStyle
-import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.VerificationStatus
@@ -42,34 +40,37 @@ import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
 import com.lwg.challenge.domain.model.verification.VerificationResult
+import com.lwg.challenge.feature.challenge.detail.component.ContractFoldCard
+import com.lwg.challenge.feature.challenge.detail.component.CancelledHero
+import com.lwg.challenge.feature.challenge.detail.component.DetailPrimaryActionBar
 import com.lwg.challenge.feature.challenge.detail.component.GroupResultCard
 import com.lwg.challenge.feature.challenge.detail.component.MissionCard
-import com.lwg.challenge.feature.challenge.detail.component.OathSummaryCard
-import com.lwg.challenge.feature.challenge.detail.component.ParticipationCard
+import com.lwg.challenge.feature.challenge.detail.component.ParticipantRowsCard
 import com.lwg.challenge.feature.challenge.detail.component.PartyAvatarRow
+import com.lwg.challenge.feature.challenge.detail.component.PendingHero
+import com.lwg.challenge.feature.challenge.detail.component.ProgressHero
 import com.lwg.challenge.feature.challenge.detail.component.RejectionReasonText
-import com.lwg.challenge.feature.challenge.detail.component.StartNowBar
 import com.lwg.challenge.feature.challenge.detail.component.VerificationPhoto
 import com.lwg.challenge.feature.challenge.detail.component.VersusParties
 import com.lwg.challenge.feature.challenge.detail.component.VsHeaderCard
 import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailUiState
+import com.lwg.challenge.feature.challenge.detail.contract.DetailHeroPhase
 import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_ENTRY_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.HeadlineDisplay
 import com.lwg.challenge.feature.challenge.detail.contract.HeadlineTone
-import com.lwg.challenge.feature.challenge.detail.contract.MyMissionSlot
+import com.lwg.challenge.ui.components.ChallengeRulesEntryButton
+import com.lwg.challenge.ui.components.ChallengeRulesSheet
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-
-private const val VERIFY_CTA_TEXT = "인증하기"
-private const val RETAKE_CTA_TEXT = "다시 찍기"
 
 private val PREVIEW_VERIFIED_AT = LocalDateTime(2026, 1, 1, 9, 30, 0)
 private val PREVIEW_SIGNED_AT = LocalDateTime(2025, 12, 31, 21, 0, 0)
 
-private val CtaFooterSpacing = 16.dp
 private val PhotoFooterSpacing = 12.dp
 
 private val RejectionReasonSpacing = 8.dp
+
+private val BodyBottomPadding = 32.dp
 
 @Composable
 internal fun ChallengeDetailScreen(
@@ -80,47 +81,166 @@ internal fun ChallengeDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    var startNowBarHeight by remember { mutableStateOf(0.dp) }
+    var bottomBarHeight by remember { mutableStateOf(0.dp) }
+    // 펼침은 화면 상태라 VM 에 두지 않는다. 항목이 스크롤로 빠져도 남도록 LazyColumn 밖에서 기억한다
+    var isContractExpanded by remember { mutableStateOf(false) }
+    var expandedParticipantId by remember { mutableStateOf<Long?>(null) }
+    var isRulesSheetVisible by rememberSaveable { mutableStateOf(false) }
+    val primaryAction = uiState.primaryAction
 
     Box(modifier = modifier.fillMaxSize()) {
-        ChallengeDetailBody(
-            uiState = uiState,
-            onVerifyClick = onVerifyClick,
-            onForfeitClick = onForfeitClick,
-            bottomInset = startNowBarHeight,
-        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 8.dp,
+                bottom = BodyBottomPadding + if (primaryAction != null) bottomBarHeight else 0.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(key = "hero") {
+                DetailHeroBlock(uiState = uiState)
+            }
 
-        if (uiState.canStartNow) {
-            StartNowBar(
-                summaryText = uiState.startNowSummaryText,
-                buttonText = uiState.startNowButtonText,
-                loading = uiState.isStarting,
-                onClick = onStartNowClick,
+            uiState.groupResult?.let { result ->
+                item(key = "groupResult") {
+                    GroupResultCard(
+                        result = result,
+                        nameOf = uiState::displayNameOf,
+                        payoutOf = uiState::groupPayoutTextOf,
+                    )
+                }
+            }
+
+            // 진입점은 계약서에 딸린 링크라 같은 item 으로 묶어 만들기·수락과 같은 간격(4)을 둔다
+            item(key = "contract") {
+                Column {
+                    ContractFoldCard(
+                        summaryText = uiState.contractSummaryText,
+                        expanded = isContractExpanded,
+                        onToggle = { isContractExpanded = !isContractExpanded },
+                        betText = uiState.betText,
+                        potLabel = uiState.potLabelText,
+                        potText = uiState.potText,
+                        deadlineText = uiState.deadlineAbsoluteText,
+                        contract = uiState.detail.contract,
+                        signers = uiState.parties,
+                        showChallengerCrown = uiState.isGroupLayout,
+                        rejectedNicknames = uiState.rejectedNicknames,
+                    )
+                    if (uiState.isRulesEntryVisible) {
+                        VerticalSpacer(4.dp)
+                        ChallengeRulesEntryButton(onClick = { isRulesSheetVisible = true })
+                    }
+                }
+            }
+
+            if (uiState.isMyMissionVisible) {
+                item(key = "myMission") {
+                    MyMissionCard(uiState = uiState)
+                }
+            }
+
+            if (uiState.isParticipantRowsVisible) {
+                item(key = "participants") {
+                    ParticipantRowsCard(
+                        title = uiState.participantRowsTitle,
+                        countText = uiState.participantRowsCountText,
+                        participants = uiState.participantRows,
+                        expandedParticipantId = expandedParticipantId,
+                        onToggle = { userId ->
+                            expandedParticipantId = if (expandedParticipantId == userId) null else userId
+                        },
+                        nameOf = uiState::displayNameOf,
+                        missionTextOf = uiState::rowMissionTextOf,
+                        pillOf = uiState::missionPillOf,
+                        isRejected = uiState::isRejected,
+                        isAvatarDimmed = uiState::isAvatarDimmed,
+                        isExpandable = uiState::isParticipantExpandable,
+                    ) { participant ->
+                        ParticipantPhoto(uiState = uiState, participant = participant)
+                    }
+                }
+            }
+
+            if (uiState.isForfeitVisible) {
+                item(key = "forfeit") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ChallengeTextButton(
+                            text = FORFEIT_ENTRY_TEXT,
+                            onClick = onForfeitClick,
+                            enabled = !uiState.isForfeiting,
+                            color = ChallengeTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+        }
+
+        primaryAction?.let { action ->
+            DetailPrimaryActionBar(
+                action = action,
+                startNowSummaryText = uiState.startNowSummaryText,
+                startNowButtonText = uiState.startNowButtonText,
+                isStarting = uiState.isStarting,
+                onStartNowClick = onStartNowClick,
+                onVerifyClick = onVerifyClick,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .onSizeChanged { startNowBarHeight = with(density) { it.height.toDp() } },
+                    .onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } },
             )
         }
     }
+
+    if (isRulesSheetVisible) {
+        ChallengeRulesSheet(
+            isGroup = uiState.isGroupLayout,
+            isPointBet = uiState.isPointBet,
+            onDismiss = { isRulesSheetVisible = false },
+        )
+    }
 }
 
-/** @param bottomInset 하단 고정 바가 가리는 높이. 바가 없으면 여백도 더하지 않는다. */
 @Composable
-private fun ChallengeDetailBody(
-    uiState: ChallengeDetailUiState.Data,
-    onVerifyClick: () -> Unit,
-    onForfeitClick: () -> Unit,
-    bottomInset: Dp,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 8.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        VsHeaderCard(
+private fun DetailHeroBlock(uiState: ChallengeDetailUiState.Data) {
+    when (uiState.heroPhase) {
+        DetailHeroPhase.PENDING -> PendingHero(
+            labelText = uiState.heroLabelText,
+            signedCountText = uiState.signedCountText,
+            startConditionText = uiState.startConditionText,
+            deadlineText = uiState.heroDeadlineText,
+        )
+
+        DetailHeroPhase.IN_PROGRESS,
+        DetailHeroPhase.AWAITING_JUDGEMENT,
+        -> ProgressHero(
+            labelText = uiState.heroLabelText,
+            remainingText = uiState.heroRemainingText,
+            chip = uiState.myProgressChip,
+            deadlineText = uiState.heroDeadlineText,
+        )
+
+        DetailHeroPhase.CANCELLED,
+        DetailHeroPhase.EXPIRED,
+        DetailHeroPhase.UNKNOWN_ENDED,
+        -> CancelledHero(
+            labelText = uiState.heroLabelText,
+            headlineText = uiState.cancelledHeadlineText,
+            bodyText = uiState.cancelledBodyText,
+            refundText = uiState.refundText,
+            deadlineText = uiState.heroDeadlineText,
+            icon = when (uiState.heroPhase) {
+                DetailHeroPhase.EXPIRED -> Icons.Filled.EventBusy
+                DetailHeroPhase.CANCELLED -> Icons.Filled.Block
+                else -> Icons.Filled.Info
+            },
+        )
+
+        DetailHeroPhase.RESULT -> VsHeaderCard(
             headlineText = uiState.headline.text,
             headlineTone = uiState.headline.tone,
             payoutText = uiState.myPayoutText,
@@ -137,563 +257,392 @@ private fun ChallengeDetailBody(
                 )
             }
         }
-
-        if (uiState.isPending) {
-            ParticipationCard(
-                participants = uiState.detail.participants,
-                countText = uiState.participationCountText,
-                rejectRuleText = uiState.rejectRuleText,
-                startConditionText = uiState.startConditionText,
-                nameOf = uiState::displayNameOf,
-                isRejected = uiState::isRejected,
-            )
-        }
-
-        uiState.groupResult?.let { result ->
-            GroupResultCard(result = result, nameOf = uiState::displayNameOf, payoutOf = uiState::groupPayoutTextOf)
-        }
-
-        uiState.parties.forEach { participant ->
-            if (participant.isMe) {
-                MyMissionCard(uiState = uiState, onVerifyClick = onVerifyClick)
-            } else {
-                OtherMissionCard(uiState = uiState, participant = participant)
-            }
-        }
-
-        OathSummaryCard(
-            betText = uiState.betText,
-            potLabel = uiState.potLabelText,
-            potText = uiState.potText,
-            deadlineText = uiState.deadlineAbsoluteText,
-            ruleSentence = uiState.detail.ruleSentence,
-            settlementSentence = uiState.detail.settlementSentence,
-            contract = uiState.detail.contract,
-            signers = uiState.parties,
-            showChallengerCrown = uiState.isGroupLayout,
-            rejectedNicknames = uiState.rejectedNicknames,
-        )
-        if (uiState.canForfeit) {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                ChallengeTextButton(
-                    text = FORFEIT_ENTRY_TEXT,
-                    onClick = onForfeitClick,
-                    enabled = !uiState.isForfeiting,
-                    color = ChallengeTheme.colorScheme.error,
-                )
-            }
-        }
-
-        if (uiState.canStartNow) {
-            VerticalSpacer(bottomInset)
-        }
     }
 }
 
 @Composable
-private fun MyMissionCard(
-    uiState: ChallengeDetailUiState.Data,
-    onVerifyClick: () -> Unit,
-) {
+private fun MyMissionCard(uiState: ChallengeDetailUiState.Data) {
     val me = uiState.me
-    val myVerification = me.verification
 
     MissionCard(
         label = uiState.missionLabelOf(me),
         mission = me.mission,
         pill = uiState.missionPillOf(me),
         missionDimmed = me.forfeited,
-        footerSpacing = when (uiState.myMissionSlot) {
-            MyMissionSlot.MY_PHOTO,
-            MyMissionSlot.MY_PHOTO_WITH_RETAKE,
-            -> PhotoFooterSpacing
-
-            MyMissionSlot.VERIFY_CTA, MyMissionSlot.NONE -> CtaFooterSpacing
-        },
-        footer = when (uiState.myMissionSlot) {
-            MyMissionSlot.VERIFY_CTA -> {
-                {
-                    LoadingIconButton(
-                        text = VERIFY_CTA_TEXT,
-                        icon = Icons.Filled.PhotoCamera,
-                        enabled = true,
-                        loading = false,
-                        onClick = onVerifyClick,
-                    )
-                }
-            }
-
-            MyMissionSlot.MY_PHOTO -> {
-                {
-                    myVerification?.let { verification ->
-                        VerificationPhoto(
-                            status = verification.status,
-                            photoUrl = verification.photoUrl,
-                            cacheKey = uiState.myPhotoCacheKey,
-                            photoDeleted = uiState.myPhotoDeleted,
-                        )
-                    }
-                    uiState.myAiReasonText?.let { reasonText ->
-                        VerticalSpacer(RejectionReasonSpacing)
-                        RejectionReasonText(text = reasonText)
-                    }
-                }
-            }
-            MyMissionSlot.MY_PHOTO_WITH_RETAKE -> {
-                {
-                    myVerification?.let { verification ->
-                        VerificationPhoto(
-                            status = verification.status,
-                            photoUrl = verification.photoUrl,
-                            cacheKey = uiState.myPhotoCacheKey,
-                            photoDeleted = uiState.myPhotoDeleted,
-                        )
-                    }
-                    VerticalSpacer(12.dp)
-                    IconTextButton(
-                        text = RETAKE_CTA_TEXT,
-                        icon = Icons.Filled.PhotoCamera,
-                        onClick = onVerifyClick,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = IconTextButtonStyle.Outlined,
-                        textStyle = ChallengeTheme.typography.bold16,
-                    )
-                }
-            }
-
-            MyMissionSlot.NONE -> null
-        },
-    )
-}
-
-@Composable
-private fun OtherMissionCard(
-    uiState: ChallengeDetailUiState.Data,
-    participant: ChallengeParticipant,
-) {
-    MissionCard(
-        label = uiState.missionLabelOf(participant),
-        mission = participant.mission,
-        pill = uiState.missionPillOf(participant),
-        missionDimmed = participant.forfeited,
         footerSpacing = PhotoFooterSpacing,
-        footer = if (uiState.showPhotoSlotOf(participant)) {
-            {
-                participant.verification?.let { verification ->
-                    VerificationPhoto(
-                        status = verification.status,
-                        photoUrl = verification.photoUrl,
-                        cacheKey = uiState.photoCacheKeyOf(participant),
-                        photoDeleted = uiState.photoDeletedOf(participant),
-                    )
-                }
-                uiState.aiReasonTextOf(participant)?.let { reasonText ->
-                    VerticalSpacer(RejectionReasonSpacing)
-                    RejectionReasonText(text = reasonText)
-                }
-            }
+        footer = if (uiState.isMyPhotoVisible) {
+            { ParticipantPhoto(uiState = uiState, participant = me) }
         } else {
             null
         },
     )
 }
 
-/** IN_PROGRESS / 양측 미인증 — 내 카드에 인증 CTA, 상대 카드에 "아직 인증하지 않았어요", 기권 진입점. */
-@ThemePreviews
 @Composable
-private fun ChallengeDetailScreenPendingPreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
+private fun ParticipantPhoto(
+    uiState: ChallengeDetailUiState.Data,
+    participant: ChallengeParticipant,
+) {
+    participant.verification?.let { verification ->
+        VerificationPhoto(
+            status = verification.status,
+            photoUrl = verification.photoUrl,
+            cacheKey = uiState.photoCacheKeyOf(participant),
+            photoDeleted = uiState.photoDeletedOf(participant),
+            contentDescription = uiState.photoDescriptionOf(participant),
         )
+    }
+    uiState.aiReasonTextOf(participant)?.let { reasonText ->
+        VerticalSpacer(RejectionReasonSpacing)
+        RejectionReasonText(text = reasonText)
     }
 }
 
-/** IN_PROGRESS · 내가 인증 완료 — 내 사진 아래에 Outlined "다시 찍기" 가 붙는다. */
+/** 1:1 진행 중 · 인증 전 — 히어로 남은 시간 + `아직 인증 전이에요`, 하단 바 인증하기, 맨 아래 기권. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenInProgressPreview() {
+    PreviewScreen(uiState = previewData())
+}
+
+/** 1:1 진행 중 · 인증 완료 — 내 카드에 사진, 하단 바 Outlined 다시 찍기, 기권 없음. */
 @ThemePreviews
 @Composable
 private fun ChallengeDetailScreenVerifiedWithRetakePreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                participants = previewPair(
-                    myVerification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/mine.jpg"),
-                ),
+    PreviewScreen(
+        uiState = previewData(
+            participants = previewPair(
+                myVerification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/mine.jpg"),
+                opponentVerification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/theirs.jpg"),
             ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
+        ),
+    )
 }
 
-/** 내 인증 실패 · AI 반려 — 내 사진 아래 반려 사유가 붙고 재촬영 CTA 는 없다. */
+/** 진행 중인데 마감 지남 — 히어로 `판정 대기 중`, 하단 바·기권 모두 없음. */
 @ThemePreviews
 @Composable
-private fun ChallengeDetailScreenMyVerificationRejectedPreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                headlineText = "패배",
-                headlineTone = HeadlineTone.LOSE,
-                participants = previewPair(
-                    myVerification = previewVerification(
-                        status = VerificationStatus.FAILED,
-                        photoUrl = "https://example.com/mine.jpg",
-                        aiReason = "책상 위 커피잔 사진으로, 미션 수행 증거로 보기 어렵습니다.",
-                    ),
-                    opponentVerification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/theirs.jpg"),
-                    myOutcome = ChallengeOutcome.LOSE,
-                ),
-                status = "COMPLETED",
-            ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
+private fun ChallengeDetailScreenDeadlinePassedPreview() {
+    PreviewScreen(uiState = previewData(headline = previewDeadlinePassedHeadline))
 }
 
-/** 상대 인증 AI 반려 — 상대 카드는 슬롯 분기 없이 붙어 자리가 달라 따로 확인한다. 긴 사유는 줄바꿈된다. */
+/** 1:1 포인트 진행 중 — 계약서 요약이 `1인당 · 판돈`, 규칙 창은 2페이지. */
 @ThemePreviews
 @Composable
-private fun ChallengeDetailScreenOpponentVerificationRejectedPreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                headlineText = "승리",
-                headlineTone = HeadlineTone.WIN,
-                participants = previewPair(
-                    myVerification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/mine.jpg"),
-                    opponentVerification = previewVerification(
-                        status = VerificationStatus.FAILED,
-                        photoUrl = "https://example.com/theirs.jpg",
-                        aiReason = "실내에서 찍힌 책상 위 커피잔 사진으로 보이며, 미션으로 약속한 " +
-                            "야외 달리기를 수행했다고 볼 만한 장면이 확인되지 않습니다.",
-                    ),
-                    myOutcome = ChallengeOutcome.WIN,
-                ),
-                status = "COMPLETED",
-            ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
+private fun ChallengeDetailScreenPointInProgressPreview() {
+    PreviewScreen(uiState = previewData(bet = Bet.Point(10_000), pot = 20_000))
 }
 
-/** 계약서 없음 — 서명 블록만 빠진다. */
-@ThemePreviews
-@Composable
-private fun ChallengeDetailScreenNoContractPreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(contract = null),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
-}
-
-/** 판정 완료 · 양측 패배. */
-@ThemePreviews
-@Composable
-private fun ChallengeDetailScreenBothLosePreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                headlineText = "양측 패배",
-                headlineTone = HeadlineTone.LOSE,
-                participants = previewPair(
-                    myVerification = previewVerification(VerificationStatus.FAILED),
-                    opponentVerification = previewVerification(VerificationStatus.FAILED),
-                    myOutcome = ChallengeOutcome.BOTH_LOSE,
-                ),
-                status = "COMPLETED",
-            ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
-}
-
-/** 서명을 읽지 못한 칸 — 서명 자리가 실패 문구로 나온다. */
-@ThemePreviews
-@Composable
-private fun ChallengeDetailScreenUnreadableSignaturePreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                participants = listOf(
-                    previewMe(),
-                    previewOther(2, "우건", mission = "오늘 운동 1시간 하기", isChallenger = true)
-                        .copy(signature = null),
-                ),
-            ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
-}
-
-/** 긴 미션 + 큰 폰트 — 첫 화면 안에 CTA 가 남는지 확인한다. */
-@ThemePreviews
-@Composable
-private fun ChallengeDetailScreenLongMissionLargeFontPreview() {
-    PreviewContainer(fontScale = 1.5f) {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                participants = listOf(
-                    previewMe(mission = "매일 아침 6시에 일어나서 집 앞 공원 세 바퀴를 뛰고 인증 사진을 찍어 올리기"),
-                    previewOther(
-                        userId = 2,
-                        nickname = "우건",
-                        mission = "퇴근 후 카페에 들러 두 시간 동안 자격증 인강을 듣고 필기 노트 남기기",
-                        isChallenger = true,
-                    ),
-                ),
-            ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
-}
-
-/** 기권 요청 중 — 진입점만 잠긴다. */
-@ThemePreviews
-@Composable
-private fun ChallengeDetailScreenForfeitingPreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(isForfeiting = true),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
-}
-
-/** 판정 완료 · 내가 기권 — "패배" 아래 "내가 기권했어요", 내 카드에 `기권` pill. */
-@ThemePreviews
-@Composable
-private fun ChallengeDetailScreenForfeitedByMePreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                headlineText = "패배",
-                headlineTone = HeadlineTone.LOSE,
-                participants = previewPair(
-                    opponentVerification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/theirs.jpg"),
-                    myOutcome = ChallengeOutcome.LOSE,
-                    meForfeited = true,
-                ),
-                status = "COMPLETED",
-            ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
-}
-
-/** 판정 완료 · 상대가 기권 — "승리" 아래 "우건님이 기권했어요", 상대 아바타가 흐리다. */
-@ThemePreviews
-@Composable
-private fun ChallengeDetailScreenForfeitedByOpponentPreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                headlineText = "승리",
-                headlineTone = HeadlineTone.WIN,
-                participants = previewPair(
-                    myOutcome = ChallengeOutcome.WIN,
-                    opponentForfeited = true,
-                ),
-                status = "COMPLETED",
-            ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
-}
-
-/** 그룹 4명 진행 중 — 아바타 한 줄, 카드 4장, 기권자 pill(헤더 안내 없음), `거절 시` + 왕관 + 거절자 줄. */
+/** 그룹 4명 진행 중 — 내 카드 + 함께하는 사람 행(기권자 pill, 사진 있는 행만 chevron). */
 @ThemePreviews
 @Composable
 private fun ChallengeDetailScreenGroupInProgressPreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                participants = previewGroup(),
-                ruleSentence = PREVIEW_RULE_SENTENCE,
-            ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
+    PreviewScreen(uiState = previewData(participants = previewGroup()))
 }
 
-/** 그룹 · 판정 완료 · 전원 패배. */
+/** 그룹 포인트 진행 중 · 내가 기권 — 서버 outcome 이 LOSE 여도 `패배` 대신 `기권했어요` 칩, 바·기권 없음. */
 @ThemePreviews
 @Composable
-private fun ChallengeDetailScreenGroupAllLosePreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                headlineText = "전원 패배",
-                headlineTone = HeadlineTone.LOSE,
-                participants = previewGroup(
-                    verification = previewVerification(VerificationStatus.FAILED),
-                    outcome = ChallengeOutcome.BOTH_LOSE,
-                ),
-                ruleSentence = PREVIEW_RULE_SENTENCE,
-                status = "COMPLETED",
-            ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
+private fun ChallengeDetailScreenGroupForfeitedByMePreview() {
+    PreviewScreen(
+        uiState = previewData(
+            participants = previewGroup(meForfeited = true),
+            bet = Bet.Point(10_000),
+            pot = 40_000,
+        ),
+    )
 }
 
-/** 그룹 · 시작 대기 · 수락자 시점 — 참가 현황 + 응답 pill. 미응답자 카드는 `수락하면 정해져요`. */
+/** 1:1 보낸 도전장 · 시작 대기 — `시작 전` 히어로, 참가 현황 행 2줄, 바 없음. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenOneOnOnePendingPreview() {
+    PreviewScreen(
+        uiState = previewData(
+            participants = listOf(
+                previewMe(verification = null).copy(isChallenger = true),
+                previewOther(2, "수아", mission = null, verification = null)
+                    .copy(response = ParticipantResponse.WAITING, signature = null, signedAt = null),
+            ),
+            status = "PENDING",
+            contract = Contract(content = "영혼의 맹세", isFinalized = false),
+        ),
+    )
+}
+
+/** 그룹 · 시작 대기 · 수락자 시점 — 참가 현황에 나 포함 전원, 바 없음. */
 @ThemePreviews
 @Composable
 private fun ChallengeDetailScreenGroupPendingPreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                participants = listOf(
-                    previewMe(verification = null),
-                    previewOther(2, "민수", mission = "책 30쪽 읽기", verification = null),
-                    previewOther(3, "지연", mission = null, verification = null)
-                        .copy(response = ParticipantResponse.WAITING, signature = null, signedAt = null),
-                ),
-                ruleSentence = PREVIEW_RULE_SENTENCE,
-                status = "PENDING",
-                contract = Contract(content = "영혼의 맹세", isFinalized = false),
+    PreviewScreen(
+        uiState = previewData(
+            participants = listOf(
+                previewMe(verification = null),
+                previewOther(2, "민수", mission = "책 30쪽 읽기", isChallenger = true, verification = null),
+                previewOther(3, "지연", mission = null, verification = null)
+                    .copy(response = ParticipantResponse.WAITING, signature = null, signedAt = null),
             ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
+            status = "PENDING",
+            contract = Contract(content = "영혼의 맹세", isFinalized = false),
+        ),
+    )
 }
 
-/** 그룹 · 시작 대기 · 신청자 · 남은 사람끼리 — 하단 고정 "지금 시작" 바. 거절자도 참가 현황에 자기 행으로 남는다. */
+/** 그룹 포인트 · 시작 대기 · 신청자 — 하단 바 `지금 n명으로 시작`, 거절자도 행으로 남는다. */
 @ThemePreviews
 @Composable
 private fun ChallengeDetailScreenStartNowPreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                participants = listOf(
-                    previewMe(verification = null).copy(isChallenger = true),
-                    previewOther(2, "민수", mission = "책 30쪽 읽기", verification = null),
-                    previewOther(3, "지연", mission = null, verification = null)
-                        .copy(response = ParticipantResponse.WAITING, signature = null, signedAt = null),
-                    previewOther(4, "현우", mission = null, verification = null)
-                        .copy(response = ParticipantResponse.WAITING, signature = null, signedAt = null),
-                    previewOther(5, "소영", mission = null, verification = null)
-                        .copy(response = ParticipantResponse.REJECTED, signature = null, signedAt = null),
-                ),
-                ruleSentence = PREVIEW_RULE_SENTENCE,
-                status = "PENDING",
-                contract = Contract(content = "영혼의 맹세", isFinalized = false),
-                canStartNow = true,
+    PreviewScreen(
+        uiState = previewData(
+            participants = listOf(
+                previewMe(verification = null).copy(isChallenger = true),
+                previewOther(2, "민수", mission = "책 30쪽 읽기", verification = null),
+                previewOther(3, "지연", mission = null, verification = null)
+                    .copy(response = ParticipantResponse.WAITING, signature = null, signedAt = null),
+                previewOther(4, "현우", mission = null, verification = null)
+                    .copy(response = ParticipantResponse.WAITING, signature = null, signedAt = null),
+                previewOther(5, "소영", mission = null, verification = null)
+                    .copy(response = ParticipantResponse.REJECTED, signature = null, signedAt = null),
             ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
+            status = "PENDING",
+            contract = Contract(content = "영혼의 맹세", isFinalized = false),
+            canStartNow = true,
+            bet = Bet.Point(10_000),
+            pot = 20_000,
+        ),
+    )
 }
 
-/** 1:1 보낸 도전장 · 시작 대기 — 참가 현황 두 줄, 바 없음. */
+/** 1:1 포인트 완료 · 승리 — 결과 헤더(불꽃 배지 + 받은 포인트) 그대로. */
 @ThemePreviews
 @Composable
-private fun ChallengeDetailScreenOneOnOneSentPreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                participants = listOf(
-                    previewMe(verification = null).copy(isChallenger = true),
-                    previewOther(2, "수아", mission = null, verification = null)
-                        .copy(response = ParticipantResponse.WAITING, signature = null, signedAt = null),
-                ),
-                status = "PENDING",
-                contract = Contract(content = "영혼의 맹세", isFinalized = false),
+private fun ChallengeDetailScreenPointWinPreview() {
+    PreviewScreen(
+        uiState = previewData(
+            headline = HeadlineDisplay(text = "승리", tone = HeadlineTone.WIN, isDeadlinePassed = true),
+            participants = previewPair(
+                myVerification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/mine.jpg"),
+                opponentVerification = previewVerification(VerificationStatus.FAILED),
+                myOutcome = ChallengeOutcome.WIN,
+                myPayout = 20_000,
             ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
+            status = "COMPLETED",
+            bet = Bet.Point(10_000),
+            pot = 20_000,
+        ),
+    )
 }
 
-/** 그룹 · 판정 완료 · 승패 갈림 — 헤더 아래 결과 카드, 진 사람 칸의 기권자에 `기권`. */
+/** 완료 · 내 인증 AI 반려 — 내 사진 아래 반려 사유. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenMyVerificationRejectedPreview() {
+    PreviewScreen(
+        uiState = previewData(
+            headline = HeadlineDisplay(text = "패배", tone = HeadlineTone.LOSE, isDeadlinePassed = true),
+            participants = previewPair(
+                myVerification = previewVerification(
+                    status = VerificationStatus.FAILED,
+                    photoUrl = "https://example.com/mine.jpg",
+                    aiReason = "책상 위 커피잔 사진으로, 미션 수행 증거로 보기 어렵습니다.",
+                ),
+                opponentVerification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/theirs.jpg"),
+                myOutcome = ChallengeOutcome.LOSE,
+            ),
+            status = "COMPLETED",
+        ),
+    )
+}
+
+/** 완료 · 상대가 기권 — "승리" 아래 "우건님이 기권했어요", 상대 행 `기권` pill. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenForfeitedByOpponentPreview() {
+    PreviewScreen(
+        uiState = previewData(
+            headline = HeadlineDisplay(text = "승리", tone = HeadlineTone.WIN, isDeadlinePassed = true),
+            participants = previewPair(myOutcome = ChallengeOutcome.WIN, opponentForfeited = true),
+            status = "COMPLETED",
+        ),
+    )
+}
+
+/** 완료인데 내 결과가 아직 없음 — 칩 없는 판정 대기 히어로. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenCompletedAwaitingPreview() {
+    PreviewScreen(
+        uiState = previewData(
+            headline = previewDeadlinePassedHeadline,
+            status = "COMPLETED",
+        ),
+    )
+}
+
+/** 그룹 포인트 완료 · 승패 갈림 — 결과 헤더 → 결과 카드 → 계약서 → 내 카드 → 행. */
 @ThemePreviews
 @Composable
 private fun ChallengeDetailScreenGroupWinLosePreview() {
-    PreviewContainer {
-        ChallengeDetailScreen(
-            uiState = previewData(
-                headlineText = "승리",
-                headlineTone = HeadlineTone.WIN,
-                participants = listOf(
-                    previewMe(
-                        verification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/mine.jpg"),
-                        outcome = ChallengeOutcome.WIN,
-                    ),
-                    previewOther(
-                        userId = 2,
-                        nickname = "민수",
-                        mission = "책 30쪽 읽기",
-                        isChallenger = true,
-                        verification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/minsu.jpg"),
-                        outcome = ChallengeOutcome.WIN,
-                    ),
-                    previewOther(
-                        userId = 3,
-                        nickname = "지연",
-                        mission = "물 2리터 마시기",
-                        verification = previewVerification(VerificationStatus.FAILED),
-                        outcome = ChallengeOutcome.LOSE,
-                    ),
-                    previewOther(
-                        userId = 4,
-                        nickname = "현우",
-                        mission = "만보 걷기",
-                        outcome = ChallengeOutcome.LOSE,
-                        forfeited = true,
-                    ),
-                ),
-                ruleSentence = PREVIEW_RULE_SENTENCE,
-                status = "COMPLETED",
+    PreviewScreen(
+        uiState = previewData(
+            headline = HeadlineDisplay(text = "승리", tone = HeadlineTone.WIN, isDeadlinePassed = true),
+            participants = listOf(
+                previewMe(
+                    verification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/mine.jpg"),
+                    outcome = ChallengeOutcome.WIN,
+                ).copy(payout = 20_000),
+                previewOther(
+                    userId = 2,
+                    nickname = "민수",
+                    mission = "책 30쪽 읽기",
+                    isChallenger = true,
+                    verification = previewVerification(VerificationStatus.VERIFIED, "https://example.com/minsu.jpg"),
+                    outcome = ChallengeOutcome.WIN,
+                ).copy(payout = 20_000),
+                previewOther(
+                    userId = 3,
+                    nickname = "지연",
+                    mission = "물 2리터 마시기",
+                    verification = previewVerification(VerificationStatus.FAILED),
+                    outcome = ChallengeOutcome.LOSE,
+                ).copy(payout = 0),
+                previewOther(
+                    userId = 4,
+                    nickname = "현우",
+                    mission = "만보 걷기",
+                    outcome = ChallengeOutcome.LOSE,
+                    forfeited = true,
+                ).copy(payout = 0),
             ),
-            onVerifyClick = {},
-            onForfeitClick = {},
-            onStartNowClick = {},
-        )
-    }
+            status = "COMPLETED",
+            bet = Bet.Point(10_000),
+            pot = 40_000,
+        ),
+    )
+}
+
+/** 그룹 텍스트 완료 · 전원 패배. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenGroupAllLosePreview() {
+    PreviewScreen(
+        uiState = previewData(
+            headline = HeadlineDisplay(text = "전원 패배", tone = HeadlineTone.LOSE, isDeadlinePassed = true),
+            participants = previewGroup(
+                verification = previewVerification(VerificationStatus.FAILED),
+                outcome = ChallengeOutcome.BOTH_LOSE,
+            ),
+            status = "COMPLETED",
+        ),
+    )
+}
+
+/** 계약서 없음 — 접힌 행은 그대로, 펼치면 서명 블록만 빠진다. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenNoContractPreview() {
+    PreviewScreen(uiState = previewData(contract = null))
+}
+
+/** 기권 요청 중 — 맨 아래 기권 진입점만 잠긴다. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenForfeitingPreview() {
+    PreviewScreen(uiState = previewData(isForfeiting = true))
+}
+
+/** 1:1 파기 · 신청자 시점 — 하단 바·기권·규칙·내 카드 없음, 참가 현황에 응답 칩. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenCancelled1v1Preview() {
+    PreviewScreen(
+        uiState = previewData(
+            participants = listOf(
+                previewMe(verification = null).copy(isChallenger = true),
+                previewOther(2, "수아", mission = null, verification = null)
+                    .copy(response = ParticipantResponse.REJECTED, signature = null, signedAt = null),
+            ),
+            status = "REJECTED",
+            contract = Contract(content = "영혼의 맹세", isFinalized = false),
+        ),
+    )
+}
+
+/** 그룹 포인트 파기 · 서명한 나 — 환불 줄, 계약서 요약에 판돈 없음. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenCancelledGroupPointPreview() {
+    PreviewScreen(
+        uiState = previewData(
+            participants = listOf(
+                previewMe(verification = null),
+                previewOther(2, "민수", mission = "책 30쪽 읽기", isChallenger = true, verification = null),
+                previewOther(3, "지연", mission = null, verification = null)
+                    .copy(response = ParticipantResponse.REJECTED, signature = null, signedAt = null),
+                previewOther(4, "현우", mission = null, verification = null)
+                    .copy(response = ParticipantResponse.REJECTED, signature = null, signedAt = null),
+            ),
+            status = "REJECTED",
+            contract = Contract(content = "영혼의 맹세", isFinalized = false),
+            bet = Bet.Point(10_000),
+            pot = 20_000,
+        ),
+    )
+}
+
+/** 만료 · 1:1 — 마감까지 모두 응답하지 않았어요. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenExpiredPreview() {
+    PreviewScreen(
+        uiState = previewData(
+            participants = listOf(
+                previewMe(verification = null).copy(isChallenger = true),
+                previewOther(2, "수아", mission = null, verification = null)
+                    .copy(response = ParticipantResponse.WAITING, signature = null, signedAt = null),
+            ),
+            status = "EXPIRED",
+            contract = Contract(content = "영혼의 맹세", isFinalized = false),
+        ),
+    )
+}
+
+/** 알 수 없는 상태 — 보수적으로 "진행되지 않은 챌린지예요". */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenUnknownStatusPreview() {
+    PreviewScreen(
+        uiState = previewData(
+            participants = previewPair(),
+            status = "SOME_UNKNOWN_STATUS",
+        ),
+    )
+}
+
+/** 긴 미션 + 큰 폰트 — 히어로 bold30 과 하단 바가 겹치지 않는지 확인한다. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenLongMissionLargeFontPreview() {
+    PreviewScreen(
+        fontScale = 1.5f,
+        uiState = previewData(
+            participants = listOf(
+                previewMe(mission = "매일 아침 6시에 일어나서 집 앞 공원 세 바퀴를 뛰고 인증 사진을 찍어 올리기"),
+                previewOther(
+                    userId = 2,
+                    nickname = "우건",
+                    mission = "퇴근 후 카페에 들러 두 시간 동안 자격증 인강을 듣고 필기 노트 남기기",
+                    isChallenger = true,
+                ),
+            ),
+        ),
+    )
 }
 
 @Composable
-private fun PreviewContainer(
+private fun PreviewScreen(
+    uiState: ChallengeDetailUiState.Data,
     fontScale: Float = 1f,
-    content: @Composable () -> Unit,
 ) {
     ChallengeTheme {
         // KMP @Preview 에는 fontScale 파라미터가 없어 밀도를 직접 바꾼다.
@@ -704,13 +653,28 @@ private fun PreviewContainer(
             ),
         ) {
             Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
-                content()
+                ChallengeDetailScreen(
+                    uiState = uiState,
+                    onVerifyClick = {},
+                    onForfeitClick = {},
+                    onStartNowClick = {},
+                )
             }
         }
     }
 }
 
-private const val PREVIEW_RULE_SENTENCE = "거절하거나 시작 전까지 응답하지 않은 사람은 빠지고, 남은 사람끼리 맹세를 지킨다."
+private val previewInProgressHeadline = HeadlineDisplay(
+    text = "남은 시간: 5시간 32분",
+    tone = HeadlineTone.URGENT,
+    remainingText = "5시간 32분",
+)
+
+private val previewDeadlinePassedHeadline = HeadlineDisplay(
+    text = "판정 대기 중",
+    tone = HeadlineTone.NEUTRAL,
+    isDeadlinePassed = true,
+)
 
 private fun previewSignature() = Signature(
     strokes = listOf(
@@ -786,10 +750,10 @@ private fun previewPair(
     myVerification: VerificationResult? = previewVerification(),
     opponentVerification: VerificationResult? = previewVerification(),
     myOutcome: ChallengeOutcome? = null,
-    meForfeited: Boolean = false,
+    myPayout: Long? = null,
     opponentForfeited: Boolean = false,
 ) = listOf(
-    previewMe(verification = myVerification, outcome = myOutcome, forfeited = meForfeited),
+    previewMe(verification = myVerification, outcome = myOutcome).copy(payout = myPayout),
     previewOther(
         userId = 2,
         nickname = "우건",
@@ -803,8 +767,13 @@ private fun previewPair(
 private fun previewGroup(
     verification: VerificationResult? = previewVerification(),
     outcome: ChallengeOutcome? = null,
+    meForfeited: Boolean = false,
 ) = listOf(
-    previewMe(verification = verification, outcome = outcome),
+    previewMe(
+        verification = verification,
+        outcome = if (meForfeited) ChallengeOutcome.LOSE else outcome,
+        forfeited = meForfeited,
+    ),
     previewOther(2, "민수", "책 30쪽 읽기", isChallenger = true, verification = verification, outcome = outcome),
     previewOther(
         userId = 3,
@@ -828,27 +797,27 @@ private fun previewGroup(
 private fun previewData(
     participants: List<ChallengeParticipant> = previewPair(),
     contract: Contract? = Contract(content = "영혼의 맹세", isFinalized = true),
-    ruleSentence: String? = null,
     status: String = "IN_PROGRESS",
-    headlineText: String = "남은 시간: 5시간 32분",
-    headlineTone: HeadlineTone = HeadlineTone.URGENT,
+    headline: HeadlineDisplay = previewInProgressHeadline,
     isForfeiting: Boolean = false,
     canStartNow: Boolean = false,
+    bet: Bet = Bet.Text("커피 사기"),
+    pot: Long? = null,
 ) = ChallengeDetailUiState.Data(
     detail = ChallengeDetail(
         challengeId = 1L,
         status = status,
         challengeDate = LocalDate(2026, 7, 28),
         deadline = LocalDateTime(2026, 7, 29, 0, 0, 0),
-        bet = Bet.Text("커피 사기"),
-        pot = null,
-        ruleSentence = ruleSentence,
+        bet = bet,
+        pot = pot,
+        ruleSentence = null,
         settlementSentence = null,
         canStartNow = canStartNow,
         participants = participants,
         contract = contract,
     ),
-    headline = HeadlineDisplay(text = headlineText, tone = headlineTone),
+    headline = headline,
     isForfeiting = isForfeiting,
     isStarting = false,
 )
