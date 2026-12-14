@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 private const val RULES_PAGE_COUNT = 2
 private const val OUTCOME_PAGE = 0
 private const val POINT_PAGE = 1
+private val POINT_BET_SUBTITLES = listOf(RULES_SUBTITLE_OUTCOME, RULES_SUBTITLE_POINT)
 
 /** 계약서 카드 바로 아래에 두는 규칙 창 진입점. */
 @Composable
@@ -89,6 +90,7 @@ fun ChallengeRulesSheet(
         onDismiss = onDismiss,
         title = rulesTitle(isPointBet),
         subtitle = rulesSubtitle(isPointBet, pagerState.currentPage),
+        reservedSubtitles = if (isPointBet) POINT_BET_SUBTITLES else emptyList(),
         scrollable = !isPointBet,
     ) {
         RulesBody(isGroup = isGroup, isPointBet = isPointBet, pagerState = pagerState)
@@ -123,9 +125,11 @@ private fun ColumnScope.RulesBody(
     )
 
     // 탭 아래 본문만 스크롤해 페이지를 넘겨도 탭이 늘 보이게 한다
+    // Pager 높이는 '지금 보이는 페이지' 중 최댓값이라, 두 페이지를 늘 함께 재지 않으면 스와이프마다 시트 높이가 튄다
     HorizontalPager(
         state = pagerState,
         modifier = Modifier.weight(1f, fill = false),
+        beyondViewportPageCount = RULES_PAGE_COUNT - 1,
         verticalAlignment = Alignment.Top,
     ) { page ->
         RulesPage(

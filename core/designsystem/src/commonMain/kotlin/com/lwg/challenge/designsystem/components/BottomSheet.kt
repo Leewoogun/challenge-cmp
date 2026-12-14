@@ -16,8 +16,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -30,6 +32,7 @@ private const val SHEET_MAX_HEIGHT_FRACTION = 0.9f
  * 제목 · 부제 · 본문을 가진 모달 바텀시트.
  *
  * @param scrollable `false` 면 본문을 스크롤로 감싸지 않는다. 탭처럼 고정할 머리가 있는 본문이 스스로 스크롤할 때 쓴다.
+ * @param reservedSubtitles 부제가 바뀌는 시트(페이지별 부제 등)에서 바뀔 수 있는 부제 전부. 가장 긴 것의 자리를 미리 잡는다.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,6 +41,7 @@ fun ChallengeBottomSheet(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    reservedSubtitles: List<String> = emptyList(),
     scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -46,7 +50,7 @@ fun ChallengeBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = modifier.heightIn(max = maxHeight),
+        modifier = modifier,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         containerColor = ChallengeTheme.colorScheme.background.card,
@@ -58,9 +62,13 @@ fun ChallengeBottomSheet(
             )
         },
     ) {
+        // 최대 높이는 시트(Surface)가 아니라 내용에 건다 — 시트에 걸면 ModalBottomSheet 가 그 높이를 화면 높이로 알고
+        // 펼친 위치를 계산해 시트가 화면 아래에서 10% 떠 버린다
         ChallengeBottomSheetContent(
             title = title,
+            modifier = Modifier.heightIn(max = maxHeight),
             subtitle = subtitle,
+            reservedSubtitles = reservedSubtitles,
             scrollable = scrollable,
             content = content,
         )
@@ -73,6 +81,7 @@ fun ChallengeBottomSheetContent(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    reservedSubtitles: List<String> = emptyList(),
     scrollable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -87,11 +96,21 @@ fun ChallengeBottomSheetContent(
         if (subtitle != null) {
             VerticalSpacer(4.dp)
 
-            Text(
-                text = subtitle,
-                style = ChallengeTheme.typography.medium14,
-                color = ChallengeTheme.colorScheme.text.secondary,
-            )
+            // 부제 줄 수가 바뀌면 시트 높이가 바뀌고 ModalBottomSheet 가 anchor 를 다시 잡으며 튀므로 높이를 고정한다
+            Box {
+                reservedSubtitles.forEach { reserved ->
+                    Text(
+                        text = reserved,
+                        style = ChallengeTheme.typography.medium14,
+                        modifier = Modifier.alpha(0f).clearAndSetSemantics {},
+                    )
+                }
+                Text(
+                    text = subtitle,
+                    style = ChallengeTheme.typography.medium14,
+                    color = ChallengeTheme.colorScheme.text.secondary,
+                )
+            }
         }
 
         Column(
