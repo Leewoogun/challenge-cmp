@@ -350,10 +350,6 @@ sealed interface ChallengeDetailUiState {
                 }
             }
 
-        /** 서버가 진행 중 그룹 기권자에게 바로 `LOSE` 를 주지만 "패배" 는 판정 완료 때 보여 준다. */
-        val isMyForfeitedInGroup: Boolean
-            get() = detail.status == STATUS_IN_PROGRESS && isGroupLayout && me.forfeited
-
         /** 서버가 마감 뒤 인증·기권을 거부하므로 헤드라인과 같은 시계로 걷는다. 기권은 바에 넣지 않는다. */
         val primaryAction: DetailPrimaryAction?
             get() = when {
@@ -363,9 +359,6 @@ sealed interface ChallengeDetailUiState {
                 myMissionSlot == MyMissionSlot.MY_PHOTO_WITH_RETAKE -> DetailPrimaryAction.RETAKE
                 else -> null
             }
-
-        val isVerifyVisible: Boolean
-            get() = primaryAction == DetailPrimaryAction.VERIFY || primaryAction == DetailPrimaryAction.RETAKE
 
         val isForfeitVisible: Boolean get() = canForfeit && !isDeadlinePassed
 

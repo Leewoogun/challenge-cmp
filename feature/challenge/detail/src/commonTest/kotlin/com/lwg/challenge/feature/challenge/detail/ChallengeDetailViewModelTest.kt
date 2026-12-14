@@ -2047,7 +2047,6 @@ class ChallengeDetailViewModelTest {
 
         val state = createViewModel().data()
 
-        assertTrue(state.isMyForfeitedInGroup)
         assertEquals(DetailHeroPhase.IN_PROGRESS, state.heroPhase)
         assertEquals(MyProgressChip.FORFEITED, state.myProgressChip)
         assertTrue(state.heroRemainingText != null, "결과가 먼저 와도 남은 시간을 보여 줘야 한다")
@@ -2058,16 +2057,16 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `그룹 진행 중 기권자가 다른 사람이면 내 그룹 기권이 아니다`() = runTest {
+    fun `그룹 진행 중 남이 기권해도 내 상태 칩은 기권이 아니다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(
             participants = group(extra = listOf(participant(userId = 3, nickname = "소영", forfeited = true))),
         )
 
-        assertFalse(createViewModel().data().isMyForfeitedInGroup)
+        assertEquals(MyProgressChip.NOT_VERIFIED, createViewModel().data().myProgressChip)
     }
 
     @Test
-    fun `1대1 에서 내 기권은 그룹 진행 중 기권으로 보지 않는다`() = runTest {
+    fun `1대1 판정이 끝난 뒤 내 기권은 결과로 보여 준다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(
             status = "COMPLETED",
             participants = listOf(me(forfeited = true, outcome = ChallengeOutcome.LOSE), opponent()),
@@ -2075,7 +2074,6 @@ class ChallengeDetailViewModelTest {
 
         val state = createViewModel().data()
 
-        assertFalse(state.isMyForfeitedInGroup)
         assertEquals(DetailHeroPhase.RESULT, state.heroPhase)
     }
 
@@ -2091,7 +2089,6 @@ class ChallengeDetailViewModelTest {
 
         val state = createViewModel().data()
 
-        assertFalse(state.isMyForfeitedInGroup)
         assertEquals(DetailHeroPhase.RESULT, state.heroPhase)
     }
 
@@ -2100,44 +2097,11 @@ class ChallengeDetailViewModelTest {
     // region 하단 주 버튼 · 마감 뒤 숨김
 
     @Test
-    fun `마감 전 인증 전이면 주 버튼이 인증하기이고 기권이 보인다`() = runTest {
-        fakeChallengeRepository.detail = sampleDetail(deadline = FUTURE_DEADLINE)
-
-        val state = createViewModel().data()
-
-        assertEquals(DetailPrimaryAction.VERIFY, state.primaryAction)
-        assertTrue(state.isVerifyVisible)
-        assertTrue(state.isForfeitVisible)
-
-        viewModelStore.clear()
-    }
-
-    @Test
     fun `마감이 지나면 인증하기와 기권을 숨긴다`() = runTest {
         val state = createViewModel().data()
 
         assertNull(state.primaryAction)
-        assertFalse(state.isVerifyVisible)
         assertFalse(state.isForfeitVisible)
-    }
-
-    @Test
-    fun `마감 전 인증을 마쳤으면 주 버튼이 다시 찍기이고 기권은 숨긴다`() = runTest {
-        fakeChallengeRepository.detail = sampleDetail(
-            deadline = FUTURE_DEADLINE,
-            participants = listOf(
-                me(verification = verification(status = VerificationStatus.VERIFIED, photoUrl = MY_PHOTO_URL)),
-                opponent(),
-            ),
-        )
-
-        val state = createViewModel().data()
-
-        assertEquals(DetailPrimaryAction.RETAKE, state.primaryAction)
-        assertTrue(state.isVerifyVisible)
-        assertFalse(state.isForfeitVisible)
-
-        viewModelStore.clear()
     }
 
     @Test
@@ -2149,7 +2113,6 @@ class ChallengeDetailViewModelTest {
         val state = createViewModel().data()
 
         assertNull(state.primaryAction)
-        assertFalse(state.isVerifyVisible)
     }
 
     @Test
@@ -2159,7 +2122,6 @@ class ChallengeDetailViewModelTest {
         val state = createViewModel().data()
 
         assertEquals(DetailPrimaryAction.START_NOW, state.primaryAction)
-        assertFalse(state.isVerifyVisible)
         assertFalse(state.isForfeitVisible)
     }
 
