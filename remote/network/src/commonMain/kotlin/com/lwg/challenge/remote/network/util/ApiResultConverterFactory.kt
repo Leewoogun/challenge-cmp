@@ -14,7 +14,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * Ktorfit Converter Factory for ApiResult.
  *
  * 응답 변환 규칙 (ADR-0002):
- * 1. HTTP 4xx/5xx → [ApiResult.Failure.HttpError].
+ * 1. HTTP 4xx/5xx → [ApiResult.Failure.HttpError]. message 는 고정 사용자 문구다.
  * 2. HTTP 2xx + `body.code != 200` → [ApiResult.Failure.CustomError] (서버 비즈니스 에러).
  * 3. HTTP 2xx + `body.code == 200` → [ApiResult.Success].
  * 4. IOException → [ApiResult.Failure.NetworkError].
@@ -54,7 +54,9 @@ class ApiResultConverterFactory : Converter.Factory {
                             } else {
                                 ApiResult.Failure.HttpError(
                                     code = response.status.value,
-                                    message = response.status.description,
+                                    // status.description 은 영문("Internal Server Error")이고, 비 2xx 본문 message 는
+                                    // 서버가 로그용으로만 채우므로(404·500) 화면에는 고정 문구를 쓴다
+                                    message = HTTP_ERROR_MESSAGE,
                                     body = response.bodyAsText(),
                                 )
                             }
@@ -83,5 +85,6 @@ class ApiResultConverterFactory : Converter.Factory {
 
     private companion object {
         const val CODE_SUCCESS = 200
+        const val HTTP_ERROR_MESSAGE = "잠시 후 다시 시도해 주세요"
     }
 }
