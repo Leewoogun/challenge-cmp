@@ -9,6 +9,7 @@ import com.lwg.challenge.domain.repository.RecordRepository
 import com.lwg.challenge.domain.repository.ThemeRepository
 import com.lwg.challenge.domain.repository.UserInfoRepository
 import com.lwg.challenge.domain.repository.WithdrawRepository
+import com.lwg.challenge.domain.usecase.CheckBetEligibilityUseCase
 import com.lwg.challenge.domain.usecase.CreateChallengeUseCase
 import com.lwg.challenge.domain.usecase.GetChallengeArchiveUseCase
 import com.lwg.challenge.domain.usecase.GetChallengeDetailDataUseCase
@@ -105,6 +106,11 @@ class UseCaseModule {
     fun provideCreateChallengeUseCase(
         challengeRepository: ChallengeRepository,
     ): CreateChallengeUseCase = CreateChallengeUseCase(challengeRepository)
+
+    @Factory
+    fun provideCheckBetEligibilityUseCase(
+        challengeRepository: ChallengeRepository,
+    ): CheckBetEligibilityUseCase = CheckBetEligibilityUseCase(challengeRepository)
 
     @Factory
     fun provideLogoutUseCase(

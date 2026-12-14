@@ -54,7 +54,7 @@ internal fun OathScreen(
             onSubmit = onSubmit,
         )
 
-        if (uiState.isSubmitting) {
+        if (uiState.isBusy) {
             ChallengeLoadingScreen(overlay = true)
         }
     }

@@ -96,6 +96,7 @@ sealed interface ChallengeCreateUiState {
         val overflowFeedbackKey: Int = 0,
         /** 초과 거절 후 2초간 true — 금액·막대·한 줄을 error 색으로 그린다. */
         val isOverflowFeedback: Boolean = false,
+        val isCheckingEligibility: Boolean = false,
     ) : ChallengeCreateUiState {
 
         override val step: ChallengeCreateStep
@@ -123,7 +124,7 @@ sealed interface ChallengeCreateUiState {
 
         val remainingPointsText: String get() = remainingPoints?.let(::formatPoint) ?: "—"
 
-        val canProceed: Boolean get() = isBetValid(betType, penalty, betPointInput, myPoints)
+        val canProceed: Boolean get() = !isCheckingEligibility && isBetValid(betType, penalty, betPointInput, myPoints)
 
         val penaltyCount: Int get() = penalty.trim().length
 
@@ -165,6 +166,7 @@ sealed interface ChallengeCreateUiState {
         val deadlineText: String,
         val signature: Signature,
         val isSubmitting: Boolean,
+        val isCheckingEligibility: Boolean = false,
         /** 포인트 내기일 때 하단 안내. 직접 적기면 비어 있다. ViewModel 이 구성한다. */
         val notices: List<CtaNotice>,
     ) : ChallengeCreateUiState {
@@ -186,7 +188,9 @@ sealed interface ChallengeCreateUiState {
          * 유효 서명 판정은 "획 ≥ 1개" 뿐이다 — 서버 검증과 규칙이 갈라지면 클라를 통과한 서명이
          * 서버에서 거부된다.
          */
-        val canSubmit: Boolean get() = !isSubmitting && !signature.isEmpty
+        val canSubmit: Boolean get() = !isBusy && !signature.isEmpty
+
+        val isBusy: Boolean get() = isSubmitting || isCheckingEligibility
     }
 }
 
@@ -205,6 +209,8 @@ internal data class UserInputState(
     val challengeDate: LocalDate,
     val signature: Signature = Signature.Empty,
     val isSubmitting: Boolean = false,
+    /** 금액 단계 `다음`·제출 직전의 걸 수 있는지 조회 중. 그동안 두 버튼을 잠근다. */
+    val isCheckingEligibility: Boolean = false,
     /** 진입 시 미리 고를 친구. 친구 목록과 대조하기 전까지만 값이 있다. */
     val pendingPreselectedFriendId: Long? = null,
 ) {
@@ -217,7 +223,7 @@ internal data class UserInputState(
         }
 
     /** 지금 단계의 입력만 본다. 앞 단계 값은 그 단계를 떠날 때 이미 검사했다. */
-    fun canLeaveCurrentStep(myPoints: Long?): Boolean = !isSubmitting && when (step) {
+    fun canLeaveCurrentStep(myPoints: Long?): Boolean = !isSubmitting && !isCheckingEligibility && when (step) {
         ChallengeCreateStep.FRIEND_PICK -> selectedFriends.isNotEmpty()
         ChallengeCreateStep.MISSION -> isMissionValid(myMission)
         ChallengeCreateStep.BET -> isBetValid(betType, penalty, betPointInput, myPoints)

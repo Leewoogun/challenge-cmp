@@ -8,6 +8,7 @@ import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.repository.FriendsRepository
 import com.lwg.challenge.domain.repository.UserInfoRepository
+import com.lwg.challenge.domain.usecase.CheckBetEligibilityUseCase
 import com.lwg.challenge.domain.usecase.CreateChallengeUseCase
 import com.lwg.challenge.feature.challenge.create.contract.BetType
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateModalEffect
@@ -27,6 +28,7 @@ import com.lwg.challenge.utils.datetime.endOfDayText
 import com.lwg.challenge.utils.datetime.nowKst
 import com.lwg.challenge.utils.flow.TriggerStateFlow
 import com.lwg.challenge.utils.flow.triggerStateIn
+import com.lwg.challenge.utils.flow.valueAs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.flow.onStart
@@ -53,12 +56,18 @@ private const val OVERFLOW_FEEDBACK_DURATION_MS = 2_000L
 /** 초과 거절 피드백 상태. 카운터 변화가 Composable 흔들림을 트리거하고, active 가 2초간 error 색을 유지한다. */
 private data class OverflowFeedback(val key: Int = 0, val active: Boolean = false)
 
+private data class EligibilityRequest(val betPoint: Long, val userIds: List<Long>)
+
+private fun UserInputState.eligibilityRequest(): EligibilityRequest? =
+    (bet as? Bet.Point)?.let { point -> EligibilityRequest(point.amount, selectedFriends.map { it.userId }) }
+
 @KoinViewModel
 class ChallengeCreateViewModel(
     @InjectedParam preselectedFriendId: Long?,
     friendsRepository: FriendsRepository,
     private val userInfoRepository: UserInfoRepository,
     private val createChallengeUseCase: CreateChallengeUseCase,
+    private val checkBetEligibilityUseCase: CheckBetEligibilityUseCase,
     private val now: () -> LocalDateTime = ::nowKst,
 ) : ViewModel() {
 
@@ -66,6 +75,10 @@ class ChallengeCreateViewModel(
     private val _myPoints = MutableStateFlow<Long?>(null)
     private val _overflowFeedback = MutableStateFlow(OverflowFeedback())
     private var overflowResetJob: Job? = null
+    private var eligibilityJob: Job? = null
+
+    // 이 조합이 전원 걸 수 있다고 확인됐으면 제출 직전에 다시 묻지 않는다
+    private var passedEligibility: EligibilityRequest? = null
     private val _userInputForm = MutableStateFlow(
         now().date.let { today ->
             UserInputState(today = today, challengeDate = today, pendingPreselectedFriendId = preselectedFriendId)
@@ -113,6 +126,15 @@ class ChallengeCreateViewModel(
     }
 
     fun goToNextStep() {
+        val form = _userInputForm.value
+        if (form.step == ChallengeCreateStep.BET && form.canLeaveCurrentStep(_myPoints.value)) {
+            checkBetEligibility(onPass = ::advanceStep)
+        } else {
+            advanceStep()
+        }
+    }
+
+    private fun advanceStep() {
         moveStep { form ->
             if (form.canLeaveCurrentStep(_myPoints.value)) {
                 form.copy(step = ChallengeCreateStep.entries[form.step.ordinal + 1])
@@ -124,6 +146,7 @@ class ChallengeCreateViewModel(
 
     // 단계만 옮기고 입력값은 건드리지 않는다 — 다시 앞으로 오면 그대로 남아 있다
     fun goToPreviousStep() {
+        cancelEligibilityCheck()
         moveStep { form ->
             if (form.isSubmitting || form.step == ChallengeCreateStep.FRIEND_PICK) return@moveStep form
             form.copy(step = ChallengeCreateStep.entries[form.step.ordinal - 1])
@@ -191,6 +214,24 @@ class ChallengeCreateViewModel(
         _modalEffect.update { ChallengeCreateModalEffect.Hidden }
     }
 
+    // 계약서 단계에서 열렸으면 고칠 수단(금액)이 있는 단계로 돌려보낸다
+    fun changeBetAmount() {
+        _modalEffect.update { ChallengeCreateModalEffect.Hidden }
+        moveStep { form -> form.copy(step = ChallengeCreateStep.BET) }
+    }
+
+    // 계약서 단계에서는 바뀐 상대를 계약서로 다시 보고 서명하게 제출까지 이어가지 않는다
+    fun excludeIneligibleFriends() {
+        val sheet = _modalEffect.valueAs<ChallengeCreateModalEffect.BetIneligible>() ?: return
+        if (!sheet.canExclude) return
+        _modalEffect.update { ChallengeCreateModalEffect.Hidden }
+        _userInputForm.update { form ->
+            form.copy(selectedFriends = form.selectedFriends.filterNot { it.userId in sheet.ineligibleFriendIds })
+        }
+        val onPass: () -> Unit = if (_userInputForm.value.step == ChallengeCreateStep.BET) ::advanceStep else ({})
+        checkBetEligibility(onPass = onPass)
+    }
+
     fun updateSignature(value: Signature) {
         _userInputForm.update { it.copy(signature = value) }
     }
@@ -208,8 +249,18 @@ class ChallengeCreateViewModel(
         if (form.selectedFriends.isEmpty()) return
         // 빈 서명은 서버가 거부한다 — 요청을 내보내기 전에 막는다.
         if (form.signature.isEmpty) return
-        if (form.isSubmitting) return
+        if (form.isSubmitting || form.isCheckingEligibility) return
 
+        val request = form.eligibilityRequest()
+        if (request == null || request == passedEligibility) {
+            createChallenge()
+        } else {
+            checkBetEligibility(onPass = ::createChallenge)
+        }
+    }
+
+    private fun createChallenge() {
+        val form = _userInputForm.value
         _userInputForm.update { it.copy(isSubmitting = true) }
 
         viewModelScope.launch {
@@ -235,9 +286,54 @@ class ChallengeCreateViewModel(
                     showMessage(message)
                     // 잔액 부족 거부면 다른 기기에서 잔액이 바뀐 것이라 화면 잔액이 낡았다
                     refreshMyPoints()
+                    // 초대자 잔액 부족(700)도 같은 code 라 원인을 가르지 않고 다시 물어 시트로 알린다
+                    passedEligibility = null
+                    checkBetEligibility(onPass = {})
                 },
             )
         }
+    }
+
+    // 조회가 어떤 이유로 실패해도 막지 않고 진행한다 — 최종 판정은 생성 요청에서 서버가 한다
+    private fun checkBetEligibility(onPass: () -> Unit) {
+        val form = _userInputForm.value
+        val request = form.eligibilityRequest() ?: return onPass()
+        if (form.isCheckingEligibility) return
+        val requestedStep = form.step
+
+        _userInputForm.update { it.copy(isCheckingEligibility = true) }
+        eligibilityJob = viewModelScope.launch {
+            val result = checkBetEligibilityUseCase(
+                betPoint = request.betPoint,
+                userIds = request.userIds,
+                onError = {},
+            ).firstOrNull()
+
+            _userInputForm.update { it.copy(isCheckingEligibility = false) }
+            val current = _userInputForm.value
+            // 기다리는 사이 금액·친구·단계가 바뀌었으면 지금 입력에 대한 판정이 아니다
+            if (current.step != requestedStep || current.eligibilityRequest() != request) return@launch
+            if (result != null && result.betPoint != request.betPoint) return@launch
+
+            val ineligibleIds = result?.items.orEmpty().filterNot { it.canBet }.map { it.userId }
+            val ineligibleFriends = current.selectedFriends.filter { it.userId in ineligibleIds }
+            if (ineligibleFriends.isEmpty()) {
+                if (result != null) passedEligibility = request
+                onPass()
+            } else {
+                _modalEffect.update {
+                    ChallengeCreateModalEffect.BetIneligible(
+                        friends = ineligibleFriends + current.selectedFriends.filterNot { it in ineligibleFriends },
+                        ineligibleFriendIds = ineligibleFriends.map { it.userId },
+                    )
+                }
+            }
+        }
+    }
+
+    private fun cancelEligibilityCheck() {
+        eligibilityJob?.cancel()
+        _userInputForm.update { it.copy(isCheckingEligibility = false) }
     }
 
     // 잔액은 캐시하지 않는다. 실패하면 null 로 두고 상한 검사를 서버에 맡긴다
@@ -315,6 +411,7 @@ class ChallengeCreateViewModel(
                 myPoints = myPoints,
                 overflowFeedbackKey = overflow.key,
                 isOverflowFeedback = overflow.active,
+                isCheckingEligibility = isCheckingEligibility,
             )
 
             ChallengeCreateStep.DEADLINE -> ChallengeCreateUiState.DeadlineInput(
@@ -330,6 +427,7 @@ class ChallengeCreateViewModel(
                 deadlineText = endOfDayText(challengeDate),
                 signature = signature,
                 isSubmitting = isSubmitting,
+                isCheckingEligibility = isCheckingEligibility,
                 notices = buildOathNotices(bet, myPoints),
             )
         }

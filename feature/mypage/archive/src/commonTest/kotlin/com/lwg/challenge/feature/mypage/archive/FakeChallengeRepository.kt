@@ -1,5 +1,6 @@
 package com.lwg.challenge.feature.mypage.archive
 
+import com.lwg.challenge.domain.model.challenge.BetEligibility
 import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
@@ -80,6 +81,12 @@ class FakeChallengeRepository : ChallengeRepository {
         onSuccess: (challengeId: Long) -> Unit,
         onError: (String) -> Unit,
     ) = Unit
+
+    override fun getBetEligibility(
+        betPoint: Long,
+        userIds: List<Long>,
+        onError: (String) -> Unit,
+    ): Flow<BetEligibility> = emptyFlow()
 
     override fun getChallengeDetail(
         challengeId: Long,

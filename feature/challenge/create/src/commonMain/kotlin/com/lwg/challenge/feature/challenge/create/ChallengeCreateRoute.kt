@@ -10,6 +10,7 @@ import com.lwg.challenge.designsystem.components.ChallengeTopBar
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
+import com.lwg.challenge.feature.challenge.create.component.BetIneligibleSheet
 import com.lwg.challenge.feature.challenge.create.component.DeadlineCalendarSheet
 import com.lwg.challenge.feature.challenge.create.component.WizardProgressBar
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateModalEffect
@@ -84,6 +85,8 @@ fun ChallengeCreateRoute(
         modalEffect = modalEffect,
         uiState = uiState,
         onChallengeDateChange = viewModel::selectChallengeDate,
+        onChangeBetAmount = viewModel::changeBetAmount,
+        onExcludeIneligibleFriends = viewModel::excludeIneligibleFriends,
         onDismiss = viewModel::dismissModal,
     )
 }
@@ -168,6 +171,8 @@ private fun ChallengeCreateModalContent(
     modalEffect: ChallengeCreateModalEffect,
     uiState: ChallengeCreateUiState,
     onChallengeDateChange: (LocalDate) -> Unit,
+    onChangeBetAmount: () -> Unit,
+    onExcludeIneligibleFriends: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     when (modalEffect) {
@@ -182,5 +187,12 @@ private fun ChallengeCreateModalContent(
                 onDismiss = onDismiss,
             )
         }
+
+        is ChallengeCreateModalEffect.BetIneligible -> BetIneligibleSheet(
+            sheet = modalEffect,
+            onChangeAmount = onChangeBetAmount,
+            onExclude = onExcludeIneligibleFriends,
+            onDismiss = onDismiss,
+        )
     }
 }

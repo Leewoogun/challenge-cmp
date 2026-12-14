@@ -162,7 +162,7 @@ private fun PointBetContent(
                 text = "다음",
                 icon = Icons.AutoMirrored.Filled.ArrowForward,
                 enabled = uiState.canProceed,
-                loading = false,
+                loading = uiState.isCheckingEligibility,
                 onClick = onNext,
             )
         }
@@ -209,7 +209,7 @@ private fun TextBetContent(
                 text = "다음",
                 icon = Icons.AutoMirrored.Filled.ArrowForward,
                 enabled = uiState.canProceed,
-                loading = false,
+                loading = uiState.isCheckingEligibility,
                 onClick = onNext,
             )
         }
@@ -401,6 +401,12 @@ private fun BetInputScreenPointOverflowPreview() {
 
 @ThemePreviews
 @Composable
+private fun BetInputScreenPointCheckingEligibilityPreview() {
+    BetInputScreenPreviewBox(uiState = previewState(betPointInput = "10000", isCheckingEligibility = true))
+}
+
+@ThemePreviews
+@Composable
 private fun BetInputScreenPointBalanceFailedPreview() {
     BetInputScreenPreviewBox(uiState = previewState(betPointInput = "10000", myPoints = null))
 }
@@ -418,6 +424,7 @@ private fun previewState(
     myPoints: Long? = 1_000_000,
     overflowFeedbackKey: Int = 0,
     isOverflowFeedback: Boolean = false,
+    isCheckingEligibility: Boolean = false,
 ) = ChallengeCreateUiState.BetInput(
     betType = betType,
     penalty = penalty,
@@ -425,4 +432,5 @@ private fun previewState(
     myPoints = myPoints,
     overflowFeedbackKey = overflowFeedbackKey,
     isOverflowFeedback = isOverflowFeedback,
+    isCheckingEligibility = isCheckingEligibility,
 )

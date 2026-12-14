@@ -1,5 +1,6 @@
 package com.lwg.challenge.feature.challenge.oath
 
+import com.lwg.challenge.domain.model.challenge.BetEligibility
 import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
@@ -23,7 +24,7 @@ data class AcceptCall(
  * 테스트용 [ChallengeRepository] 페이크.
  *
  * 모듈 간 테스트 소스는 공유되지 않아 `:feature:challenge:create` 의 같은 이름 페이크와 별개다.
- * 이쪽은 상세 조회 / 수락만 쓴다.
+ * 이쪽은 상세 조회 / 수락 / 거절만 쓴다.
  */
 class FakeChallengeRepository : ChallengeRepository {
 
@@ -42,6 +43,14 @@ class FakeChallengeRepository : ChallengeRepository {
 
     val acceptCalls = mutableListOf<AcceptCall>()
 
+    /** 거절 실패 메시지. null 이면 성공. */
+    var rejectError: String? = null
+
+    /** true 면 호출만 기록하고 콜백을 부르지 않는다. */
+    var rejectPending: Boolean = false
+
+    val rejectCalls = mutableListOf<Long>()
+
     override fun getReceivedChallenges(
         onError: (String) -> Unit,
     ): Flow<List<ReceivedChallenge>> = emptyFlow()
@@ -56,6 +65,12 @@ class FakeChallengeRepository : ChallengeRepository {
         onSuccess: (challengeId: Long) -> Unit,
         onError: (String) -> Unit,
     ) = Unit
+
+    override fun getBetEligibility(
+        betPoint: Long,
+        userIds: List<Long>,
+        onError: (String) -> Unit,
+    ): Flow<BetEligibility> = emptyFlow()
 
     override fun getChallengeDetail(
         challengeId: Long,
@@ -87,7 +102,11 @@ class FakeChallengeRepository : ChallengeRepository {
         challengeId: Long,
         onSuccess: () -> Unit,
         onError: (String) -> Unit,
-    ) = Unit
+    ) {
+        rejectCalls += challengeId
+        if (rejectPending) return
+        rejectError.let { if (it == null) onSuccess() else onError(it) }
+    }
 
     override suspend fun forfeitChallenge(
         challengeId: Long,

@@ -6,6 +6,8 @@ import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
+import com.lwg.challenge.domain.model.challenge.BetEligibility
+import com.lwg.challenge.domain.usecase.CheckBetEligibilityUseCase
 import com.lwg.challenge.domain.usecase.CreateChallengeUseCase
 import com.lwg.challenge.feature.challenge.create.contract.BetType
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateModalEffect
@@ -66,6 +68,7 @@ class ChallengeCreateViewModelTest {
             friendsRepository = fakeFriendsRepository,
             userInfoRepository = fakeUserInfoRepository,
             createChallengeUseCase = CreateChallengeUseCase(fakeChallengeRepository),
+            checkBetEligibilityUseCase = CheckBetEligibilityUseCase(fakeChallengeRepository),
             now = { currentNow },
         )
 
@@ -126,6 +129,21 @@ class ChallengeCreateViewModelTest {
     private fun ChallengeCreateViewModel.fillMissionAndGoToOath(friends: List<Friend> = listOf(sampleFriend(9))) {
         goToDeadlineStep(friends)
         goToNextStep()
+    }
+
+    private fun ChallengeCreateViewModel.goToPointOathStep(friends: List<Friend>, betPoint: String = "10000") {
+        goToBetStep(friends)
+        typeBetPoint(betPoint)
+        goToNextStep()
+        goToNextStep()
+        updateSignature(sampleSignature())
+    }
+
+    private fun ChallengeCreateViewModel.betIneligibleSheet(): ChallengeCreateModalEffect.BetIneligible =
+        assertIs<ChallengeCreateModalEffect.BetIneligible>(modalEffect.value)
+
+    private fun ineligibleFor(vararg userIds: Long): (Long, List<Long>) -> BetEligibility = { betPoint, ids ->
+        BetEligibility(betPoint, ids.map { BetEligibility.Item(userId = it, canBet = it !in userIds) })
     }
 
     private fun sampleFriend(id: Long, nickname: String = "친구$id") = Friend(
@@ -1201,5 +1219,377 @@ class ChallengeCreateViewModelTest {
         viewModel.addBetPoint(5_000)
 
         assertEquals(0f, viewModel.betInput().barRatio)
+    }
+
+    @Test
+    fun `금액 단계 다음에서 고른 금액과 친구 순서대로 걸 수 있는지 조회한다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(3), sampleFriend(1)))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.goToNextStep()
+
+        assertEquals(listOf(10_000L to listOf(3L, 1L)), fakeChallengeRepository.betEligibilityCalls)
+    }
+
+    @Test
+    fun `키패드 입력만으로는 조회하지 않는다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+
+        viewModel.typeBetPoint("10000")
+        viewModel.addBetPoint(5_000)
+
+        assertTrue(fakeChallengeRepository.betEligibilityCalls.isEmpty())
+    }
+
+    @Test
+    fun `전원 걸 수 있으면 마감 단계로 넘어간다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2)))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.goToNextStep()
+
+        viewModel.deadlineInput()
+        assertIs<ChallengeCreateModalEffect.Hidden>(viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `1대1 상대가 걸 수 없으면 금액 바꾸기 하나뿐인 시트를 띄우고 금액 단계에 머문다`() = runTest {
+        fakeChallengeRepository.betEligibility = ineligibleFor(1)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1, "민수")))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.goToNextStep()
+
+        viewModel.betInput()
+        val sheet = viewModel.betIneligibleSheet()
+        assertFalse(sheet.isGroup)
+        assertFalse(sheet.canExclude)
+        assertEquals("민수님은 이 금액을 걸 수 없어요", sheet.title)
+        assertEquals("금액을 낮추면 보낼 수 있어요", sheet.subtitle)
+    }
+
+    @Test
+    fun `금액 바꾸기는 시트를 닫고 입력한 금액 그대로 금액 단계에 머문다`() = runTest {
+        fakeChallengeRepository.betEligibility = ineligibleFor(1)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+        viewModel.typeBetPoint("10000")
+        viewModel.goToNextStep()
+
+        viewModel.changeBetAmount()
+
+        assertIs<ChallengeCreateModalEffect.Hidden>(viewModel.modalEffect.value)
+        assertEquals("10000", viewModel.betInput().betPointInput)
+    }
+
+    @Test
+    fun `그룹 시트는 걸 수 없는 친구를 먼저 보이고 뺄 인원수를 버튼에 쓴다`() = runTest {
+        fakeChallengeRepository.betEligibility = ineligibleFor(2)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2), sampleFriend(3)))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.goToNextStep()
+
+        val sheet = viewModel.betIneligibleSheet()
+        assertTrue(sheet.isGroup)
+        assertEquals(listOf(2L, 1L, 3L), sheet.friends.map { it.userId })
+        assertFalse(sheet.canBet(sampleFriend(2)))
+        assertTrue(sheet.canBet(sampleFriend(1)))
+        assertTrue(sheet.canExclude)
+        assertEquals("1명 빼고 계속", sheet.excludeButtonText)
+        assertEquals("이 금액을 걸 수 없는 친구가 있어요", sheet.title)
+        viewModel.betInput()
+    }
+
+    @Test
+    fun `그룹에서 빼고 계속하면 남은 친구로 다시 조회하고 마감 단계로 넘어간다`() = runTest {
+        fakeChallengeRepository.betEligibility = ineligibleFor(2)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2), sampleFriend(3)))
+        viewModel.typeBetPoint("10000")
+        viewModel.goToNextStep()
+
+        viewModel.excludeIneligibleFriends()
+
+        assertEquals(10_000L to listOf(1L, 3L), fakeChallengeRepository.betEligibilityCalls.last())
+        assertEquals(2, fakeChallengeRepository.betEligibilityCalls.size)
+        viewModel.deadlineInput()
+        viewModel.goToNextStep()
+        assertEquals(listOf(1L, 3L), viewModel.oath().opponents.map { it.userId })
+    }
+
+    @Test
+    fun `빼고 다시 조회했는데 또 걸 수 없는 친구가 있으면 시트를 다시 띄운다`() = runTest {
+        fakeChallengeRepository.betEligibility = ineligibleFor(2)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2), sampleFriend(3)))
+        viewModel.typeBetPoint("10000")
+        viewModel.goToNextStep()
+        fakeChallengeRepository.betEligibility = ineligibleFor(3)
+
+        viewModel.excludeIneligibleFriends()
+
+        viewModel.betInput()
+        val sheet = viewModel.betIneligibleSheet()
+        assertEquals(listOf(3L), sheet.ineligibleFriendIds)
+        assertEquals(listOf(3L, 1L), sheet.friends.map { it.userId })
+    }
+
+    @Test
+    fun `그룹 전원이 걸 수 없으면 빼고 계속을 두지 않는다`() = runTest {
+        fakeChallengeRepository.betEligibility = ineligibleFor(1, 2)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2)))
+        viewModel.typeBetPoint("10000")
+        viewModel.goToNextStep()
+
+        assertFalse(viewModel.betIneligibleSheet().canExclude)
+        viewModel.excludeIneligibleFriends()
+        assertEquals(1, fakeChallengeRepository.betEligibilityCalls.size)
+        viewModel.betIneligibleSheet()
+    }
+
+    @Test
+    fun `조회가 700 으로 실패하면 문구 없이 다음 단계로 넘어간다`() = runTest {
+        fakeChallengeRepository.betEligibilityError = "친구에게만 챌린지를 걸 수 있어요"
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.uiEffect.test {
+            viewModel.goToNextStep()
+            expectNoEvents()
+        }
+
+        viewModel.deadlineInput()
+        assertIs<ChallengeCreateModalEffect.Hidden>(viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `조회가 네트워크 오류로 실패해도 문구 없이 다음 단계로 넘어간다`() = runTest {
+        fakeChallengeRepository.betEligibilityError = "네트워크 오류가 발생하였습니다."
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.uiEffect.test {
+            viewModel.goToNextStep()
+            expectNoEvents()
+        }
+
+        viewModel.deadlineInput()
+    }
+
+    @Test
+    fun `조회 중에는 다음 버튼이 로딩이고 다시 눌러도 조회는 한 번만 나간다`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        fakeChallengeRepository.betEligibilityGate = gate
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.goToNextStep()
+        viewModel.goToNextStep()
+
+        assertTrue(viewModel.betInput().isCheckingEligibility)
+        assertFalse(viewModel.betInput().canProceed)
+        assertEquals(1, fakeChallengeRepository.betEligibilityCalls.size)
+
+        gate.complete(Unit)
+        viewModel.deadlineInput()
+    }
+
+    @Test
+    fun `조회 중 금액을 바꾸면 늦게 온 응답은 버리고 단계를 넘기지 않는다`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        fakeChallengeRepository.betEligibilityGate = gate
+        fakeChallengeRepository.betEligibility = ineligibleFor(1)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+        viewModel.typeBetPoint("10000")
+        viewModel.goToNextStep()
+
+        viewModel.appendBetPointDigit(0)
+        gate.complete(Unit)
+
+        val state = viewModel.betInput()
+        assertEquals("100000", state.betPointInput)
+        assertFalse(state.isCheckingEligibility)
+        assertIs<ChallengeCreateModalEffect.Hidden>(viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `응답 금액이 요청 금액과 다르면 버린다`() = runTest {
+        fakeChallengeRepository.betEligibility = { betPoint, ids ->
+            BetEligibility(betPoint + 1, ids.map { BetEligibility.Item(userId = it, canBet = false) })
+        }
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.goToNextStep()
+
+        assertFalse(viewModel.betInput().isCheckingEligibility)
+        assertIs<ChallengeCreateModalEffect.Hidden>(viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `조회 중 뒤로 가면 조회를 접고 다시 와도 로딩이 남지 않는다`() = runTest {
+        fakeChallengeRepository.betEligibilityGate = CompletableDeferred()
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1)))
+        viewModel.typeBetPoint("10000")
+        viewModel.goToNextStep()
+
+        viewModel.goToPreviousStep()
+        viewModel.missionInput()
+        fakeChallengeRepository.betEligibilityGate?.complete(Unit)
+        viewModel.goToNextStep()
+
+        assertFalse(viewModel.betInput().isCheckingEligibility)
+    }
+
+    @Test
+    fun `금액 단계 조회가 실패했으면 제출 직전에 다시 조회한다`() = runTest {
+        fakeChallengeRepository.betEligibilityError = "네트워크 오류가 발생하였습니다."
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToPointOathStep(listOf(sampleFriend(1)))
+        fakeChallengeRepository.betEligibilityError = null
+
+        viewModel.submit()
+
+        assertEquals(2, fakeChallengeRepository.betEligibilityCalls.size)
+        assertEquals(10_000L to listOf(1L), fakeChallengeRepository.betEligibilityCalls.last())
+        assertEquals(1, fakeChallengeRepository.createCalls.size)
+    }
+
+    @Test
+    fun `금액 단계에서 전원 걸 수 있다고 확인된 조합이면 제출 직전에 다시 묻지 않는다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToPointOathStep(listOf(sampleFriend(1)))
+
+        viewModel.submit()
+
+        assertEquals(1, fakeChallengeRepository.betEligibilityCalls.size)
+        assertEquals(1, fakeChallengeRepository.createCalls.size)
+    }
+
+    @Test
+    fun `제출 직전 조회에서 걸 수 없으면 신청하지 않고 금액 바꾸기로 금액 단계에 돌아간다`() = runTest {
+        fakeChallengeRepository.betEligibilityError = "네트워크 오류가 발생하였습니다."
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToPointOathStep(listOf(sampleFriend(1)))
+        fakeChallengeRepository.betEligibilityError = null
+        fakeChallengeRepository.betEligibility = ineligibleFor(1)
+
+        viewModel.submit()
+
+        assertTrue(fakeChallengeRepository.createCalls.isEmpty())
+        assertFalse(viewModel.oath().isBusy)
+        viewModel.betIneligibleSheet()
+
+        viewModel.changeBetAmount()
+
+        assertEquals("10000", viewModel.betInput().betPointInput)
+        assertIs<ChallengeCreateModalEffect.Hidden>(viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `제출 직전 조회 중에는 제출할 수 없고 연속 호출해도 조회는 한 번이다`() = runTest {
+        fakeChallengeRepository.betEligibilityError = "네트워크 오류가 발생하였습니다."
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToPointOathStep(listOf(sampleFriend(1)))
+        fakeChallengeRepository.betEligibilityError = null
+        val gate = CompletableDeferred<Unit>()
+        fakeChallengeRepository.betEligibilityGate = gate
+
+        viewModel.submit()
+        viewModel.submit()
+
+        assertTrue(viewModel.oath().isBusy)
+        assertFalse(viewModel.oath().canSubmit)
+        assertEquals(2, fakeChallengeRepository.betEligibilityCalls.size)
+        gate.complete(Unit)
+        assertEquals(1, fakeChallengeRepository.createCalls.size)
+    }
+
+    @Test
+    fun `계약서 단계에서 빼고 계속하면 다시 조회하고 신청하지 않은 채 계약서에 머문다`() = runTest {
+        fakeChallengeRepository.betEligibilityError = "네트워크 오류가 발생하였습니다."
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToPointOathStep(listOf(sampleFriend(1), sampleFriend(2)))
+        fakeChallengeRepository.betEligibilityError = null
+        fakeChallengeRepository.betEligibility = ineligibleFor(2)
+        viewModel.submit()
+
+        viewModel.excludeIneligibleFriends()
+
+        assertEquals(10_000L to listOf(1L), fakeChallengeRepository.betEligibilityCalls.last())
+        assertEquals(listOf(1L), viewModel.oath().opponents.map { it.userId })
+        assertTrue(fakeChallengeRepository.createCalls.isEmpty())
+
+        viewModel.submit()
+
+        assertEquals(listOf(1L), fakeChallengeRepository.createCalls.single().opponentIds)
+    }
+
+    @Test
+    fun `포인트 신청이 서버 700 으로 거부되면 서버 문구를 띄우고 다시 조회해 시트로 알린다`() = runTest {
+        fakeChallengeRepository.createError = "지연님의 포인트가 부족해서 걸 수 없어요"
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToPointOathStep(listOf(sampleFriend(1, "지연")))
+        fakeChallengeRepository.betEligibility = ineligibleFor(1)
+        val pointCallsBeforeSubmit = fakeUserInfoRepository.getMyPointsCallCount
+
+        viewModel.uiEffect.test {
+            viewModel.submit()
+            val effect = assertIs<ChallengeCreateUiEffect.ShowMessage>(awaitItem())
+            assertEquals("지연님의 포인트가 부족해서 걸 수 없어요", effect.message)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(2, fakeChallengeRepository.betEligibilityCalls.size)
+        assertEquals(pointCallsBeforeSubmit + 1, fakeUserInfoRepository.getMyPointsCallCount)
+        assertEquals("지연님은 이 금액을 걸 수 없어요", viewModel.betIneligibleSheet().title)
+        assertFalse(viewModel.oath().isBusy)
+    }
+
+    @Test
+    fun `직접 적기 내기는 다음과 제출 어디서도 조회하지 않는다`() = runTest {
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.fillMissionAndGoToOath(listOf(sampleFriend(1)))
+        viewModel.updateSignature(sampleSignature())
+
+        viewModel.submit()
+
+        assertTrue(fakeChallengeRepository.betEligibilityCalls.isEmpty())
+        assertEquals(1, fakeChallengeRepository.createCalls.size)
     }
 }
