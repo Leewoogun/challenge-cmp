@@ -65,6 +65,8 @@ Kotlin Multiplatform (KMP) + Compose Multiplatform 기반 애플리케이션. �
 :feature:{name}                # 각 기능별 Feature 모듈
 ```
 
+> 공용 컴포넌트 배치: 더 쪼갤 수 없는 제일 작은 단위(버튼·상단바·로딩·pill 그릇)는 `:core:designsystem`, 그것들을 조합한 것(카드·하단 CTA 바·다이얼로그·도메인→pill 매핑)은 `:core:ui`.
+
 > 이전 가이드의 `:core:domain` / `:core:network` / `:core:data` 단일 모듈은 ADR-0003에 따라
 > `:domain:*` / `:remote:*` / `:data:*` 다중 모듈로 세분화됨.
 
