@@ -16,8 +16,10 @@ import com.lwg.challenge.feature.challenge.oath.screen.OathFormScreen
 import com.lwg.challenge.feature.challenge.oath.screen.OathLoadingScreen
 import com.lwg.challenge.navigation.LocalMainAction
 import com.lwg.challenge.navigation.LocalNavigateAction
+import com.lwg.challenge.navigation.Route
 import com.lwg.challenge.ui.components.ConfirmDialog
 import com.lwg.challenge.ui.components.PlatformBackHandler
+import com.lwg.challenge.ui.components.RejectChallengeConfirmDialog
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -40,6 +42,13 @@ fun OathRoute(
         }
     }
 
+    // 상태로 들고 있어 구독 전에 판정이 끝나도 놓치지 않는다. 교체라 뒤로 하면 들어온 화면으로 간다.
+    LaunchedEffect(uiState) {
+        val unanswerable = uiState as? OathUiState.Unanswerable ?: return@LaunchedEffect
+        mainAction.showSnackBar(unanswerable.message)
+        navigator.replace(Route.Challenge.Detail(unanswerable.challengeId))
+    }
+
     // 시스템 백도 TopBar 뒤로가기와 같은 경로를 태운다 — 작성 중이면 확인부터 받는다.
     PlatformBackHandler(enabled = true) {
         viewModel.requestExit()
@@ -52,12 +61,14 @@ fun OathRoute(
         onMyMissionChange = viewModel::updateMyMission,
         onSignatureChange = viewModel::updateSignature,
         onSubmit = viewModel::submit,
+        onRejectClick = viewModel::requestReject,
     )
 
     // uiState 분기 밖에 둔다 — Loading / Error 상태에서도 모달을 띄울 수 있어야 한다.
     OathModalContent(
         modalEffect = modalEffect,
         onConfirmExit = viewModel::confirmExit,
+        onConfirmReject = viewModel::confirmReject,
         onDismiss = viewModel::dismiss,
     )
 }
@@ -70,6 +81,7 @@ private fun OathContent(
     onMyMissionChange: (String) -> Unit,
     onSignatureChange: (Signature) -> Unit,
     onSubmit: () -> Unit,
+    onRejectClick: () -> Unit,
 ) {
     ChallengeScaffold(
         statusBarColor = ChallengeTheme.colorScheme.background.card,
@@ -81,7 +93,8 @@ private fun OathContent(
         },
     ) {
         when (uiState) {
-            OathUiState.Loading -> OathLoadingScreen()
+            // 상세로 교체되기 전까지 폼이 번쩍 보이지 않게 로딩을 유지한다
+            OathUiState.Loading, is OathUiState.Unanswerable -> OathLoadingScreen()
 
             is OathUiState.Error -> OathErrorScreen(onRetry = onRetry)
 
@@ -90,6 +103,8 @@ private fun OathContent(
                 onMyMissionChange = onMyMissionChange,
                 onSignatureChange = onSignatureChange,
                 onSubmit = onSubmit,
+                onRejectClick = onRejectClick,
+                onBackClick = onBack,
             )
         }
     }
@@ -99,6 +114,7 @@ private fun OathContent(
 private fun OathModalContent(
     modalEffect: OathModalEffect,
     onConfirmExit: () -> Unit,
+    onConfirmReject: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     when (modalEffect) {
@@ -112,6 +128,13 @@ private fun OathModalContent(
             onDismiss = onDismiss,
             dismissLabel = "계속 작성",
             destructive = true,
+        )
+
+        is OathModalEffect.RejectConfirm -> RejectChallengeConfirmDialog(
+            counterpartNickname = modalEffect.counterpartNickname,
+            onConfirm = onConfirmReject,
+            onDismiss = onDismiss,
+            loading = modalEffect.isLoading,
         )
     }
 }

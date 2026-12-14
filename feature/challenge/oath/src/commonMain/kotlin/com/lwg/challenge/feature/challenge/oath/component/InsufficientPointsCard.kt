@@ -26,7 +26,7 @@ import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
 /**
- * 잔액이 1인당 금액보다 적을 때 미션 입력·서명·CTA 자리를 대신하는 안내 카드.
+ * 잔액이 1인당 금액보다 적을 때 미션 입력·서명 자리를 대신하는 안내 카드.
  * 보낼 수 없는 입력을 먼저 받으면 서명까지 하고 나서 거부당한다.
  */
 @Composable
@@ -63,7 +63,7 @@ internal fun InsufficientPointsCard(
             VerticalSpacer(12.dp)
 
             Text(
-                text = "포인트가 부족해요",
+                text = "포인트가 부족해 맹세할 수 없어요",
                 style = ChallengeTheme.typography.bold16,
                 color = ChallengeTheme.colorScheme.text.primary,
             )

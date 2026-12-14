@@ -1,8 +1,10 @@
 package com.lwg.challenge.feature.challenge.oath.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeToolTip
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.components.button.IconTextButton
+import com.lwg.challenge.designsystem.components.button.IconTextButtonStyle
 import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
@@ -49,7 +54,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 
 /**
- * 계약서 확인 → 미션 입력 → 서명을 한 스크롤에 두고 제출 버튼만 하단에 고정한다.
+ * 계약서 확인 → 미션 입력 → 서명을 한 스크롤에 두고 거절·제출 버튼만 하단에 고정한다.
  * 서명란만 고정하면 미션 입력이 숨어 버튼이 왜 비활성인지 알 수 없다.
  * [ChallengeScaffold] 가 이미 IME 를 반영하므로 `imePadding()` 은 걸지 않는다.
  */
@@ -59,6 +64,8 @@ internal fun OathFormScreen(
     onMyMissionChange: (String) -> Unit,
     onSignatureChange: (Signature) -> Unit,
     onSubmit: () -> Unit,
+    onRejectClick: () -> Unit,
+    onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isSigning by remember { mutableStateOf(false) }
@@ -137,7 +144,7 @@ internal fun OathFormScreen(
                 counterText = uiState.myMissionCounterText,
                 counterAtMax = uiState.isMyMissionAtMax,
                 imeAction = ImeAction.Done,
-                readOnly = uiState.isSubmitting,
+                readOnly = uiState.isBusy,
                 labelEndContent = {
                     ChallengeToolTip(
                         title = "사진으로 인증할 수 있는 미션을 적어 주세요",
@@ -160,23 +167,64 @@ internal fun OathFormScreen(
                 signature = uiState.signature,
                 onSignatureChange = onSignatureChange,
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !uiState.isSubmitting,
+                enabled = !uiState.isBusy,
                 onDrawingChange = { isSigning = it },
             )
 
             VerticalSpacer(16.dp)
         }
 
-        if (uiState.isPointShort) return@Column
-
-        ChallengeBottomCtaBar(notices = notices) {
-            LoadingIconButton(
-                text = "맹세한다! 🔥",
-                icon = Icons.Filled.Check,
-                enabled = uiState.canSubmit,
-                loading = uiState.isSubmitting,
-                onClick = onSubmit,
-            )
+        if (uiState.isPointShort) {
+            // 막다른 화면이 아니라는 걸 엄지 자리에서 보여 준다 — 도전장을 두고 나가거나 여기서 끝낸다
+            ChallengeBottomCtaBar {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    IconTextButton(
+                        text = "돌아가기",
+                        onClick = onBackClick,
+                        modifier = Modifier.weight(1f),
+                        style = IconTextButtonStyle.Outlined,
+                        enabled = !uiState.isBusy,
+                        textStyle = ChallengeTheme.typography.bold14,
+                    )
+                    IconTextButton(
+                        text = "거절하기",
+                        icon = Icons.Filled.Close,
+                        onClick = onRejectClick,
+                        modifier = Modifier.weight(1f),
+                        style = IconTextButtonStyle.Filled,
+                        enabled = uiState.canReject,
+                        textStyle = ChallengeTheme.typography.bold14,
+                    )
+                }
+            }
+        } else {
+            ChallengeBottomCtaBar(notices = notices) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    IconTextButton(
+                        text = "거절",
+                        icon = Icons.Filled.Close,
+                        onClick = onRejectClick,
+                        modifier = Modifier.weight(1f),
+                        style = IconTextButtonStyle.Outlined,
+                        enabled = uiState.canReject,
+                        textStyle = ChallengeTheme.typography.bold14,
+                    )
+                    LoadingIconButton(
+                        text = "맹세한다! 🔥",
+                        icon = Icons.Filled.Check,
+                        enabled = uiState.canSubmit,
+                        loading = uiState.isSubmitting,
+                        onClick = onSubmit,
+                        modifier = Modifier.weight(2f),
+                    )
+                }
+            }
         }
     }
 
@@ -236,6 +284,22 @@ private fun OathFormScreenSubmittingPreview() {
 
 @ThemePreviews
 @Composable
+private fun OathFormScreenRejectingPreview() {
+    OathFormPreviewBox(
+        uiState = previewOathData(myMission = "책 30페이지 읽기", isRejecting = true),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun OathFormScreenPointShortRejectingPreview() {
+    OathFormPreviewBox(
+        uiState = previewOathData(bet = Bet.Point(10_000), myPoints = 5_000, isRejecting = true),
+    )
+}
+
+@ThemePreviews
+@Composable
 private fun OathFormScreenGroupThreePreview() {
     OathFormPreviewBox(
         uiState = previewOathData(
@@ -275,6 +339,8 @@ private fun OathFormPreviewBox(uiState: OathUiState.Data) {
                 onMyMissionChange = {},
                 onSignatureChange = {},
                 onSubmit = {},
+                onRejectClick = {},
+                onBackClick = {},
             )
         }
     }
@@ -339,6 +405,7 @@ private fun previewOathData(
     isSubmitting: Boolean = false,
     bet: Bet = Bet.Text("커피 사기"),
     myPoints: Long? = null,
+    isRejecting: Boolean = false,
 ) = OathUiState.Data(
     detail = ChallengeDetail(
         challengeId = 1L,
@@ -358,6 +425,7 @@ private fun previewOathData(
     signature = signature,
     isSubmitting = isSubmitting,
     myPoints = myPoints,
+    isRejecting = isRejecting,
 )
 
 private const val PREVIEW_SETTLEMENT_SENTENCE =

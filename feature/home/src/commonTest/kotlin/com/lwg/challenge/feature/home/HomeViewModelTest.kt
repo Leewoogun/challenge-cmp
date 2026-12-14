@@ -18,7 +18,9 @@ import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
 import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.user.UserInfo
+import com.lwg.challenge.domain.repository.ChallengeRepository
 import com.lwg.challenge.domain.usecase.GetHomeDataUseCase
+import com.lwg.challenge.feature.home.contract.HomeModalEffect
 import com.lwg.challenge.feature.home.contract.HomeUiEffect
 import com.lwg.challenge.feature.home.contract.HomeUiState
 import com.lwg.challenge.ui.components.card.component.MemberAvatarDot
@@ -581,7 +583,76 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `rejectChallenge 성공 시 해당 id 로 요청하고 목록을 재조회한다`() = runTest {
+    fun `거절을 누르면 확인 다이얼로그만 띄우고 요청은 보내지 않는다`() = runTest {
+        fakeRecord.record = UserRecord.Empty
+        fakeChallenges.challenges = emptyList()
+        fakeChallengeRepo.challenges = listOf(receivedChallenge(challengeId = 87L))
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        val item = (viewModel.uiState.value as HomeUiState.Data).receivedChallenges.first()
+
+        viewModel.requestReject(item)
+
+        val modal = assertIs<HomeModalEffect.RejectConfirm>(viewModel.modalEffect.value)
+        assertEquals(item, modal.challenge)
+        assertEquals(0, fakeChallengeRepo.rejectCallCount)
+    }
+
+    @Test
+    fun `거절 확인을 취소하면 다이얼로그만 내리고 요청은 보내지 않는다`() = runTest {
+        fakeRecord.record = UserRecord.Empty
+        fakeChallenges.challenges = emptyList()
+        fakeChallengeRepo.challenges = listOf(receivedChallenge(challengeId = 87L))
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        val item = (viewModel.uiState.value as HomeUiState.Data).receivedChallenges.first()
+
+        viewModel.requestReject(item)
+        viewModel.dismiss()
+
+        assertEquals(HomeModalEffect.Hidden, viewModel.modalEffect.value)
+        assertEquals(0, fakeChallengeRepo.rejectCallCount)
+    }
+
+    @Test
+    fun `거절 다이얼로그는 1대1 이면 신청자를 그룹이면 null 을 넘긴다`() {
+        val oneOnOne = HomeModalEffect.RejectConfirm(receivedChallenge(challengeId = 1L, nickname = "민수"))
+        val group = HomeModalEffect.RejectConfirm(receivedChallenge(challengeId = 2L, participantCount = 3))
+
+        assertEquals("민수", oneOnOne.counterpartNickname)
+        assertNull(group.counterpartNickname)
+    }
+
+    @Test
+    fun `거절 요청 중에는 다이얼로그를 연 채 로딩으로 두고 끝나면 닫는다`() = runTest {
+        fakeRecord.record = UserRecord.Empty
+        fakeChallenges.challenges = emptyList()
+        fakeChallengeRepo.challenges = listOf(receivedChallenge(challengeId = 86L))
+        val gatedRepo = GatedRejectRepository(fakeChallengeRepo)
+
+        val viewModel = HomeViewModel(
+            GetHomeDataUseCase(fakeRecord, fakeChallenges, fakeUserInfo, gatedRepo, fakeNotification),
+            gatedRepo,
+        )
+        subscribeUiState(viewModel)
+        val item = (viewModel.uiState.value as HomeUiState.Data).receivedChallenges.first()
+
+        viewModel.requestReject(item)
+        viewModel.confirmReject(item)
+        viewModel.dismiss()
+
+        assertEquals(HomeModalEffect.RejectConfirm(item, isLoading = true), viewModel.modalEffect.value)
+
+        gatedRepo.result.complete(null)
+        advanceUntilIdle()
+
+        assertEquals(HomeModalEffect.Hidden, viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `거절을 확인하면 해당 id 로 요청하고 성공 스낵바를 낸 뒤 목록을 재조회한다`() = runTest {
         fakeRecord.record = UserRecord.Empty
         fakeChallenges.challenges = emptyList()
         fakeChallengeRepo.challenges = listOf(receivedChallenge(challengeId = 88L))
@@ -591,16 +662,24 @@ class HomeViewModelTest {
         val item = (viewModel.uiState.value as HomeUiState.Data).receivedChallenges.first()
         val callCountBeforeReject = fakeChallengeRepo.callCount
 
-        viewModel.rejectChallenge(item)
+        viewModel.uiEffect.test {
+            viewModel.requestReject(item)
+            viewModel.confirmReject(item)
+
+            val effect = assertIs<HomeUiEffect.ShowMessage>(awaitItem())
+            assertEquals("도전장을 거절했어요", effect.message)
+            cancelAndIgnoreRemainingEvents()
+        }
         advanceUntilIdle()
 
+        assertEquals(HomeModalEffect.Hidden, viewModel.modalEffect.value)
         assertEquals(1, fakeChallengeRepo.rejectCallCount)
         assertEquals(88L, fakeChallengeRepo.lastRejectedId)
         assertEquals(callCountBeforeReject + 1, fakeChallengeRepo.callCount)
     }
 
     @Test
-    fun `rejectChallenge 실패 시 ShowMessage 를 발행하고 재조회한다`() = runTest {
+    fun `거절 확인 뒤 요청이 실패하면 서버 문구를 띄우고 재조회한다`() = runTest {
         fakeRecord.record = UserRecord.Empty
         fakeChallenges.challenges = emptyList()
         fakeChallengeRepo.challenges = listOf(receivedChallenge(challengeId = 89L))
@@ -612,14 +691,15 @@ class HomeViewModelTest {
         val callCountBeforeReject = fakeChallengeRepo.callCount
 
         viewModel.uiEffect.test {
-            viewModel.rejectChallenge(item)
-            val effect = awaitItem()
-            assertIs<HomeUiEffect.ShowMessage>(effect)
+            viewModel.requestReject(item)
+            viewModel.confirmReject(item)
+            val effect = assertIs<HomeUiEffect.ShowMessage>(awaitItem())
             assertEquals("이미 응답한 도전장이에요", effect.message)
             cancelAndIgnoreRemainingEvents()
         }
         advanceUntilIdle()
 
+        assertEquals(HomeModalEffect.Hidden, viewModel.modalEffect.value)
         assertEquals(callCountBeforeReject + 1, fakeChallengeRepo.callCount)
     }
 
@@ -945,7 +1025,7 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `그룹 거절도 확인 없이 바로 요청한다`() = runTest {
+    fun `그룹 거절도 1대1 과 같은 확인을 거친 뒤 요청한다`() = runTest {
         val challenge = receivedChallenge(
             challengeId = 80L,
             participantCount = 4,
@@ -953,7 +1033,11 @@ class HomeViewModelTest {
         )
         val (viewModel, _) = dataWith(received = listOf(challenge))
 
-        viewModel.rejectChallenge(challenge)
+        viewModel.requestReject(challenge)
+        assertIs<HomeModalEffect.RejectConfirm>(viewModel.modalEffect.value)
+        assertEquals(0, fakeChallengeRepo.rejectCallCount)
+
+        viewModel.confirmReject(challenge)
         advanceUntilIdle()
 
         assertEquals(1, fakeChallengeRepo.rejectCallCount)
@@ -982,5 +1066,21 @@ class HomeViewModelTest {
         assertEquals("외 3명", cardInfo.moreOthersText)
         assertEquals("3명 중 2명 인증", cardInfo.othersVerificationSummaryText)
         assertEquals("기권 1", cardInfo.othersForfeitedTagText)
+    }
+}
+
+/** 거절 결과를 [result] 가 채워질 때까지 붙잡아 진행 중 상태를 본다. null 이면 성공, 아니면 그 문구로 실패. */
+private class GatedRejectRepository(
+    private val delegate: FakeChallengeRepository,
+) : ChallengeRepository by delegate {
+
+    val result = CompletableDeferred<String?>()
+
+    override suspend fun rejectChallenge(
+        challengeId: Long,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        result.await().let { if (it == null) onSuccess() else onError(it) }
     }
 }

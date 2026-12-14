@@ -112,12 +112,13 @@ class OathViewModelTest {
 
     private fun sampleDetail(
         participants: List<ChallengeParticipant> = listOf(me, challenger),
+        status: String = "PENDING",
         ruleSentence: String? = null,
         bet: Bet = Bet.Text("커피 사기"),
         settlementSentence: String? = null,
     ) = ChallengeDetail(
         challengeId = CHALLENGE_ID,
-        status = "PENDING",
+        status = status,
         challengeDate = LocalDate.parse("2026-01-01"),
         // 상대 시간 문자열은 실행 시점 시계에 의존한다. 이미 지난 마감으로 고정해 결과를 결정론적으로 만든다.
         deadline = LocalDateTime.parse("2026-01-01T00:00:00"),
@@ -573,4 +574,216 @@ class OathViewModelTest {
 
         assertEquals("서버가 준 문장", viewModel.data().detail.ruleSentence)
     }
+
+    // region 거절
+
+    private fun OathViewModel.fillForm() {
+        updateMyMission("책 30페이지 읽기")
+        updateSignature(sampleSignature())
+    }
+
+    @Test
+    fun `포인트가 부족해 서명할 수 없어도 거절은 할 수 있다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000))
+        fakeUserInfoRepository.points = 5_000
+
+        val state = createViewModel().data()
+
+        assertTrue(state.isPointShort)
+        assertFalse(state.canSubmit)
+        assertTrue(state.canReject)
+    }
+
+    @Test
+    fun `거절을 누르면 1대1 은 신청자 이름으로 확인을 띄우고 요청은 보내지 않는다`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.requestReject()
+
+        assertEquals(OathModalEffect.RejectConfirm(counterpartNickname = "우건"), viewModel.modalEffect.value)
+        assertTrue(fakeChallengeRepository.rejectCalls.isEmpty())
+    }
+
+    @Test
+    fun `그룹의 거절 확인은 상대 이름 없이 띄운다`() = runTest {
+        fakeChallengeRepository.detail = groupDetail()
+        val viewModel = createViewModel()
+
+        viewModel.requestReject()
+
+        assertEquals(OathModalEffect.RejectConfirm(counterpartNickname = null), viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `거절을 확인해 성공하면 거절 스낵바를 낸 뒤 화면을 닫는다`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.requestReject()
+
+        viewModel.uiEffect.test {
+            viewModel.confirmReject()
+
+            val effect = assertIs<OathUiEffect.ShowMessage>(awaitItem())
+            assertEquals("도전장을 거절했어요", effect.message)
+            assertEquals(OathUiEffect.NavigateBack, awaitItem())
+        }
+        assertEquals(listOf(CHALLENGE_ID), fakeChallengeRepository.rejectCalls)
+        assertEquals(OathModalEffect.Hidden, viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `거절이 실패하면 서버 문구만 띄우고 화면과 입력을 유지한다`() = runTest {
+        fakeChallengeRepository.rejectError = "네트워크 연결을 확인해 주세요"
+        val viewModel = createViewModel()
+        viewModel.fillForm()
+        viewModel.requestReject()
+
+        viewModel.uiEffect.test {
+            viewModel.confirmReject()
+
+            val effect = assertIs<OathUiEffect.ShowMessage>(awaitItem())
+            assertEquals("네트워크 연결을 확인해 주세요", effect.message)
+            expectNoEvents()
+        }
+
+        val state = viewModel.data()
+        assertFalse(state.isRejecting)
+        assertTrue(state.canReject)
+        assertEquals("책 30페이지 읽기", state.myMission)
+        assertEquals(OathModalEffect.Hidden, viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `거절 중에는 서명도 다시 거절도 이탈도 막는다`() = runTest {
+        fakeChallengeRepository.rejectPending = true
+        val viewModel = createViewModel()
+        viewModel.fillForm()
+        viewModel.requestReject()
+        viewModel.confirmReject()
+
+        val state = viewModel.data()
+        assertTrue(state.isRejecting)
+        assertFalse(state.canSubmit)
+        assertFalse(state.canReject)
+
+        viewModel.submit()
+        viewModel.requestReject()
+        viewModel.uiEffect.test {
+            viewModel.requestExit()
+            expectNoEvents()
+        }
+
+        assertTrue(fakeChallengeRepository.acceptCalls.isEmpty())
+        assertEquals(1, fakeChallengeRepository.rejectCalls.size)
+    }
+
+    @Test
+    fun `거절 요청 중에는 다이얼로그를 연 채 로딩으로 두고 닫기를 막는다`() = runTest {
+        fakeChallengeRepository.rejectPending = true
+        val viewModel = createViewModel()
+        viewModel.requestReject()
+
+        viewModel.confirmReject()
+        viewModel.dismiss()
+
+        assertEquals(
+            OathModalEffect.RejectConfirm(counterpartNickname = "우건", isLoading = true),
+            viewModel.modalEffect.value,
+        )
+        assertTrue(viewModel.data().isRejecting)
+    }
+
+    @Test
+    fun `서명 중에는 거절을 막는다`() = runTest {
+        fakeChallengeRepository.acceptPending = true
+        val viewModel = createViewModel()
+        viewModel.fillForm()
+        viewModel.submit()
+
+        assertFalse(viewModel.data().canReject)
+        viewModel.requestReject()
+
+        assertEquals(OathModalEffect.Hidden, viewModel.modalEffect.value)
+        assertTrue(fakeChallengeRepository.rejectCalls.isEmpty())
+    }
+
+    // endregion
+
+    // region 이미 처리된 도전장 (N5)
+
+    @Test
+    fun `내가 이미 서명한 도전장이면 폼 대신 상세로 교체할 상태가 된다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            participants = listOf(participant(1, "나", ParticipantResponse.SIGNED, isMe = true), challenger),
+        )
+
+        assertEquals(
+            OathUiState.Unanswerable(challengeId = CHALLENGE_ID, message = "이미 서명한 도전장이에요"),
+            createViewModel().uiState.value,
+        )
+    }
+
+    @Test
+    fun `내가 이미 거절한 도전장이면 상세로 교체할 상태가 된다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            participants = listOf(participant(1, "나", ParticipantResponse.REJECTED, isMe = true), challenger),
+        )
+
+        assertEquals(
+            OathUiState.Unanswerable(challengeId = CHALLENGE_ID, message = "이미 거절한 도전장이에요"),
+            createViewModel().uiState.value,
+        )
+    }
+
+    @Test
+    fun `대기 중이 아닌 도전장이면 응답할 수 없다는 문구로 교체한다`() = runTest {
+        listOf("EXPIRED", "ACTIVE", "CANCELLED").forEach { status ->
+            fakeChallengeRepository.detail = sampleDetail(status = status)
+
+            assertEquals(
+                OathUiState.Unanswerable(challengeId = CHALLENGE_ID, message = "더 이상 응답할 수 없는 도전장이에요"),
+                createViewModel().uiState.value,
+                status,
+            )
+        }
+    }
+
+    @Test
+    fun `서명이 거부된 뒤 다시 보니 이미 처리됐으면 서버 문구 없이 상세로 교체한다`() = runTest {
+        fakeChallengeRepository.acceptError = "이미 응답한 챌린지입니다."
+        val viewModel = createViewModel()
+        viewModel.fillForm()
+        fakeChallengeRepository.detail = sampleDetail(status = "EXPIRED")
+
+        viewModel.uiEffect.test {
+            viewModel.submit()
+            expectNoEvents()
+        }
+
+        assertEquals(
+            OathUiState.Unanswerable(challengeId = CHALLENGE_ID, message = "더 이상 응답할 수 없는 도전장이에요"),
+            viewModel.uiState.value,
+        )
+    }
+
+    @Test
+    fun `거절이 거부된 뒤 다시 보니 이미 처리됐으면 서버 문구 없이 상세로 교체한다`() = runTest {
+        fakeChallengeRepository.rejectError = "이미 응답한 챌린지입니다."
+        val viewModel = createViewModel()
+        viewModel.requestReject()
+        fakeChallengeRepository.detail = sampleDetail(
+            participants = listOf(participant(1, "나", ParticipantResponse.SIGNED, isMe = true), challenger),
+        )
+
+        viewModel.uiEffect.test {
+            viewModel.confirmReject()
+            expectNoEvents()
+        }
+
+        assertEquals(
+            OathUiState.Unanswerable(challengeId = CHALLENGE_ID, message = "이미 서명한 도전장이에요"),
+            viewModel.uiState.value,
+        )
+    }
+
+    // endregion
 }

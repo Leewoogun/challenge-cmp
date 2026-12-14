@@ -24,6 +24,10 @@ sealed interface OathUiState {
     @Immutable
     data class Error(val message: String) : OathUiState
 
+    /** 이미 응답했거나 더 응답할 수 없는 도전장. 폼을 그리지 않고 상세로 교체한다. */
+    @Immutable
+    data class Unanswerable(val challengeId: Long, val message: String) : OathUiState
+
     @Immutable
     data class Data(
         val detail: ChallengeDetail,
@@ -32,6 +36,7 @@ sealed interface OathUiState {
         val signature: Signature,
         val isSubmitting: Boolean,
         val myPoints: Long?,
+        val isRejecting: Boolean = false,
     ) : OathUiState {
 
         private val others: List<ChallengeParticipant> = detail.participants.filterNot { it.isMe }
@@ -109,14 +114,36 @@ sealed interface OathUiState {
 
         val isMyMissionAtMax: Boolean get() = myMissionCount >= MAX_OATH_MISSION_LENGTH
 
+        /** 서명과 거절이 서로 다른 결과를 서버에 보내므로 하나가 진행 중이면 둘 다 잠근다. */
+        val isBusy: Boolean get() = isSubmitting || isRejecting
+
+        // 포인트가 부족해도 거절은 남긴다 — 이 화면에서 도전장을 끝낼 유일한 수단이다
+        val canReject: Boolean get() = !isBusy
+
+        /** 거절 확인 다이얼로그의 상대. 그룹이면 나만 빠지므로 null. */
+        val rejectCounterpartNickname: String? get() = challenger.nickname.takeUnless { isGroupLayout }
+
         /** 서명 유효성은 서버와 같은 "획 ≥ 1개" 만 본다. */
         val canSubmit: Boolean
-            get() = !isSubmitting &&
+            get() = !isBusy &&
                 !isPointShort &&
                 myMissionCount in 1..MAX_OATH_MISSION_LENGTH &&
                 !signature.isEmpty
 
         /** 아무것도 안 쓴 채 나가는 사람에게까지 이탈 확인을 묻지 않는다. */
         val isDirty: Boolean get() = myMission.isNotBlank() || !signature.isEmpty
+    }
+}
+
+private const val STATUS_PENDING = "PENDING"
+
+/** 맹세를 받을 수 없는 도전장이면 상세에 도착해 띄울 문구. 받을 수 있으면 null. */
+internal fun ChallengeDetail.unanswerableMessage(): String? {
+    val myResponse = participants.firstOrNull { it.isMe }?.response
+    return when {
+        myResponse == ParticipantResponse.SIGNED -> "이미 서명한 도전장이에요"
+        myResponse == ParticipantResponse.REJECTED -> "이미 거절한 도전장이에요"
+        status != STATUS_PENDING -> "더 이상 응답할 수 없는 도전장이에요"
+        else -> null
     }
 }
