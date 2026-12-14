@@ -22,7 +22,6 @@ import com.lwg.challenge.feature.ranking.component.LoserRankRow
 import com.lwg.challenge.feature.ranking.component.RankingCard
 import com.lwg.challenge.feature.ranking.component.RankingEmptyState
 import com.lwg.challenge.feature.ranking.component.RankingSectionTitle
-import com.lwg.challenge.feature.ranking.component.RankingSubtitle
 import com.lwg.challenge.feature.ranking.component.RankingTopBar
 import com.lwg.challenge.feature.ranking.contract.RankingUiState
 import com.lwg.challenge.feature.ranking.previewAsFirst
@@ -38,10 +37,6 @@ internal fun RankingScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            RankingSubtitle()
-        }
-
         uiState.topThree?.let { topThree ->
             item {
                 // spacedBy 8dp 와 합쳐 위 16dp.
