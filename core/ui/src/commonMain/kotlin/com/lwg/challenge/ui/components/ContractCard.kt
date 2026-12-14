@@ -24,14 +24,14 @@ import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
 private const val EMPTY_VALUE_TEXT = "—"
-private const val PENDING_MISSION_TEXT = "(수락 시 기재)"
+private const val PENDING_MISSION_TEXT = "수락하면 정해져요"
 
 /**
  * 챌린지 계약 내용을 보여주는 "영혼의 맹세" 카드. 서명란은 [footer] 슬롯으로 위임한다.
  *
  * @param partyLabel 첫 행 라벨. 값은 [opponentNickname]
  * @param challengerNickname non-null 이면 첫 행 위에 `신청자` 행을 둔다
- * @param extraMissionRows 상대 미션 행 자리에 순서대로 붙는 (라벨, 미션). 미션이 null 이면 `(수락 시 기재)`
+ * @param extraMissionRows 상대 미션 행 자리에 순서대로 붙는 (라벨, 미션). 미션이 null 이면 `수락하면 정해져요`
  */
 @Composable
 fun ContractCard(

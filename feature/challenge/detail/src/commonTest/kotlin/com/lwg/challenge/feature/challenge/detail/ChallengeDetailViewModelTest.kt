@@ -20,17 +20,12 @@ import com.lwg.challenge.feature.challenge.detail.contract.ChallengeDetailUiStat
 import com.lwg.challenge.feature.challenge.detail.contract.DetailHeroPhase
 import com.lwg.challenge.feature.challenge.detail.contract.DetailPrimaryAction
 import com.lwg.challenge.feature.challenge.detail.contract.DEADLINE_AWAITING_JUDGEMENT_TEXT
-import com.lwg.challenge.feature.challenge.detail.contract.DEADLINE_REMAINING_PREFIX
 import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_BY_ME_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_BY_OTHER_SUFFIX
 import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_DIALOG_MESSAGE
-import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_1V1_BODY
 import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_1V1_CHALLENGER_SUFFIX
 import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_1V1_REJECTED_BY_ME
-import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_GROUP_BODY
 import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_GROUP_HEADLINE
-import com.lwg.challenge.feature.challenge.detail.contract.CANCELLED_LABEL_PREFIX
-import com.lwg.challenge.feature.challenge.detail.contract.EXPIRED_BODY
 import com.lwg.challenge.feature.challenge.detail.contract.EXPIRED_HEADLINE
 import com.lwg.challenge.feature.challenge.detail.contract.REFUND_SUFFIX
 import com.lwg.challenge.feature.challenge.detail.contract.STATUS_EXPIRED
@@ -41,7 +36,6 @@ import com.lwg.challenge.feature.challenge.detail.contract.GROUP_PARTICIPANTS_TI
 import com.lwg.challenge.feature.challenge.detail.contract.GroupResultSplit
 import com.lwg.challenge.feature.challenge.detail.contract.HeadlineTone
 import com.lwg.challenge.feature.challenge.detail.contract.MY_LABEL
-import com.lwg.challenge.feature.challenge.detail.contract.MY_MISSION_LABEL
 import com.lwg.challenge.feature.challenge.detail.contract.MY_PHOTO_DESCRIPTION
 import com.lwg.challenge.feature.challenge.detail.contract.MissionPill
 import com.lwg.challenge.feature.challenge.detail.contract.MyMissionSlot
@@ -50,7 +44,6 @@ import com.lwg.challenge.feature.challenge.detail.contract.NO_WINNER_BET_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.OPPONENT_TITLE
 import com.lwg.challenge.feature.challenge.detail.contract.PARTICIPATION_TITLE
 import com.lwg.challenge.feature.challenge.detail.contract.PENDING_MISSION_TEXT
-import com.lwg.challenge.feature.challenge.detail.contract.REJECTED_MISSION_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.START_CONDITION_CHALLENGER_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.VERIFICATION_REJECTED_PREFIX
 import com.lwg.challenge.feature.challenge.detail.contract.headlineDisplay
@@ -431,14 +424,6 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `missionLabelOf 는 나면 나의 미션이고 아니면 닉네임의 미션이다`() = runTest {
-        val state = createViewModel().data()
-
-        assertEquals(MY_MISSION_LABEL, state.missionLabelOf(state.me))
-        assertEquals("${OPPONENT_NICKNAME}의 미션", state.missionLabelOf(state.versusOpponent))
-    }
-
-    @Test
     fun `서명 상태는 참가자별로 실린다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(
             participants = listOf(me(), opponent(signature = null, signedAt = PAST_DEADLINE)),
@@ -471,15 +456,12 @@ class ChallengeDetailViewModelTest {
     // region 헤드라인
 
     @Test
-    fun `마감 전이면 남은 시간에 접두어가 붙고 톤이 URGENT 다`() = runTest {
+    fun `마감 전이면 헤드라인이 남은 시간이고 톤이 URGENT 다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(deadline = FUTURE_DEADLINE)
 
         val state = createViewModel().data()
 
-        assertTrue(
-            state.headline.text.startsWith(DEADLINE_REMAINING_PREFIX),
-            "접두어가 빠졌다: ${state.headline.text}",
-        )
+        assertEquals(state.headline.remainingText, state.headline.text)
         assertEquals(HeadlineTone.URGENT, state.headline.tone)
 
         viewModelStore.clear()
@@ -1049,7 +1031,7 @@ class ChallengeDetailViewModelTest {
         val viewModel = createViewModel()
 
         assertEquals(FORFEIT_DIALOG_MESSAGE, viewModel.data().forfeitDialogMessage)
-        assertEquals("기권하면 이 챌린지는 바로 끝나고, 상대가 이겨요. 되돌릴 수 없어요.", FORFEIT_DIALOG_MESSAGE)
+        assertEquals("상대가 바로 이겨요. 되돌릴 수 없어요.", FORFEIT_DIALOG_MESSAGE)
 
         viewModel.requestForfeit()
 
@@ -1082,7 +1064,7 @@ class ChallengeDetailViewModelTest {
             ),
         )
         val viewModel = createViewModel()
-        val expected = "기권하면 나는 바로 패배로 확정되고, 나머지 3명은 계속 진행해요. 되돌릴 수 없어요."
+        val expected = "바로 패배로 끝나요. 되돌릴 수 없어요."
 
         assertEquals(expected, viewModel.data().forfeitDialogMessage)
 
@@ -1363,12 +1345,21 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `내가 신청자면 지금 시작할 수도 있다고 말한다`() = runTest {
-        fakeChallengeRepository.detail = pendingDetail()
+    fun `내가 신청자면 지금 시작 가능 여부와 무관하게 모두 응답하면 시작된다고만 말한다`() = runTest {
+        fakeChallengeRepository.detail = pendingDetail(canStartNow = false)
+        val cannotStart = createViewModel().data()
 
-        val state = createViewModel().data()
+        assertFalse(cannotStart.canStartNow)
+        assertEquals("모두 응답하면 시작돼요.", cannotStart.startConditionText)
+        assertFalse("지금 시작" in cannotStart.startConditionText, "시작 버튼이 없는데 지금 시작을 말한다")
 
-        assertEquals(START_CONDITION_CHALLENGER_TEXT, state.startConditionText)
+        viewModelStore.clear()
+        fakeChallengeRepository.detail = pendingDetail(canStartNow = true)
+        val canStart = createViewModel().data()
+
+        assertTrue(canStart.canStartNow)
+        assertEquals("모두 응답하면 시작돼요.", canStart.startConditionText)
+        assertFalse("지금 시작" in canStart.startConditionText, "하단 버튼과 같은 말을 반복한다")
     }
 
     @Test
@@ -1408,14 +1399,14 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `시작 대기 행의 미션 자리는 거절이면 참여하지 않아요이고 미수락이면 자리표시다`() = runTest {
+    fun `시작 대기 행의 미션 자리는 거절이면 비우고 미수락이면 자리표시다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail()
 
         val state = createViewModel().data()
 
         assertEquals(MY_MISSION, state.rowMissionTextOf(state.me))
         assertEquals(PENDING_MISSION_TEXT, state.rowMissionTextOf(state.participant(4)))
-        assertEquals(REJECTED_MISSION_TEXT, state.rowMissionTextOf(state.participant(6)))
+        assertNull(state.rowMissionTextOf(state.participant(6)))
         assertTrue(state.isAvatarDimmed(state.participant(6)))
         assertFalse(state.isAvatarDimmed(state.participant(4)))
     }
@@ -1445,7 +1436,7 @@ class ChallengeDetailViewModelTest {
     fun `시작 대기 히어로는 시작 전과 서명 수와 마감 절대 시각을 말한다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail()
         val group = createViewModel().data()
-        assertEquals("시작 전 · 4명이 함께해요", group.heroLabelText, "거절자는 함께하는 인원에서 빠진다")
+        assertEquals("시작 전 · 4명", group.heroLabelText, "거절자는 함께하는 인원에서 빠진다")
         assertEquals("2/5", group.signedCountText)
         assertEquals("마감 1/1 24:00", group.heroDeadlineText)
 
@@ -1462,7 +1453,7 @@ class ChallengeDetailViewModelTest {
         fakeChallengeRepository.detail = sampleDetail(
             participants = group(extra = listOf(participant(userId = 3, nickname = "소영"))),
         )
-        assertEquals("3명이 함께해요", createViewModel().data().heroLabelText)
+        assertEquals("3명", createViewModel().data().heroLabelText)
     }
 
     // endregion
@@ -1495,12 +1486,11 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `지금 시작 바 문구는 거절자를 빼고 서명 수와 대기 수로 만든다`() = runTest {
+    fun `지금 시작 버튼 문구는 거절자를 빼고 서명 수로 만든다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail(canStartNow = true)
 
         val state = createViewModel().data()
 
-        assertEquals("2명 모임 · 2명 응답 대기", state.startNowSummaryText)
         assertEquals("지금 2명으로 시작", state.startNowButtonText)
     }
 
@@ -1605,19 +1595,17 @@ class ChallengeDetailViewModelTest {
         val state = createViewModel().data()
 
         assertEquals("1인당 10,000 포인트", state.betText)
-        assertEquals("판돈", state.potLabelText)
         assertEquals("20,000 포인트", state.potText)
         assertEquals("정산 문장", state.detail.settlementSentence)
     }
 
     @Test
-    fun `시작 대기 판돈 라벨은 서명한 사람 몫이라고 말한다`() = runTest {
+    fun `시작 대기 계약서 요약도 판돈 라벨을 그대로 쓴다`() = runTest {
         fakeChallengeRepository.detail = pendingDetail().copy(bet = Bet.Point(10_000), pot = 20_000)
 
         val state = createViewModel().data()
 
-        assertEquals("지금 판돈 · 서명한 사람 몫", state.potLabelText)
-        assertEquals("1인당 10,000 포인트 · 지금 판돈 20,000 포인트", state.contractSummaryText)
+        assertEquals("1인당 10,000 포인트 · 판돈 20,000 포인트", state.contractSummaryText)
     }
 
     @Test
@@ -1670,7 +1658,7 @@ class ChallengeDetailViewModelTest {
         fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000), pot = 20_000)
 
         assertEquals(
-            "$FORFEIT_DIALOG_MESSAGE 걸었던 포인트는 돌려받지 못해요.",
+            "$FORFEIT_DIALOG_MESSAGE 건 포인트는 돌려받지 못해요.",
             createViewModel().data().forfeitDialogMessage,
         )
     }
@@ -1712,7 +1700,7 @@ class ChallengeDetailViewModelTest {
             ),
         )
 
-        assertEquals("받을 사람이 없어 판돈 30,000 포인트가 사라졌어요", createViewModel().data().groupResult?.betDirectionText)
+        assertEquals("판돈 30,000 포인트가 사라졌어요", createViewModel().data().groupResult?.betDirectionText)
     }
 
     @Test
@@ -1896,7 +1884,7 @@ class ChallengeDetailViewModelTest {
 
         assertFalse(headline.isDeadlinePassed)
         assertEquals(HeadlineTone.URGENT, headline.tone)
-        assertEquals(DEADLINE_REMAINING_PREFIX + headline.remainingText, headline.text)
+        assertEquals(headline.remainingText, headline.text)
     }
 
     @Test
@@ -2338,9 +2326,8 @@ class ChallengeDetailViewModelTest {
         assertFalse(state.isForfeitVisible)
         assertFalse(state.isRulesEntryVisible)
         assertFalse(state.isMyMissionVisible)
-        assertEquals("${CANCELLED_LABEL_PREFIX}나 vs $OPPONENT_NICKNAME", state.heroLabelText)
+        assertEquals("나 vs $OPPONENT_NICKNAME", state.heroLabelText)
         assertEquals("$OPPONENT_NICKNAME$CANCELLED_1V1_CHALLENGER_SUFFIX", state.cancelledHeadlineText)
-        assertEquals(CANCELLED_1V1_BODY, state.cancelledBodyText)
         assertNull(state.refundText)
         assertEquals(PARTICIPATION_TITLE, state.participantRowsTitle)
         assertEquals("1/2명 서명", state.participantRowsCountText)
@@ -2354,7 +2341,6 @@ class ChallengeDetailViewModelTest {
 
         assertEquals(DetailHeroPhase.CANCELLED, state.heroPhase)
         assertEquals(CANCELLED_1V1_REJECTED_BY_ME, state.cancelledHeadlineText)
-        assertEquals(CANCELLED_1V1_BODY, state.cancelledBodyText)
         assertNull(state.primaryAction)
         assertFalse(state.isForfeitVisible)
     }
@@ -2367,7 +2353,6 @@ class ChallengeDetailViewModelTest {
 
         assertEquals(DetailHeroPhase.CANCELLED, state.heroPhase)
         assertEquals(CANCELLED_GROUP_HEADLINE, state.cancelledHeadlineText)
-        assertEquals(CANCELLED_GROUP_BODY, state.cancelledBodyText)
         assertNull(state.primaryAction)
         assertFalse(state.isForfeitVisible)
         assertFalse(state.isRulesEntryVisible)
@@ -2417,7 +2402,6 @@ class ChallengeDetailViewModelTest {
         assertFalse(state.isRulesEntryVisible)
         assertFalse(state.isMyMissionVisible)
         assertEquals(EXPIRED_HEADLINE, state.cancelledHeadlineText)
-        assertEquals(EXPIRED_BODY, state.cancelledBodyText)
     }
 
     @Test
@@ -2466,7 +2450,6 @@ class ChallengeDetailViewModelTest {
         assertFalse(state.isForfeitVisible)
         assertEquals(UNKNOWN_ENDED_LABEL, state.heroLabelText)
         assertEquals(UNKNOWN_ENDED_HEADLINE, state.cancelledHeadlineText)
-        assertNull(state.cancelledBodyText)
     }
 
     // endregion

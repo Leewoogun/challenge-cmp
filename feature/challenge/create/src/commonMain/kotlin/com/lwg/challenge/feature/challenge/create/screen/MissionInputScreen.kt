@@ -49,7 +49,7 @@ internal fun MissionInputScreen(
         ) {
             StepHeader(
                 title = "무엇을 해낼까요? ✍️",
-                subtitle = "마감까지 꼭 해낼 미션 하나를 적어 주세요",
+                subtitle = null,
             )
 
             VerticalSpacer(24.dp)

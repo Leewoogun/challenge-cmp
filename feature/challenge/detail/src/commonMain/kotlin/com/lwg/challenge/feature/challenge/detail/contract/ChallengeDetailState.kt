@@ -18,8 +18,6 @@ internal const val MY_LABEL = "나"
 
 internal const val MY_MISSION_LABEL = "나의 미션"
 
-internal const val OTHER_MISSION_SUFFIX = "의 미션"
-
 /** 인증 진입점이 열리는 유일한 챌린지 상태. */
 internal const val STATUS_IN_PROGRESS = "IN_PROGRESS"
 
@@ -40,10 +38,10 @@ internal const val GROUP_LAYOUT_MIN_PARTIES = 3
 internal const val FORFEIT_DIALOG_TITLE = "정말 기권하시겠어요?"
 
 /** 기권 취소 기능이 없으므로 되돌릴 수 없다는 것을 반드시 말한다. */
-internal const val FORFEIT_DIALOG_MESSAGE = "기권하면 이 챌린지는 바로 끝나고, 상대가 이겨요. 되돌릴 수 없어요."
+internal const val FORFEIT_DIALOG_MESSAGE = "상대가 바로 이겨요. 되돌릴 수 없어요."
 
 /** 기권자 몫은 돌려받지 못한다(P10). 누르는 순간에 다시 말해 준다. */
-internal const val FORFEIT_POINT_SUFFIX = " 걸었던 포인트는 돌려받지 못해요."
+internal const val FORFEIT_POINT_SUFFIX = " 건 포인트는 돌려받지 못해요."
 
 internal const val FORFEIT_CONFIRM_LABEL = "기권하기"
 
@@ -53,16 +51,13 @@ internal const val FORFEIT_BY_ME_TEXT = "내가 기권했어요"
 
 internal const val FORFEIT_BY_OTHER_SUFFIX = "님이 기권했어요"
 
-/** 스펙 원문은 합쇼체지만 화면의 다른 문구에 맞춰 해요체로 쓴다. */
-internal const val VERIFICATION_REJECTED_PREFIX = "인증이 인정되지 않았어요: "
+internal const val VERIFICATION_REJECTED_PREFIX = "반려 이유: "
 
-internal const val START_CONDITION_CHALLENGER_TEXT = "모두 응답하면 시작돼요. 기다리지 않고 지금 시작할 수도 있어요."
+internal const val START_CONDITION_CHALLENGER_TEXT = "모두 응답하면 시작돼요."
 
-internal const val NO_WINNER_BET_TEXT = "이긴 사람이 없어 내기를 주고받지 않아요"
+internal const val NO_WINNER_BET_TEXT = "내기는 주고받지 않아요"
 
 internal const val PENDING_MISSION_TEXT = "수락하면 정해져요"
-
-internal const val REJECTED_MISSION_TEXT = "참여하지 않아요"
 
 internal const val PARTICIPATION_TITLE = "참가 현황"
 
@@ -72,25 +67,15 @@ internal const val OPPONENT_TITLE = "상대"
 
 internal const val MY_PHOTO_DESCRIPTION = "내 인증 사진"
 
-internal const val CANCELLED_LABEL_PREFIX = "시작되지 않은 도전장 · "
-
-internal const val EXPIRED_LABEL_PREFIX = CANCELLED_LABEL_PREFIX
-
 internal const val UNKNOWN_ENDED_LABEL = "끝난 도전장"
 
 internal const val CANCELLED_1V1_CHALLENGER_SUFFIX = "님이 도전장을 거절했어요"
 
 internal const val CANCELLED_1V1_REJECTED_BY_ME = "도전장을 거절했어요"
 
-internal const val CANCELLED_1V1_BODY = "챌린지가 시작되지 않았어요."
-
 internal const val CANCELLED_GROUP_HEADLINE = "함께할 사람이 모이지 않았어요"
 
-internal const val CANCELLED_GROUP_BODY = "서명한 사람이 2명보다 적어 시작되지 않았어요."
-
 internal const val EXPIRED_HEADLINE = "시작되지 못하고 마감됐어요"
-
-internal const val EXPIRED_BODY = "마감까지 모두 응답하지 않았어요."
 
 internal const val UNKNOWN_ENDED_HEADLINE = "진행되지 않은 챌린지예요"
 
@@ -165,12 +150,9 @@ sealed interface ChallengeDetailUiState {
                 is Bet.Point -> if (isEndedBeforeStart) {
                     betText
                 } else {
-                    potText?.let { "$betText · ${if (isPending) "지금 판돈" else "판돈"} $it" } ?: betText
+                    potText?.let { "$betText · 판돈 $it" } ?: betText
                 }
             }
-
-        /** 시작 대기엔 서명이 늘수록 커지는 값이라 라벨이 그 뜻을 말한다. */
-        val potLabelText: String get() = if (isPending) "지금 판돈 · 서명한 사람 몫" else "판돈"
 
         val potText: String? get() = detail.pot?.let { "${formatPoint(it)} 포인트" }
 
@@ -202,11 +184,10 @@ sealed interface ChallengeDetailUiState {
         val heroLabelText: String
             get() {
                 if (isEndedBeforeStart && heroPhase != DetailHeroPhase.UNKNOWN_ENDED) {
-                    val who = if (isGroupBeforeStart) "${detail.participants.size}명" else "나 vs ${versusOpponent.nickname}"
-                    return CANCELLED_LABEL_PREFIX + who
+                    return if (isGroupBeforeStart) "${detail.participants.size}명" else "나 vs ${versusOpponent.nickname}"
                 }
                 if (heroPhase == DetailHeroPhase.UNKNOWN_ENDED) return UNKNOWN_ENDED_LABEL
-                val who = if (isGroupLayout) "${parties.size}명이 함께해요" else "나 vs ${versusOpponent.nickname}"
+                val who = if (isGroupLayout) "${parties.size}명" else "나 vs ${versusOpponent.nickname}"
                 return if (isPending) "시작 전 · $who" else who
             }
 
@@ -225,15 +206,6 @@ sealed interface ChallengeDetailUiState {
                 isCancelled && isGroupBeforeStart -> CANCELLED_GROUP_HEADLINE
                 isExpired -> EXPIRED_HEADLINE
                 else -> UNKNOWN_ENDED_HEADLINE
-            }
-
-        /** 파기·만료 히어로 아래 줄. 알 수 없는 상태는 null. */
-        val cancelledBodyText: String?
-            get() = when {
-                isCancelled && !isGroupBeforeStart -> CANCELLED_1V1_BODY
-                isCancelled && isGroupBeforeStart -> CANCELLED_GROUP_BODY
-                isExpired -> EXPIRED_BODY
-                else -> null
             }
 
         /** 포인트 내기이고 내가 서명했을 때만 환불 줄을 보여 준다. */
@@ -274,9 +246,6 @@ sealed interface ChallengeDetailUiState {
         private val challengerNickname: String
             get() = detail.participants.first { it.isChallenger }.nickname
 
-        val startNowSummaryText: String
-            get() = "${signedParticipants.size}명 모임 · ${waitingParticipants.size}명 응답 대기"
-
         val startNowButtonText: String get() = "지금 ${signedParticipants.size}명으로 시작"
 
         val me: ChallengeParticipant get() = detail.me
@@ -304,7 +273,7 @@ sealed interface ChallengeDetailUiState {
                     it.response == ParticipantResponse.SIGNED && !it.forfeited && !it.isMe
                 }
                 val message = if (remaining >= 2) {
-                    "기권하면 나는 바로 패배로 확정되고, 나머지 ${remaining}명은 계속 진행해요. 되돌릴 수 없어요."
+                    "바로 패배로 끝나요. 되돌릴 수 없어요."
                 } else {
                     FORFEIT_DIALOG_MESSAGE
                 }
@@ -417,16 +386,12 @@ sealed interface ChallengeDetailUiState {
         fun isAvatarDimmed(participant: ChallengeParticipant): Boolean =
             isRejected(participant) || participant.forfeited
 
-        fun rowMissionTextOf(participant: ChallengeParticipant): String = when {
-            isRejected(participant) -> REJECTED_MISSION_TEXT
-            else -> participant.mission ?: PENDING_MISSION_TEXT
-        }
+        /** 거절자 행은 취소선 이름과 `거절` pill 이 이미 말해 둘째 줄을 두지 않는다. */
+        fun rowMissionTextOf(participant: ChallengeParticipant): String? =
+            if (isRejected(participant)) null else participant.mission ?: PENDING_MISSION_TEXT
 
         fun photoDescriptionOf(participant: ChallengeParticipant): String =
             if (participant.isMe) MY_PHOTO_DESCRIPTION else "${participant.nickname}의 인증 사진"
-
-        fun missionLabelOf(participant: ChallengeParticipant): String =
-            if (participant.isMe) MY_MISSION_LABEL else "${participant.nickname}$OTHER_MISSION_SUFFIX"
 
         /**
          * 시작 대기 → 응답, 그 뒤엔 기권 → 인증 순. 기권자의 `PENDING` 은 할 일이 남았다는 뜻이 아니다.
@@ -492,7 +457,7 @@ private fun groupResultOf(parties: List<ChallengeParticipant>, bet: Bet, pot: Lo
             if (parties.any { (it.payout ?: 0L) > 0L }) {
                 "판돈 ${potText}를 나눠 가졌어요"
             } else {
-                "받을 사람이 없어 판돈 ${potText}가 사라졌어요"
+                "판돈 ${potText}가 사라졌어요"
             }
         }
     }
@@ -625,8 +590,8 @@ sealed interface GroupResultSplit {
     ) : GroupResultSplit
 }
 
-internal const val DRAW_RESULT_TITLE = "모두 인증 — 무승부"
+internal const val DRAW_RESULT_TITLE = "무승부"
 
-internal const val ALL_LOSE_RESULT_TITLE = "모두 인증 못 함 — 전원 패배"
+internal const val ALL_LOSE_RESULT_TITLE = "전원 패배"
 
-internal const val FORFEIT_RESULT_TITLE = "기권으로 패배"
+internal const val FORFEIT_RESULT_TITLE = "기권한 사람"

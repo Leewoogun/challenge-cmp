@@ -52,7 +52,7 @@ internal fun VerifyCaptureScreen(
         VerticalSpacer(8.dp)
 
         Text(
-            text = "인증 사진은 실시간 촬영으로만 올릴 수 있어요.\n촬영한 사진을 확인한 뒤 제출을 확정해요.",
+            text = "실시간 촬영 사진만 올릴 수 있어요",
             style = ChallengeTheme.typography.medium14,
             color = ChallengeTheme.colorScheme.text.secondary,
             textAlign = TextAlign.Center,

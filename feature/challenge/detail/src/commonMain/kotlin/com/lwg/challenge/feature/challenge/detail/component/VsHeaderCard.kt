@@ -302,7 +302,7 @@ private fun VsColumn() {
 private fun VsHeaderCardBeforeDeadlinePreview() {
     VsHeaderCardPreviewContainer {
         VsHeaderCard(
-            headlineText = "남은 시간: 5시간 32분",
+            headlineText = "5시간 32분",
             headlineTone = HeadlineTone.URGENT,
         ) {
             VersusParties(me = previewMe, opponent = previewOpponent, nameOf = ::previewNameOf)
@@ -417,7 +417,7 @@ private fun VsHeaderCardForfeitedPreview() {
 private fun VsHeaderCardGroupPreview() {
     VsHeaderCardPreviewContainer {
         VsHeaderCard(
-            headlineText = "남은 시간: 5시간 32분",
+            headlineText = "5시간 32분",
             headlineTone = HeadlineTone.URGENT,
         ) {
             PartyAvatarRow(parties = previewGroup.take(3), nameOf = ::previewNameOf)

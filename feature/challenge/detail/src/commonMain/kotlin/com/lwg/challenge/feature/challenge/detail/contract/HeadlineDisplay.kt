@@ -10,8 +10,6 @@ import com.lwg.challenge.ui.components.RESULT_WIN_TEXT
 import com.lwg.challenge.utils.datetime.toRelativeKoreanString
 import kotlinx.datetime.LocalDateTime
 
-internal const val DEADLINE_REMAINING_PREFIX = "남은 시간: "
-
 internal const val DEADLINE_AWAITING_JUDGEMENT_TEXT = "판정 대기 중"
 
 enum class HeadlineTone {
@@ -64,7 +62,7 @@ internal fun headlineDisplay(
         )
 
         else -> HeadlineDisplay(
-            text = DEADLINE_REMAINING_PREFIX + remainingText,
+            text = remainingText,
             tone = HeadlineTone.URGENT,
             remainingText = remainingText,
         )

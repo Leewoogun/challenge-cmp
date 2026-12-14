@@ -58,6 +58,7 @@ import com.lwg.challenge.feature.challenge.detail.contract.DetailHeroPhase
 import com.lwg.challenge.feature.challenge.detail.contract.FORFEIT_ENTRY_TEXT
 import com.lwg.challenge.feature.challenge.detail.contract.HeadlineDisplay
 import com.lwg.challenge.feature.challenge.detail.contract.HeadlineTone
+import com.lwg.challenge.feature.challenge.detail.contract.MY_MISSION_LABEL
 import com.lwg.challenge.ui.components.ChallengeRulesEntryButton
 import com.lwg.challenge.ui.components.ChallengeRulesSheet
 import kotlinx.datetime.LocalDate
@@ -121,7 +122,6 @@ internal fun ChallengeDetailScreen(
                         expanded = isContractExpanded,
                         onToggle = { isContractExpanded = !isContractExpanded },
                         betText = uiState.betText,
-                        potLabel = uiState.potLabelText,
                         potText = uiState.potText,
                         deadlineText = uiState.deadlineAbsoluteText,
                         contract = uiState.detail.contract,
@@ -184,7 +184,6 @@ internal fun ChallengeDetailScreen(
         primaryAction?.let { action ->
             DetailPrimaryActionBar(
                 action = action,
-                startNowSummaryText = uiState.startNowSummaryText,
                 startNowButtonText = uiState.startNowButtonText,
                 isStarting = uiState.isStarting,
                 onStartNowClick = onStartNowClick,
@@ -230,7 +229,6 @@ private fun DetailHeroBlock(uiState: ChallengeDetailUiState.Data) {
         -> CancelledHero(
             labelText = uiState.heroLabelText,
             headlineText = uiState.cancelledHeadlineText,
-            bodyText = uiState.cancelledBodyText,
             refundText = uiState.refundText,
             deadlineText = uiState.heroDeadlineText,
             icon = when (uiState.heroPhase) {
@@ -265,7 +263,7 @@ private fun MyMissionCard(uiState: ChallengeDetailUiState.Data) {
     val me = uiState.me
 
     MissionCard(
-        label = uiState.missionLabelOf(me),
+        label = MY_MISSION_LABEL,
         mission = me.mission,
         pill = uiState.missionPillOf(me),
         missionDimmed = me.forfeited,
@@ -665,7 +663,7 @@ private fun PreviewScreen(
 }
 
 private val previewInProgressHeadline = HeadlineDisplay(
-    text = "남은 시간: 5시간 32분",
+    text = "5시간 32분",
     tone = HeadlineTone.URGENT,
     remainingText = "5시간 32분",
 )

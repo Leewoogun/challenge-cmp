@@ -106,7 +106,7 @@ private fun OathModalContent(
 
         OathModalEffect.ExitConfirm -> ConfirmDialog(
             title = "작성 중인 내용이 사라져요",
-            message = "맹세를 마치지 않고 나가면 입력한 미션과 서명이 저장되지 않아요.",
+            message = "입력한 미션과 서명이 저장되지 않아요.",
             confirmLabel = "나가기",
             onConfirm = onConfirmExit,
             onDismiss = onDismiss,

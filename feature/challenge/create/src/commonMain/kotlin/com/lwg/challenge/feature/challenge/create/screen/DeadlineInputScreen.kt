@@ -44,7 +44,7 @@ internal fun DeadlineInputScreen(
         ) {
             StepHeader(
                 title = "언제까지 해낼까요? ⏰",
-                subtitle = "고른 날 자정까지가 챌린지 기간이에요",
+                subtitle = null,
             )
 
             VerticalSpacer(24.dp)

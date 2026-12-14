@@ -70,7 +70,6 @@ internal fun ContractFoldCard(
     showChallengerCrown: Boolean,
     rejectedNicknames: List<String>,
     modifier: Modifier = Modifier,
-    potLabel: String = "판돈",
     potText: String? = null,
 ) {
     Surface(
@@ -86,7 +85,6 @@ internal fun ContractFoldCard(
             AnimatedVisibility(visible = expanded) {
                 ContractBody(
                     betText = betText,
-                    potLabel = potLabel,
                     potText = potText,
                     deadlineText = deadlineText,
                     contract = contract,
@@ -151,7 +149,6 @@ private fun FoldRow(
 @Composable
 private fun ContractBody(
     betText: String,
-    potLabel: String,
     potText: String?,
     deadlineText: String,
     contract: Contract?,
@@ -176,7 +173,7 @@ private fun ContractBody(
 
         if (potText != null) {
             OathField(
-                label = potLabel,
+                label = "판돈",
                 value = potText,
                 valueColor = ChallengeTheme.colorScheme.text.point,
             )
@@ -342,17 +339,16 @@ private fun ContractFoldCardPointCollapsedPreview() {
     }
 }
 
-/** 포인트 내기 시작 대기 펼침 — 판돈 라벨이 서명한 사람 몫이라고 말한다. */
+/** 포인트 내기 시작 대기 펼침. */
 @ThemePreviews
 @Composable
 private fun ContractFoldCardPointPendingExpandedPreview() {
     ContractFoldCardPreviewBox {
         ContractFoldCard(
-            summaryText = "1인당 10,000 포인트 · 지금 판돈 10,000 포인트",
+            summaryText = "1인당 10,000 포인트 · 판돈 10,000 포인트",
             expanded = true,
             onToggle = {},
             betText = "1인당 10,000 포인트",
-            potLabel = "지금 판돈 · 서명한 사람 몫",
             potText = "10,000 포인트",
             deadlineText = "7/28 24:00",
             contract = contractPreviewContract.copy(isFinalized = false),

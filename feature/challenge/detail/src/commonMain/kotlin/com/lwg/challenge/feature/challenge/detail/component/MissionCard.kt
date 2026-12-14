@@ -232,7 +232,7 @@ private fun MissionCardMissionNotSetPreview() {
     }
 }
 
-/** 시작 대기 · 신청자 — `신청 · 서명`. */
+/** 시작 대기 · 신청자 — `신청자`. */
 @ThemePreviews
 @Composable
 private fun MissionCardChallengerSignedPreview() {

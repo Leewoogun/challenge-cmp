@@ -124,14 +124,12 @@ internal fun ProgressHero(
  * 시작되지 않은 도전장(파기·만료·알 수 없는 상태). 중립 톤 — error·그라데이션 없음.
  *
  * @param icon 파기 `Block`, 만료 `EventBusy`.
- * @param bodyText null 이면 아래 줄을 그리지 않는다(알 수 없는 상태).
  * @param refundText 포인트 내기이고 내가 서명했을 때만 환불 줄.
  */
 @Composable
 internal fun CancelledHero(
     labelText: String,
     headlineText: String,
-    bodyText: String?,
     refundText: String?,
     deadlineText: String,
     icon: ImageVector,
@@ -151,14 +149,6 @@ internal fun CancelledHero(
             color = ChallengeTheme.colorScheme.text.primary,
             textAlign = TextAlign.Center,
         )
-        bodyText?.let {
-            Text(
-                text = it,
-                style = ChallengeTheme.typography.medium14,
-                color = ChallengeTheme.colorScheme.text.secondary,
-                textAlign = TextAlign.Center,
-            )
-        }
         refundText?.let { text ->
             Text(
                 text = text,
@@ -262,7 +252,7 @@ private fun PendingHeroOneOnOnePreview() {
         PendingHero(
             labelText = "시작 전 · 나 vs 수아",
             signedCountText = "1/2",
-            startConditionText = "모두 응답하면 시작돼요. 기다리지 않고 지금 시작할 수도 있어요.",
+            startConditionText = "모두 응답하면 시작돼요.",
             deadlineText = "마감 7/28 24:00",
         )
     }
@@ -274,7 +264,7 @@ private fun PendingHeroOneOnOnePreview() {
 private fun PendingHeroGroupPreview() {
     HeroPreviewBox {
         PendingHero(
-            labelText = "시작 전 · 4명이 함께해요",
+            labelText = "시작 전 · 4명",
             signedCountText = "2/5",
             startConditionText = "모두 응답하거나 민수님이 시작하면 시작돼요.",
             deadlineText = "마감 7/28 24:00",
@@ -300,7 +290,7 @@ private fun ProgressHeroNotVerifiedPreview() {
 private fun ProgressHeroVerifiedPreview() {
     HeroPreviewBox {
         ProgressHero(
-            labelText = "4명이 함께해요",
+            labelText = "4명",
             remainingText = "5시간 32분",
             chip = MyProgressChip.VERIFIED,
             deadlineText = "마감 7/28 24:00",
@@ -340,7 +330,7 @@ private fun ProgressHeroFailedPreview() {
 private fun ProgressHeroForfeitedInGroupPreview() {
     HeroPreviewBox {
         ProgressHero(
-            labelText = "4명이 함께해요",
+            labelText = "4명",
             remainingText = "5시간 32분",
             chip = MyProgressChip.FORFEITED,
             deadlineText = "마감 7/28 24:00",
@@ -382,9 +372,8 @@ private fun ProgressHeroCompletedWithoutResultPreview() {
 private fun CancelledHero1v1ChallengerPreview() {
     HeroPreviewBox {
         CancelledHero(
-            labelText = "시작되지 않은 도전장 · 나 vs 수아",
+            labelText = "나 vs 수아",
             headlineText = "수아님이 도전장을 거절했어요",
-            bodyText = "챌린지가 시작되지 않았어요.",
             refundText = null,
             deadlineText = "마감 7/28 24:00",
             icon = Icons.Filled.Block,
@@ -398,9 +387,8 @@ private fun CancelledHero1v1ChallengerPreview() {
 private fun CancelledHero1v1RejectedByMePreview() {
     HeroPreviewBox {
         CancelledHero(
-            labelText = "시작되지 않은 도전장 · 나 vs 민수",
+            labelText = "나 vs 민수",
             headlineText = "도전장을 거절했어요",
-            bodyText = "챌린지가 시작되지 않았어요.",
             refundText = null,
             deadlineText = "마감 7/28 24:00",
             icon = Icons.Filled.Block,
@@ -414,9 +402,8 @@ private fun CancelledHero1v1RejectedByMePreview() {
 private fun CancelledHeroGroupPreview() {
     HeroPreviewBox {
         CancelledHero(
-            labelText = "시작되지 않은 도전장 · 4명",
+            labelText = "4명",
             headlineText = "함께할 사람이 모이지 않았어요",
-            bodyText = "서명한 사람이 2명보다 적어 시작되지 않았어요.",
             refundText = "건 10,000 포인트는 돌려받았어요",
             deadlineText = "마감 7/28 24:00",
             icon = Icons.Filled.Block,
@@ -430,9 +417,8 @@ private fun CancelledHeroGroupPreview() {
 private fun ExpiredHeroPreview() {
     HeroPreviewBox {
         CancelledHero(
-            labelText = "시작되지 않은 도전장 · 나 vs 민수",
+            labelText = "나 vs 민수",
             headlineText = "시작되지 못하고 마감됐어요",
-            bodyText = "마감까지 모두 응답하지 않았어요.",
             refundText = null,
             deadlineText = "마감 7/28 24:00",
             icon = Icons.Filled.EventBusy,
@@ -446,9 +432,8 @@ private fun ExpiredHeroPreview() {
 private fun ExpiredHeroPointRefundPreview() {
     HeroPreviewBox {
         CancelledHero(
-            labelText = "시작되지 않은 도전장 · 나 vs 민수",
+            labelText = "나 vs 민수",
             headlineText = "시작되지 못하고 마감됐어요",
-            bodyText = "마감까지 모두 응답하지 않았어요.",
             refundText = "건 10,000 포인트는 돌려받았어요",
             deadlineText = "마감 7/28 24:00",
             icon = Icons.Filled.EventBusy,
@@ -464,7 +449,6 @@ private fun UnknownEndedHeroPreview() {
         CancelledHero(
             labelText = "끝난 도전장",
             headlineText = "진행되지 않은 챌린지예요",
-            bodyText = null,
             refundText = null,
             deadlineText = "마감 7/28 24:00",
             icon = Icons.Filled.Info,

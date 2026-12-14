@@ -48,7 +48,7 @@ internal fun FriendPickScreen(
     ) {
         StepHeader(
             title = "누구에게 걸까요? 🔥",
-            subtitle = "함께할 친구를 골라 주세요 · 최대 ${MAX_INVITEES}명",
+            subtitle = "최대 ${MAX_INVITEES}명까지 골라요",
             modifier = Modifier.padding(horizontal = 20.dp),
         )
 

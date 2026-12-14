@@ -26,7 +26,7 @@ import com.lwg.challenge.feature.challenge.verify.component.CapturedPhotoImage
 import com.lwg.challenge.feature.challenge.verify.contract.SubmitFailure
 import com.lwg.challenge.feature.challenge.verify.contract.VerifyUiState
 
-/** 미리보기 + 제출 확인. 제출은 되돌릴 수 없어 이 단계에서 재촬영 기회를 보장한다. */
+/** 미리보기 + 제출 확인. 제출한 사진은 곧바로 상대에게 보여 이 단계에서 재촬영 기회를 준다. */
 @Composable
 internal fun VerifyConfirmScreen(
     uiState: VerifyUiState.Confirm,
@@ -44,14 +44,6 @@ internal fun VerifyConfirmScreen(
             text = "이 사진으로 인증할까요?",
             style = ChallengeTheme.typography.bold20,
             color = ChallengeTheme.colorScheme.text.primary,
-        )
-
-        VerticalSpacer(8.dp)
-
-        Text(
-            text = "제출을 확정하면 사진을 바꿀 수 없어요.",
-            style = ChallengeTheme.typography.medium14,
-            color = ChallengeTheme.colorScheme.text.secondary,
         )
 
         VerticalSpacer(20.dp)

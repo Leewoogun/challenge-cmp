@@ -250,7 +250,7 @@ internal fun selectableDatesFrom(today: LocalDate): ClosedRange<LocalDate> =
 
 // get() 이 매번 새 List 를 만들면 하단 바 skipping 이 깨져 상수로 고정한다
 private val MAX_REACHED_NOTICES = listOf(
-    CtaNotice("최대 ${MAX_INVITEES}명까지 함께할 수 있어요 (나 포함 ${MAX_INVITEES + 1}명)", CtaNoticeTone.WARNING),
+    CtaNotice("더 고를 수 없어요", CtaNoticeTone.WARNING),
 )
 
 /** 내기 종류 칩. 선언 순서가 칩 순서다. 기본은 포인트지만 금액이 비어 있어 1 이상 넣어야 넘어간다. */

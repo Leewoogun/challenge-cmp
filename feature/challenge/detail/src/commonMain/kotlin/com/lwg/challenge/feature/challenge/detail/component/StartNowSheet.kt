@@ -28,8 +28,8 @@ import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 
 private const val SHEET_TITLE = "지금 시작하면"
-private const val SHEET_SUBTITLE = "시작하면 되돌릴 수 없어요."
-private const val LEAVERS_NOTICE = "응답하지 않아 거절로 처리돼요"
+private const val SHEET_SUBTITLE = "되돌릴 수 없어요."
+private const val LEAVERS_NOTICE = "거절로 처리돼요"
 private const val WAIT_LABEL = "더 기다리기"
 
 /** 되돌릴 수 없어 빠지는 사람을 이름으로 보여 준다 — 미응답자는 거절로 처리된다. */

@@ -21,7 +21,7 @@ import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 /**
  * 시작 대기 구간의 참가자 응답 상태 캡슐. [VerificationStatusPill] 과 같은 그릇이다.
  *
- * @param isChallenger 신청자는 생성하며 서명해 항상 `SIGNED` 이고, `신청 · 서명` 으로 가른다.
+ * @param isChallenger 신청자는 생성하며 서명해 항상 `SIGNED` 이고, `신청자` 로 가른다.
  */
 @Composable
 fun ResponseStatusPill(
@@ -49,7 +49,7 @@ private fun responseStatusVisualOf(response: ParticipantResponse, isChallenger: 
     when (response) {
         ParticipantResponse.SIGNED -> ResponseStatusVisual(
             accent = ChallengeTheme.colorScheme.success,
-            label = if (isChallenger) "신청 · 서명" else "서명 완료",
+            label = if (isChallenger) "신청자" else "서명 완료",
             icon = Icons.Filled.CheckCircle,
         )
         ParticipantResponse.WAITING -> ResponseStatusVisual(

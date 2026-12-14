@@ -123,7 +123,7 @@ private fun VerifyModalContent(
 
         VerifyModalEffect.CameraPermissionSettings -> PermissionSettingsDialog(
             title = "카메라 권한이 필요해요",
-            message = "인증 사진은 실시간 촬영으로만 올릴 수 있어요. 설정에서 카메라 권한을 허용해 주세요.",
+            message = "설정에서 카메라 권한을 허용해 주세요.",
             onOpenSettings = onOpenSettings,
             onDismiss = onDismiss,
         )

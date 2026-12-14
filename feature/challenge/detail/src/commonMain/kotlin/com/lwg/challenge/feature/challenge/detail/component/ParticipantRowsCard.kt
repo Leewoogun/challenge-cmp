@@ -59,7 +59,7 @@ internal fun ParticipantRowsCard(
     expandedParticipantId: Long?,
     onToggle: (Long) -> Unit,
     nameOf: (ChallengeParticipant) -> String,
-    missionTextOf: (ChallengeParticipant) -> String,
+    missionTextOf: (ChallengeParticipant) -> String?,
     pillOf: (ChallengeParticipant) -> MissionPill?,
     isRejected: (ChallengeParticipant) -> Boolean,
     isAvatarDimmed: (ChallengeParticipant) -> Boolean,
@@ -125,7 +125,7 @@ internal fun ParticipantRowsCard(
 private fun ParticipantRow(
     participant: ChallengeParticipant,
     name: String,
-    missionText: String,
+    missionText: String?,
     pill: MissionPill?,
     rejected: Boolean,
     avatarDimmed: Boolean,
@@ -173,13 +173,15 @@ private fun ParticipantRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = missionText,
-                style = ChallengeTheme.typography.medium12,
-                color = ChallengeTheme.colorScheme.text.secondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            missionText?.let {
+                Text(
+                    text = it,
+                    style = ChallengeTheme.typography.medium12,
+                    color = ChallengeTheme.colorScheme.text.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         pill?.let { MissionPillBadge(it) }
         if (expandable) {
@@ -271,10 +273,7 @@ private fun ParticipantRowsCardPreview(
                 onToggle = {},
                 nameOf = { if (it.isMe) "나" else it.nickname },
                 missionTextOf = {
-                    when {
-                        it.response == ParticipantResponse.REJECTED -> "참여하지 않아요"
-                        else -> it.mission ?: "수락하면 정해져요"
-                    }
+                    if (it.response == ParticipantResponse.REJECTED) null else it.mission ?: "수락하면 정해져요"
                 },
                 pillOf = {
                     when {

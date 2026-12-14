@@ -972,7 +972,7 @@ class ChallengeCreateViewModelTest {
         viewModel.toggleFriend(sampleFriend(4))
 
         assertEquals(
-            listOf(CtaNotice("최대 4명까지 함께할 수 있어요 (나 포함 5명)", CtaNoticeTone.WARNING)),
+            listOf(CtaNotice("더 고를 수 없어요", CtaNoticeTone.WARNING)),
             viewModel.friendPick().notices,
         )
     }

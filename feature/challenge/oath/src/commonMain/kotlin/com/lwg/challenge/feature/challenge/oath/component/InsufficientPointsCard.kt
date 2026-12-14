@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
 import com.lwg.challenge.designsystem.preview.ThemePreviews
@@ -69,15 +68,6 @@ internal fun InsufficientPointsCard(
                 color = ChallengeTheme.colorScheme.text.primary,
             )
 
-            VerticalSpacer(4.dp)
-
-            Text(
-                text = "이 맹세엔 $requiredPointsText 포인트가 필요해요",
-                style = ChallengeTheme.typography.medium12,
-                color = ChallengeTheme.colorScheme.text.secondary,
-                textAlign = TextAlign.Center,
-            )
-
             VerticalSpacer(16.dp)
 
             Column(
@@ -91,15 +81,6 @@ internal fun InsufficientPointsCard(
                 PointRow(label = "필요한 포인트", value = requiredPointsText, valueColor = ChallengeTheme.colorScheme.text.primary)
                 PointRow(label = "내 포인트", value = myPointsText, valueColor = ChallengeTheme.colorScheme.error)
             }
-
-            VerticalSpacer(12.dp)
-
-            Text(
-                text = "포인트는 챌린지에서 이겨야 늘어나요",
-                style = ChallengeTheme.typography.medium12,
-                color = ChallengeTheme.colorScheme.text.secondary,
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }

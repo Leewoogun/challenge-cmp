@@ -49,7 +49,7 @@ private fun StepHeaderPreview() {
         ) {
             StepHeader(
                 title = "누구에게 걸까요? 🔥",
-                subtitle = "함께할 친구를 골라 주세요 · 최대 4명",
+                subtitle = "최대 4명까지 골라요",
             )
         }
     }

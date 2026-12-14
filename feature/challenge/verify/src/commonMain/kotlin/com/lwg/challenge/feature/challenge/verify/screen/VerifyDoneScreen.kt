@@ -21,13 +21,12 @@ import com.lwg.challenge.designsystem.components.button.LoadingIconButton
 import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
-private const val FIRST_SUBMIT_MESSAGE = "오늘의 미션 인증이 상대에게 전달돼요."
-private const val REPLACED_MESSAGE = "사진이 교체됐어요. 상대는 최신 사진을 보게 돼요."
+private const val REPLACED_MESSAGE = "사진을 바꿨어요"
 
 /**
- * 제출 확정 완료 화면. 완료 문구 두 개는 초안이라 확정이 필요하다.
+ * 제출 확정 완료 화면.
  *
- * @param isReplace 교체 제출은 알림이 나가지 않아 "상대에게 전달돼요" 대신 다른 문구를 쓴다.
+ * @param isReplace 교체 제출일 때만 제목 아래에 교체 안내 한 줄을 붙인다.
  */
 @Composable
 internal fun VerifyDoneScreen(
@@ -57,14 +56,16 @@ internal fun VerifyDoneScreen(
             color = ChallengeTheme.colorScheme.text.primary,
         )
 
-        VerticalSpacer(8.dp)
+        if (isReplace) {
+            VerticalSpacer(8.dp)
 
-        Text(
-            text = if (isReplace) REPLACED_MESSAGE else FIRST_SUBMIT_MESSAGE,
-            style = ChallengeTheme.typography.medium14,
-            color = ChallengeTheme.colorScheme.text.secondary,
-            textAlign = TextAlign.Center,
-        )
+            Text(
+                text = REPLACED_MESSAGE,
+                style = ChallengeTheme.typography.medium14,
+                color = ChallengeTheme.colorScheme.text.secondary,
+                textAlign = TextAlign.Center,
+            )
+        }
 
         VerticalSpacer(28.dp)
 
