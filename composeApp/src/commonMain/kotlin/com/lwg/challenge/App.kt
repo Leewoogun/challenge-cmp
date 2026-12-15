@@ -14,6 +14,8 @@ import com.lwg.challenge.feature.friends.list.di.FriendsModule
 import com.lwg.challenge.feature.friends.record.di.FriendRecordModule
 import com.lwg.challenge.feature.friends.search.di.FriendsSearchModule
 import com.lwg.challenge.feature.home.di.HomeModule
+import com.lwg.challenge.feature.ledger.friend.di.FriendLedgerModule
+import com.lwg.challenge.feature.ledger.list.di.LedgerModule
 import com.lwg.challenge.feature.login.di.LoginModule
 import com.lwg.challenge.feature.login.di.platformLoginModule
 import com.lwg.challenge.feature.main.di.MainModule
@@ -51,6 +53,8 @@ internal fun challengeAppDeclaration(
         RankingModule().module,
         MyPageModule().module,
         ArchiveModule().module,
+        LedgerModule().module,
+        FriendLedgerModule().module,
         NotificationModule().module,
         ChallengeCreateModule().module,
         OathModule().module,
