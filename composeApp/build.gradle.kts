@@ -127,7 +127,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // CI 가 -PversionCode=<run_number> 로 올려야 App Distribution 에서 업데이트로 설치된다.
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
-        versionName = "1.0.0"
+        versionName = "1.0.1"
         manifestPlaceholders["kakaoNativeAppKey"] = kakaoNativeAppKey
     }
 
