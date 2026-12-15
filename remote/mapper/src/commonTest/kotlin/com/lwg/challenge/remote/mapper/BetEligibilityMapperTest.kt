@@ -4,6 +4,7 @@ import com.lwg.challenge.domain.model.challenge.BetEligibility
 import com.lwg.challenge.remote.model.challenge.BetEligibilityData
 import com.lwg.challenge.remote.model.challenge.BetEligibilityItemDto
 import com.lwg.challenge.remote.model.challenge.BetEligibilityResponse
+import com.lwg.challenge.remote.model.challenge.NonFriendPairDto
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -43,6 +44,26 @@ class BetEligibilityMapperTest {
             ),
             result,
         )
+    }
+
+    @Test
+    fun `nonFriendPairs 는 쌍과 순서를 그대로 옮긴다`() {
+        val result = BetEligibilityResponse(
+            BetEligibilityData(betPoint = 10_000, nonFriendPairs = listOf(NonFriendPairDto(15L, 12L), NonFriendPairDto(12L, 30L))),
+        ).toBetEligibility()
+
+        assertEquals(
+            listOf(
+                BetEligibility.NonFriendPair(firstUserId = 15L, secondUserId = 12L),
+                BetEligibility.NonFriendPair(firstUserId = 12L, secondUserId = 30L),
+            ),
+            result.nonFriendPairs,
+        )
+    }
+
+    @Test
+    fun `nonFriendPairs 가 없으면 빈 목록이다`() {
+        assertEquals(emptyList(), response(10_000, BetEligibilityItemDto(12, true)).toBetEligibility().nonFriendPairs)
     }
 
     @Test

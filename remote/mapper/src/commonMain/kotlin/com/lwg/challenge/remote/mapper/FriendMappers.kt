@@ -15,6 +15,7 @@ import com.lwg.challenge.remote.model.friend.FriendChallengeStatusDto
 import com.lwg.challenge.remote.model.friend.FriendChallengesResponse
 import com.lwg.challenge.remote.model.friend.FriendDto
 import com.lwg.challenge.remote.model.friend.FriendOngoingChallengeDto
+import com.lwg.challenge.remote.model.friend.FriendRecordFriendDto
 import com.lwg.challenge.remote.model.friend.FriendPastChallengeDto
 import com.lwg.challenge.remote.model.friend.FriendRecordResponse
 import com.lwg.challenge.remote.model.friend.FriendRequestDto
@@ -69,13 +70,15 @@ fun UserBriefDto.toUserBrief(): UserBrief = UserBrief(
     profileImageUrl = profileImageUrl,
 )
 
+fun FriendRecordFriendDto.toUserBrief(): UserBrief = UserBrief(
+    userId = userId,
+    nickname = nickname,
+    profileImageUrl = profileImageUrl,
+)
+
 /** `deadline` 을 못 읽었거나 내기 필드 조합이 어긋난 진행 중 항목은 카드를 그릴 수 없어 제외한다(홈 진행 중 매핑과 같은 판단). */
 fun FriendRecordResponse.toFriendRecord(): FriendRecord = FriendRecord(
-    friend = UserBrief(
-        userId = data.friend.userId,
-        nickname = data.friend.nickname,
-        profileImageUrl = data.friend.profileImageUrl,
-    ),
+    friend = data.friend.toUserBrief(),
     score = FriendScore(
         myWins = data.score.myWins,
         friendWins = data.score.friendWins,
@@ -126,5 +129,6 @@ private fun FriendPastChallengeDto.toFriendPastChallenge(): FriendPastChallenge?
         bet = bet,
         myResult = myResult.toDomain(),
         participantCount = participantCount,
+        myNetTransfer = myNetTransfer,
     )
 }

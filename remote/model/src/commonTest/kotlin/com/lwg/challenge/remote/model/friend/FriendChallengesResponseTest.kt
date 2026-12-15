@@ -50,6 +50,21 @@ class FriendChallengesResponseTest {
     }
 
     @Test
+    fun `포인트 판은 myNetTransfer 를 읽고 키가 없는 텍스트 판은 null 이다`() {
+        val challenges = decode(
+            """
+            {"data":{"challenges":[
+              {"challengeId":19,"challengeDate":"2026-11-02","myMission":"a","friendMission":"b","betType":"POINT","betPoint":10000,"myResult":"WIN","participantCount":3,"myNetTransfer":3334},
+              {"challengeId":17,"challengeDate":"2026-11-05","myMission":"a","friendMission":"b","betType":"TEXT","betContent":"c","myResult":"LOSE","participantCount":2}
+             ],"nextChallengeId":null,"isPageEnd":true},
+             "error":false,"code":200,"message":""}
+            """.trimIndent(),
+        ).data.challenges
+
+        assertEquals(listOf(3_334L, null), challenges.map { it.myNetTransfer })
+    }
+
+    @Test
     fun `끝 쪽은 nextChallengeId null 과 isPageEnd true 로 들어온다`() {
         val data = decode(
             """{"data":{"challenges":[],"nextChallengeId":null,"isPageEnd":true},"error":false,"code":200,"message":""}""",

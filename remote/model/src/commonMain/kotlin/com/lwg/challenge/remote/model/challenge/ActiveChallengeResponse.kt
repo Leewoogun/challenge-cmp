@@ -41,6 +41,8 @@ data class ActiveChallengeDto(
     val others: List<ActiveChallengeOtherDto>,
     /** 내가 받은 포인트. `TEXT`·정산 전이면 null. */
     val myPayout: Long? = null,
+    /** 이 판에서 내 장부 변화 합(+ = 받을 돈이 생김). `TEXT`·종료 전이면 null, 종료된 포인트 판은 0 포함. */
+    val myNetTransfer: Long? = null,
 )
 
 @Serializable

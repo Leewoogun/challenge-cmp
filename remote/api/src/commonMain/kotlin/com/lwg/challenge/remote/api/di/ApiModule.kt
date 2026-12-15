@@ -3,6 +3,7 @@ package com.lwg.challenge.remote.api.di
 import com.lwg.challenge.remote.api.ActiveChallengeApi
 import com.lwg.challenge.remote.api.ChallengeApi
 import com.lwg.challenge.remote.api.FriendsApi
+import com.lwg.challenge.remote.api.LedgerApi
 import com.lwg.challenge.remote.api.LoginApi
 import com.lwg.challenge.remote.api.NotificationApi
 import com.lwg.challenge.remote.api.RankingApi
@@ -12,6 +13,7 @@ import com.lwg.challenge.remote.api.VerificationApi
 import com.lwg.challenge.remote.api.createActiveChallengeApi
 import com.lwg.challenge.remote.api.createChallengeApi
 import com.lwg.challenge.remote.api.createFriendsApi
+import com.lwg.challenge.remote.api.createLedgerApi
 import com.lwg.challenge.remote.api.createLoginApi
 import com.lwg.challenge.remote.api.createNotificationApi
 import com.lwg.challenge.remote.api.createRankingApi
@@ -51,4 +53,7 @@ class ApiModule {
 
     @Single
     fun provideNotificationApi(ktorfit: Ktorfit): NotificationApi = ktorfit.createNotificationApi()
+
+    @Single
+    fun provideLedgerApi(ktorfit: Ktorfit): LedgerApi = ktorfit.createLedgerApi()
 }

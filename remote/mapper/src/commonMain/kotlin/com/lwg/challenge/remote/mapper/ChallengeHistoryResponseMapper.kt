@@ -26,5 +26,6 @@ private fun ChallengeHistoryDto.toChallengeHistory(): ChallengeHistory? {
         bet = bet,
         myResult = myResult.toDomain(),
         myPayout = myPayout,
+        myNetTransfer = myNetTransfer,
     )
 }

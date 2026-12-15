@@ -6,6 +6,7 @@ import com.lwg.challenge.remote.model.user.FcmTokenResponse
 import com.lwg.challenge.remote.model.user.UserInfoData
 import com.lwg.challenge.remote.model.user.UserInfoResponse
 import com.lwg.challenge.remote.model.user.WithdrawResponse
+import com.lwg.challenge.remote.model.user.WithdrawalCheckResponse
 import com.lwg.challenge.remote.network.util.ApiResult
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -69,5 +70,7 @@ private class FakeUserApi(
 
     override suspend fun updateFcmToken(body: FcmTokenRequest): ApiResult<FcmTokenResponse> = error("not used")
 
-    override suspend fun withdraw(): ApiResult<WithdrawResponse> = error("not used")
+    override suspend fun getWithdrawalCheck(): ApiResult<WithdrawalCheckResponse> = error("not used")
+
+    override suspend fun withdraw(forfeitReceivables: Boolean): ApiResult<WithdrawResponse> = error("not used")
 }

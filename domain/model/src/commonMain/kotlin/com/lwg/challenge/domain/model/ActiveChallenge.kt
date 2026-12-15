@@ -15,6 +15,7 @@ import kotlinx.datetime.LocalDateTime
  * @property outcome 판정 결과.
  *   [ActiveChallengeStatus.IN_PROGRESS] 면 null.
  * @property myPayout 내가 받은 포인트. 텍스트 내기거나 정산 전이면 null, 정산 후엔 0 포함
+ * @property myNetTransfer 이 판에서 내 장부 변화 합(+ = 받을 돈이 생김). 텍스트 내기거나 종료 전이면 null, 종료된 포인트 판은 0 포함
  */
 data class ActiveChallenge(
     val challengeId: Long,
@@ -25,6 +26,7 @@ data class ActiveChallenge(
     val status: ActiveChallengeStatus,
     val outcome: ChallengeOutcome?,
     val myPayout: Long?,
+    val myNetTransfer: Long? = null,
 )
 
 /**

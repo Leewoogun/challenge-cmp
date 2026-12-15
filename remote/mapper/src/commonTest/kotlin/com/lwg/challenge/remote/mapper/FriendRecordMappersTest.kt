@@ -155,6 +155,20 @@ class FriendRecordMappersTest {
     }
 
     @Test
+    fun `지난 챌린지의 myNetTransfer 가 그대로 가고 텍스트 판은 null 이다`() {
+        val challenges = FriendChallengesResponse(
+            FriendChallengesData(
+                challenges = listOf(
+                    past(19L, ChallengeOutcomeDto.WIN).copy(betType = BetTypeDto.POINT, betContent = null, betPoint = 5_000, myNetTransfer = 3_334),
+                    past(18L, ChallengeOutcomeDto.LOSE),
+                ),
+            ),
+        ).toFriendChallengePage().challenges
+
+        assertEquals(listOf(3_334L, null), challenges.map { it.myNetTransfer })
+    }
+
+    @Test
     fun `포인트 내기 진행 중·지난 챌린지는 Bet Point 로 매핑된다`() {
         val ongoing = record(listOf(receivedPending.copy(betType = BetTypeDto.POINT, betContent = null, betPoint = 5_000)))
             .toFriendRecord().ongoing.single()

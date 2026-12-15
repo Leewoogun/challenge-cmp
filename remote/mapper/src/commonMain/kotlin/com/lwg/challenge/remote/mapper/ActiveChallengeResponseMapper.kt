@@ -37,6 +37,7 @@ private fun ActiveChallengeDto.toActiveChallenge(): ActiveChallenge? {
         status = status.toDomain(),
         outcome = myResult?.toDomain(),
         myPayout = myPayout,
+        myNetTransfer = myNetTransfer,
     )
 }
 

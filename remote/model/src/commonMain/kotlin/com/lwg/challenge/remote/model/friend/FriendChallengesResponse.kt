@@ -39,4 +39,6 @@ data class FriendPastChallengeDto(
     val myResult: ChallengeOutcomeDto,
     /** 그 판의 `SIGNED` 인원. */
     val participantCount: Int,
+    /** 이 판에서 내 장부 변화 합(+ = 받을 돈이 생김). `TEXT`·종료 전이면 null, 종료된 포인트 판은 0 포함. */
+    val myNetTransfer: Long? = null,
 )
