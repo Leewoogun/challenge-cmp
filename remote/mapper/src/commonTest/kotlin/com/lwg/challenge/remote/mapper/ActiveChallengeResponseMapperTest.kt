@@ -216,6 +216,28 @@ class ActiveChallengeResponseMapperTest {
         assertEquals(20_000L, challenge.myPayout)
     }
 
+    /** myPayout 과 다른 값을 심어 두 필드가 섞이면 깨진다. */
+    @Test
+    fun `포인트 내기 - myNetTransfer 가 myPayout 과 따로 그대로 간다`() {
+        val point = completedDto.copy(
+            betType = BetTypeDto.POINT,
+            betContent = null,
+            betPoint = 10_000,
+            myPayout = 20_000,
+            myNetTransfer = -10_000,
+        )
+
+        val challenge = response(point).toActiveChallenges().single()
+
+        assertEquals(20_000L, challenge.myPayout)
+        assertEquals(-10_000L, challenge.myNetTransfer)
+    }
+
+    @Test
+    fun `텍스트 내기 - myNetTransfer 는 null 이다`() {
+        assertNull(response(dto).toActiveChallenges().single().myNetTransfer)
+    }
+
     @Test
     fun `텍스트 내기 - myPayout 은 null 이다`() {
         assertNull(response(dto).toActiveChallenges().single().myPayout)

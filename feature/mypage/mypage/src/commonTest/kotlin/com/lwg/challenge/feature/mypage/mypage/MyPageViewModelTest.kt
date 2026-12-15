@@ -3,8 +3,17 @@ package com.lwg.challenge.feature.mypage.mypage
 import app.cash.turbine.test
 import com.lwg.challenge.domain.model.ThemeMode
 import com.lwg.challenge.domain.model.UserRecord
+import com.lwg.challenge.domain.model.friend.UserBrief
+import com.lwg.challenge.domain.model.ledger.Ledger
+import com.lwg.challenge.domain.model.ledger.LedgerItem
+import com.lwg.challenge.domain.model.user.ActivePointChallenge
+import com.lwg.challenge.domain.model.user.ActivePointChallengeStatus
+import com.lwg.challenge.domain.model.user.FriendAmount
+import com.lwg.challenge.domain.model.user.WithdrawalBlocker
+import com.lwg.challenge.domain.model.user.WithdrawalCheck
 import com.lwg.challenge.domain.model.user.UserInfo
 import com.lwg.challenge.domain.usecase.GetMyPageDataUseCase
+import com.lwg.challenge.domain.usecase.GetWithdrawalCheckUseCase
 import com.lwg.challenge.domain.usecase.LogoutUseCase
 import com.lwg.challenge.domain.usecase.ObserveThemeModeUseCase
 import com.lwg.challenge.domain.usecase.UpdateThemeModeUseCase
@@ -12,6 +21,8 @@ import com.lwg.challenge.domain.usecase.WithdrawUseCase
 import com.lwg.challenge.feature.mypage.mypage.contract.MyPageModalEffect
 import com.lwg.challenge.feature.mypage.mypage.contract.MyPageUiEffect
 import com.lwg.challenge.feature.mypage.mypage.contract.MyPageUiState
+import com.lwg.challenge.feature.mypage.mypage.contract.WithdrawBlockedAction
+import com.lwg.challenge.ui.components.MINUS_SIGN
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,6 +50,7 @@ class MyPageViewModelTest {
     private lateinit var fakeWithdraw: FakeWithdrawRepository
     private lateinit var fakeLogin: FakeLoginRepository
     private lateinit var fakeTheme: FakeThemeRepository
+    private lateinit var fakeLedger: FakeLedgerRepository
 
     @BeforeTest
     fun setup() {
@@ -48,6 +60,7 @@ class MyPageViewModelTest {
         fakeWithdraw = FakeWithdrawRepository()
         fakeLogin = FakeLoginRepository()
         fakeTheme = FakeThemeRepository()
+        fakeLedger = FakeLedgerRepository()
     }
 
     @AfterTest
@@ -56,7 +69,8 @@ class MyPageViewModelTest {
     }
 
     private fun createViewModel(): MyPageViewModel = MyPageViewModel(
-        getMyPageDataUseCase = GetMyPageDataUseCase(fakeRecord, fakeUserInfo),
+        getMyPageDataUseCase = GetMyPageDataUseCase(fakeRecord, fakeUserInfo, fakeLedger),
+        getWithdrawalCheckUseCase = GetWithdrawalCheckUseCase(fakeWithdraw),
         withdrawUseCase = WithdrawUseCase(
             fakeWithdraw,
             LogoutUseCase(fakeLogin, fakeUserInfo),
@@ -423,4 +437,275 @@ class MyPageViewModelTest {
         assertTrue(data.isLightThemeSelected)
         assertFalse(data.isDarkThemeSelected)
     }
+
+    // region 장부 입구 · 잔액
+
+    @Test
+    fun `내 포인트 카드를 누르면 장부로 가는 Effect 를 낸다`() = runTest {
+        val viewModel = createViewModel()
+
+        viewModel.uiEffect.test {
+            viewModel.openLedger()
+            assertEquals(MyPageUiEffect.NavigateToLedger, awaitItem())
+        }
+    }
+
+    /** 항목 합과 다르게 심어 앱이 items 로 다시 더하면 깨진다. */
+    @Test
+    fun `장부 합계는 서버 합계를 그대로 보이고 항목으로 다시 더하지 않는다`() = runTest {
+        fakeLedger.ledger = Ledger(
+            receivableTotal = 32_000,
+            payableTotal = 6_000,
+            items = listOf(ledgerItem(42L, balance = 1_000), ledgerItem(43L, balance = -1_000)),
+        )
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        val state = assertIs<MyPageUiState.Data>(viewModel.uiState.value)
+
+        assertEquals(32_000L, state.receivableTotal)
+        assertEquals(6_000L, state.payableTotal)
+    }
+
+    @Test
+    fun `장부 조회에 실패해도 화면을 그리고 합계만 비우며 스낵바를 내지 않는다`() = runTest {
+        fakeRecord.record = UserRecord.Empty
+        fakeLedger.ledger = null
+
+        val viewModel = createViewModel()
+
+        viewModel.uiEffect.test {
+            subscribeUiState(viewModel)
+            expectNoEvents()
+        }
+        val state = assertIs<MyPageUiState.Data>(viewModel.uiState.value)
+        assertNull(state.receivableTotal)
+        assertNull(state.payableTotal)
+    }
+
+    @Test
+    fun `잔액이 음수면 진짜 마이너스 기호로 보이고 음수 표시를 켠다`() = runTest {
+        fakeUserInfo.points = -20_000
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        val state = assertIs<MyPageUiState.Data>(viewModel.uiState.value)
+
+        assertEquals("${MINUS_SIGN}20,000", state.myPointsText)
+        assertTrue(state.isPointsNegative)
+    }
+
+    @Test
+    fun `잔액이 0 이거나 모르면 음수 표시를 켜지 않는다`() = runTest {
+        fakeUserInfo.points = 0
+        val zero = createViewModel()
+        subscribeUiState(zero)
+        assertFalse(assertIs<MyPageUiState.Data>(zero.uiState.value).isPointsNegative)
+
+        fakeUserInfo.points = null
+        val unknown = createViewModel()
+        subscribeUiState(unknown)
+        assertFalse(assertIs<MyPageUiState.Data>(unknown.uiState.value).isPointsNegative)
+    }
+
+    // endregion
+
+    // region 탈퇴 4갈래
+
+    @Test
+    fun `줄 돈이 있으면 친구별 목록과 장부 보기로 막는다`() = runTest {
+        fakeWithdraw.defaultCheck = check(blockers = listOf(WithdrawalBlocker.PAYABLE), payables = listOf(friendAmount(42L, 5_000)))
+
+        val viewModel = createViewModel()
+        viewModel.requestWithdraw()
+
+        val modal = assertIs<MyPageModalEffect.WithdrawBlocked>(viewModel.modalEffect.value)
+        assertEquals(listOf(friendAmount(42L, 5_000)), modal.payables)
+        assertTrue(modal.activePointChallenges.isEmpty())
+        assertEquals("정산한 뒤 탈퇴할 수 있어요", modal.titleText)
+        assertEquals("친구에게 줄 돈이 남아 있어요.", modal.messageText)
+        assertEquals(WithdrawBlockedAction.LEDGER, modal.nextAction)
+        assertEquals("장부 보기", modal.confirmLabel)
+        assertEquals(0, fakeWithdraw.callCount)
+    }
+
+    @Test
+    fun `진행 중 포인트 판이 있으면 판 목록과 홈으로로 막는다`() = runTest {
+        val challenges = listOf(
+            ActivePointChallenge(12L, "운동 1시간", ActivePointChallengeStatus.IN_PROGRESS),
+            ActivePointChallenge(11L, "책 30쪽", ActivePointChallengeStatus.PENDING),
+        )
+        fakeWithdraw.defaultCheck = check(
+            blockers = listOf(WithdrawalBlocker.POINT_GAME_IN_PROGRESS),
+            activePointChallenges = challenges,
+        )
+
+        val viewModel = createViewModel()
+        viewModel.requestWithdraw()
+
+        val modal = assertIs<MyPageModalEffect.WithdrawBlocked>(viewModel.modalEffect.value)
+        assertEquals(challenges, modal.activePointChallenges)
+        assertEquals("포인트 내기가 끝난 뒤 탈퇴할 수 있어요", modal.titleText)
+        assertEquals("서명한 포인트 내기가 진행 중이에요.", modal.messageText)
+        assertEquals(listOf("진행 중", "시작 대기"), challenges.map(modal::statusTextOf))
+        assertEquals(WithdrawBlockedAction.HOME, modal.nextAction)
+        assertEquals("홈으로", modal.confirmLabel)
+    }
+
+    @Test
+    fun `줄 돈과 진행 중 포인트 판이 둘 다면 두 목록을 함께 보이고 장부로 보낸다`() = runTest {
+        fakeWithdraw.defaultCheck = check(
+            blockers = listOf(WithdrawalBlocker.PAYABLE, WithdrawalBlocker.POINT_GAME_IN_PROGRESS),
+            payables = listOf(friendAmount(42L, 5_000)),
+            activePointChallenges = listOf(ActivePointChallenge(12L, "운동 1시간", ActivePointChallengeStatus.IN_PROGRESS)),
+        )
+
+        val viewModel = createViewModel()
+        viewModel.requestWithdraw()
+
+        val modal = assertIs<MyPageModalEffect.WithdrawBlocked>(viewModel.modalEffect.value)
+        assertTrue(modal.isBothBlocked)
+        assertEquals("정산하고 포인트 내기가 끝난 뒤 탈퇴할 수 있어요", modal.titleText)
+        assertNull(modal.messageText)
+        assertEquals(WithdrawBlockedAction.LEDGER, modal.nextAction)
+    }
+
+    /** 받을 돈은 차단이 아니다 — blockers 가 비어도 receivables 가 있으면 포기 확인을 거친다. */
+    @Test
+    fun `받을 돈만 있으면 포기 확인을 띄우고 합계는 서버 값을 쓴다`() = runTest {
+        val receivables = listOf(friendAmount(42L, 30_000), friendAmount(43L, 2_000))
+        // 항목 합(32,000)과 다르게 심어 앱이 다시 더하면 깨진다
+        fakeWithdraw.defaultCheck = check(receivables = receivables, receivableTotal = 31_000)
+
+        val viewModel = createViewModel()
+        viewModel.requestWithdraw()
+
+        val modal = assertIs<MyPageModalEffect.ConfirmForfeitReceivables>(viewModel.modalEffect.value)
+        assertEquals(receivables, modal.receivables)
+        assertEquals("받을 돈 31,000원을 더는 받을 수 없어요. 되돌릴 수 없어요.", modal.messageText)
+    }
+
+    @Test
+    fun `받을 돈 포기를 확인하면 포기에 동의한 채로 탈퇴한다`() = runTest {
+        fakeWithdraw.defaultCheck = check(receivables = listOf(friendAmount(42L, 30_000)), receivableTotal = 30_000)
+        val viewModel = createViewModel()
+        viewModel.requestWithdraw()
+
+        viewModel.uiEffect.test {
+            viewModel.withdraw(forfeitReceivables = true)
+            assertIs<MyPageUiEffect.Withdrawn>(awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(listOf(true), fakeWithdraw.forfeitReceivablesArgs)
+        assertEquals(MyPageModalEffect.Hidden, viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `막힘도 받을 돈도 없으면 기존 확인을 띄우고 포기 없이 탈퇴한다`() = runTest {
+        val viewModel = createViewModel()
+        viewModel.requestWithdraw()
+        assertEquals(MyPageModalEffect.ConfirmWithdraw, viewModel.modalEffect.value)
+
+        viewModel.withdraw()
+
+        assertEquals(listOf(false), fakeWithdraw.forfeitReceivablesArgs)
+    }
+
+    @Test
+    fun `탈퇴가 705 로 거부되면 서버 문구를 알리고 사전 확인을 다시 불러 다이얼로그를 고른다`() = runTest {
+        fakeWithdraw.checks.addLast(FakeWithdrawRepository.CLEAR_CHECK)
+        fakeWithdraw.checks.addLast(
+            check(blockers = listOf(WithdrawalBlocker.PAYABLE), payables = listOf(friendAmount(42L, 5_000))),
+        )
+        fakeWithdraw.conflict = "정산 후 탈퇴할 수 있어요"
+        val viewModel = createViewModel()
+        viewModel.requestWithdraw()
+
+        viewModel.uiEffect.test {
+            viewModel.withdraw()
+            assertEquals(MyPageUiEffect.ShowMessage("정산 후 탈퇴할 수 있어요"), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(2, fakeWithdraw.checkCallCount)
+        assertIs<MyPageModalEffect.WithdrawBlocked>(viewModel.modalEffect.value)
+        assertFalse(fakeLogin.clearTokensCalled)
+    }
+
+    @Test
+    fun `사전 확인이 실패하면 다이얼로그 없이 알리고 다시 누를 수 있다`() = runTest {
+        fakeWithdraw.checks.addLast(null)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+
+        viewModel.uiEffect.test {
+            viewModel.requestWithdraw()
+            assertEquals(MyPageUiEffect.ShowMessage("탈퇴할 수 있는지 확인하지 못했어요"), awaitItem())
+        }
+
+        assertEquals(MyPageModalEffect.Hidden, viewModel.modalEffect.value)
+        assertTrue(assertIs<MyPageUiState.Data>(viewModel.uiState.value).isWithdrawEnabled)
+        viewModel.requestWithdraw()
+        assertEquals(2, fakeWithdraw.checkCallCount)
+    }
+
+    @Test
+    fun `사전 확인 중에는 탈퇴 항목을 잠그고 다시 눌러도 또 부르지 않는다`() = runTest {
+        fakeWithdraw.checkGate = CompletableDeferred()
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+
+        viewModel.requestWithdraw()
+        viewModel.requestWithdraw()
+
+        val state = assertIs<MyPageUiState.Data>(viewModel.uiState.value)
+        assertTrue(state.isCheckingWithdrawal)
+        assertFalse(state.isWithdrawEnabled)
+        assertEquals(1, fakeWithdraw.checkCallCount)
+    }
+
+    @Test
+    fun `막힘 안내의 다음 행동은 다이얼로그를 닫고 장부나 홈으로 보낸다`() = runTest {
+        fakeWithdraw.defaultCheck = check(blockers = listOf(WithdrawalBlocker.PAYABLE), payables = listOf(friendAmount(42L, 5_000)))
+        val viewModel = createViewModel()
+        viewModel.requestWithdraw()
+
+        viewModel.uiEffect.test {
+            viewModel.selectWithdrawBlockedAction(WithdrawBlockedAction.LEDGER)
+            assertEquals(MyPageUiEffect.NavigateToLedger, awaitItem())
+            viewModel.selectWithdrawBlockedAction(WithdrawBlockedAction.HOME)
+            assertEquals(MyPageUiEffect.NavigateToHome, awaitItem())
+        }
+        assertEquals(MyPageModalEffect.Hidden, viewModel.modalEffect.value)
+    }
+
+    // endregion
+
+    private fun ledgerItem(userId: Long, balance: Long) = LedgerItem(
+        friend = UserBrief(userId = userId, nickname = "친구$userId", profileImageUrl = null),
+        balance = balance,
+        sentAmount = null,
+        sentAt = null,
+        confirmAmount = null,
+        remainingAfterConfirm = null,
+    )
+
+    private fun friendAmount(userId: Long, amount: Long) =
+        FriendAmount(friend = UserBrief(userId = userId, nickname = "친구$userId", profileImageUrl = null), amount = amount)
+
+    private fun check(
+        blockers: List<WithdrawalBlocker> = emptyList(),
+        payables: List<FriendAmount> = emptyList(),
+        activePointChallenges: List<ActivePointChallenge> = emptyList(),
+        receivables: List<FriendAmount> = emptyList(),
+        receivableTotal: Long = 0,
+    ) = WithdrawalCheck(
+        canWithdraw = blockers.isEmpty(),
+        blockers = blockers,
+        payables = payables,
+        activePointChallenges = activePointChallenges,
+        receivables = receivables,
+        receivableTotal = receivableTotal,
+    )
 }

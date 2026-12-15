@@ -19,4 +19,6 @@ fun PushEvent.toRoute(): Route = when (this) {
     is PushEvent.ChallengeForfeited -> Route.Challenge.Detail(challengeId)
     // 지금 시작으로 빠진 사람도 상세를 열 수 있다.
     is PushEvent.ChallengeStarted -> Route.Challenge.Detail(challengeId)
+    is PushEvent.SettlementSent -> Route.Ledger.Friend(friendId)
+    is PushEvent.SettlementConfirmed -> Route.Ledger.Friend(friendId)
 }

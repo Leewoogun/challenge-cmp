@@ -3,9 +3,11 @@ package com.lwg.challenge.remote.mapper
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
 import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.Contract
+import com.lwg.challenge.domain.model.challenge.PointTransfer
 import com.lwg.challenge.remote.model.challenge.ChallengeDetailResponse
 import com.lwg.challenge.remote.model.challenge.ContractDto
 import com.lwg.challenge.remote.model.challenge.ParticipantDto
+import com.lwg.challenge.remote.model.challenge.PointTransferDto
 
 /**
  * 챌린지 상세 응답 DTO → Domain 매핑. 참가자는 서버가 준 순서를 그대로 보존한다.
@@ -32,8 +34,14 @@ fun ChallengeDetailResponse.toChallengeDetail(baseUrl: String): ChallengeDetail?
         canStartNow = data.canStartNow,
         participants = data.participants.map { it.toChallengeParticipant(baseUrl) },
         contract = data.contract?.toContract(),
+        myTransfers = data.myTransfers.map { it.toPointTransfer() },
     )
 }
+
+private fun PointTransferDto.toPointTransfer(): PointTransfer = PointTransfer(
+    user = user.toUserBrief(),
+    amount = amount,
+)
 
 private fun List<ParticipantDto>.hasValidRoles(): Boolean =
     count { it.isMe } == 1 && count { it.isChallenger } == 1 && size >= 2

@@ -10,7 +10,10 @@ import com.lwg.challenge.domain.model.friend.FriendPastChallenge
 import com.lwg.challenge.domain.model.friend.FriendRecord
 import com.lwg.challenge.domain.model.friend.FriendScore
 import com.lwg.challenge.domain.model.friend.UserBrief
+import com.lwg.challenge.domain.model.ledger.Ledger
+import com.lwg.challenge.domain.model.ledger.LedgerItem
 import com.lwg.challenge.domain.usecase.GetFriendChallengesUseCase
+import com.lwg.challenge.domain.usecase.GetLedgerUseCase
 import com.lwg.challenge.feature.friends.record.contract.FriendRecordUiEffect
 import com.lwg.challenge.feature.friends.record.contract.FriendRecordUiState
 import com.lwg.challenge.navigation.Route
@@ -38,11 +41,13 @@ import kotlin.test.assertTrue
 class FriendRecordViewModelTest {
 
     private lateinit var fakeFriends: FakeFriendsRepository
+    private lateinit var fakeLedger: FakeLedgerRepository
 
     @BeforeTest
     fun setup() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakeFriends = FakeFriendsRepository()
+        fakeLedger = FakeLedgerRepository()
     }
 
     @AfterTest
@@ -56,6 +61,7 @@ class FriendRecordViewModelTest {
             friendId = FRIEND_ID,
             friendsRepository = fakeFriends,
             getFriendChallengesUseCase = GetFriendChallengesUseCase(fakeFriends),
+            getLedgerUseCase = GetLedgerUseCase(fakeLedger),
         ).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect { } }
         }
@@ -458,6 +464,69 @@ class FriendRecordViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
         assertEquals(listOf(19L, 17L), dataState(viewModel).pastChallenges.map { it.challengeId })
+    }
+
+    // endregion
+
+    // region 장부 카드
+
+    private fun ledgerItem(friend: UserBrief, balance: Long, sentAmount: Long? = null) = LedgerItem(
+        friend = friend,
+        balance = balance,
+        sentAmount = sentAmount,
+        sentAt = null,
+        confirmAmount = null,
+        remainingAfterConfirm = null,
+    )
+
+    @Test
+    fun `장부 목록에 이 친구가 있으면 그 항목을 서버 값 그대로 카드에 싣는다`() = runTest {
+        val mine = ledgerItem(FRIEND, balance = -5_000, sentAmount = 5_000)
+        fakeLedger.ledger = Ledger(
+            receivableTotal = 30_000,
+            payableTotal = 5_000,
+            items = listOf(ledgerItem(UserBrief(43L, "지연", null), balance = 30_000), mine),
+        )
+
+        val state = loadData()
+
+        assertEquals(mine, state.ledgerCard)
+        assertEquals(-5_000L, state.ledgerCard?.balance)
+        assertEquals(5_000L, state.ledgerCard?.sentAmount)
+    }
+
+    @Test
+    fun `장부 카드는 이 친구의 친구별 장부로 간다`() = runTest {
+        fakeLedger.ledger = Ledger(30_000, 0, listOf(ledgerItem(FRIEND, balance = 30_000)))
+
+        assertEquals(Route.Ledger.Friend(FRIEND_ID), loadData().ledgerRoute)
+    }
+
+    @Test
+    fun `장부 목록에 이 친구가 없으면 0원이라 카드를 그리지 않는다`() = runTest {
+        fakeLedger.ledger = Ledger(30_000, 0, listOf(ledgerItem(UserBrief(43L, "지연", null), balance = 30_000)))
+
+        assertNull(loadData().ledgerCard)
+    }
+
+    @Test
+    fun `장부 조회가 실패해도 전적은 Data 로 그리고 카드만 뺀다`() = runTest {
+        fakeLedger.ledger = null
+
+        val viewModel = createViewModelWith(pastIds = listOf(19L))
+
+        viewModel.uiEffect.test {
+            expectNoEvents()
+        }
+        val state = dataState(viewModel)
+        assertNull(state.ledgerCard)
+        assertEquals(listOf(19L), state.pastChallenges.map { it.challengeId })
+    }
+
+    private fun TestScope.createViewModelWith(pastIds: List<Long>): FriendRecordViewModel {
+        fakeFriends.enqueueRecord(record())
+        fakeFriends.enqueuePage(pasts(pastIds), nextChallengeId = null)
+        return createViewModel()
     }
 
     // endregion

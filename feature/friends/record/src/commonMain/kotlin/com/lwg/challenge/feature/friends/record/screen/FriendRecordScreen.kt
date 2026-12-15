@@ -28,6 +28,7 @@ import com.lwg.challenge.feature.friends.record.component.FriendRecordScoreCard
 import com.lwg.challenge.feature.friends.record.component.FriendRecordSectionHeader
 import com.lwg.challenge.feature.friends.record.contract.FriendRecordUiState
 import com.lwg.challenge.navigation.Route
+import com.lwg.challenge.ui.components.ledger.FriendLedgerCard
 
 // 카드 간격 12 에 더해 섹션 간격 20 을 만든다.
 private val SectionTopPadding = 8.dp
@@ -56,6 +57,16 @@ internal fun FriendRecordScreen(
                     subLineItems = uiState.scoreSubLineItems,
                     contentDescription = uiState.scoreContentDescription,
                     onSendChallengeClick = onSendChallengeClick,
+                )
+            }
+        }
+
+        uiState.ledgerCard?.let { ledger ->
+            item(key = "ledger") {
+                FriendLedgerCard(
+                    balance = ledger.balance,
+                    sentAmount = ledger.sentAmount,
+                    onClick = { onChallengeClick(uiState.ledgerRoute) },
                 )
             }
         }
@@ -118,6 +129,13 @@ internal fun FriendRecordScreen(
 @Composable
 private fun FriendRecordScreenPreview() {
     FriendRecordScreenPreviewContainer(friendRecordPreviewData())
+}
+
+/** 장부가 0원이면 점수 카드 바로 아래 장부 카드가 없다. */
+@ThemePreviews
+@Composable
+private fun FriendRecordScreenNoLedgerPreview() {
+    FriendRecordScreenPreviewContainer(friendRecordPreviewData(ledger = null))
 }
 
 @ThemePreviews

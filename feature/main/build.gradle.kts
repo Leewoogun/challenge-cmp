@@ -20,6 +20,8 @@ kotlin {
             implementation(projects.feature.ranking)
             implementation(projects.feature.mypage.mypage)
             implementation(projects.feature.mypage.archive)
+            implementation(projects.feature.ledger.list)
+            implementation(projects.feature.ledger.friend)
             implementation(projects.feature.notification)
 
             implementation(projects.core.permission)

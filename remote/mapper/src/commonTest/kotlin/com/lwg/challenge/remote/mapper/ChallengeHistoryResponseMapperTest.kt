@@ -162,6 +162,16 @@ class ChallengeHistoryResponseMapperTest {
     }
 
     @Test
+    fun `포인트 기록은 myNetTransfer 0 도 null 로 바꾸지 않는다`() {
+        val point = dto.copy(betType = BetTypeDto.POINT, betContent = null, betPoint = 10_000, myPayout = 10_000, myNetTransfer = 0)
+
+        val history = response(histories = listOf(point)).toChallengeArchive().histories.single()
+
+        assertEquals(10_000L, history.myPayout)
+        assertEquals(0L, history.myNetTransfer)
+    }
+
+    @Test
     fun `내기 필드 조합이 어긋난 기록은 제외된다`() {
         val archive = response(histories = listOf(dto, dto.copy(challengeId = 41L, betType = BetTypeDto.POINT)))
             .toChallengeArchive()

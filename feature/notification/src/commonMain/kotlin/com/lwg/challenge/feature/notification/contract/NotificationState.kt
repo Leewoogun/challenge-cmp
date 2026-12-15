@@ -89,6 +89,8 @@ private fun PushEvent.isTappableInList(): Boolean = when (this) {
     is PushEvent.ChallengeAccepted -> true
     is PushEvent.ChallengeRejected -> true
     is PushEvent.ChallengeStarted -> true
+    is PushEvent.SettlementSent -> true
+    is PushEvent.SettlementConfirmed -> true
     // 목록에서 이동하지 않는 것이 사용자 결정이다.
     is PushEvent.ChallengeForfeited -> false
 }

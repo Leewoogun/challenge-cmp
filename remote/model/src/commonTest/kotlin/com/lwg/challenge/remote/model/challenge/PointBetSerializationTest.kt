@@ -67,6 +67,31 @@ class PointBetSerializationTest {
     }
 
     @Test
+    fun `목록 카드는 myNetTransfer 를 읽고 키가 없는 옛 응답은 null 이다`() {
+        val active = json.decodeFromString(
+            ActiveChallengeDto.serializer(),
+            """
+            {"challengeId":1,"deadline":"2026-12-05 00:00:00","betType":"POINT","betPoint":10000,
+             "status":"COMPLETED","myResult":"LOSE","me":{"mission":"a","verificationStatus":"FAILED"},
+             "others":[{"userId":2,"nickname":"민수","mission":"b","verificationStatus":"VERIFIED","forfeited":false}],
+             "myPayout":0,"myNetTransfer":-10000}
+            """.trimIndent(),
+        )
+        val history = json.decodeFromString(
+            ChallengeHistoryDto.serializer(),
+            """{"challengeId":1,"challengeDate":"2026-12-05","myMission":"a","others":[{"nickname":"민수","mission":"b"}],"betType":"POINT","betPoint":10000,"myResult":"DRAW","myPayout":10000,"myNetTransfer":0}""",
+        )
+        val old = json.decodeFromString(
+            ChallengeHistoryDto.serializer(),
+            """{"challengeId":1,"challengeDate":"2026-12-05","myMission":"a","others":[{"nickname":"민수","mission":"b"}],"betType":"TEXT","betContent":"치킨","myResult":"WIN"}""",
+        )
+
+        assertEquals(-10_000L, active.myNetTransfer)
+        assertEquals(0L, history.myNetTransfer)
+        assertNull(old.myNetTransfer)
+    }
+
+    @Test
     fun `상세 참가자 payout 과 pot 을 읽고 키가 없으면 null 이다`() {
         val participant = json.decodeFromString(
             ParticipantDto.serializer(),

@@ -3,6 +3,7 @@ package com.lwg.challenge.data.di
 import com.lwg.challenge.domain.repository.ActiveChallengeRepository
 import com.lwg.challenge.domain.repository.ChallengeRepository
 import com.lwg.challenge.domain.repository.FriendsRepository
+import com.lwg.challenge.domain.repository.LedgerRepository
 import com.lwg.challenge.domain.repository.LoginRepository
 import com.lwg.challenge.domain.repository.NotificationRepository
 import com.lwg.challenge.domain.repository.RecordRepository
@@ -10,19 +11,24 @@ import com.lwg.challenge.domain.repository.ThemeRepository
 import com.lwg.challenge.domain.repository.UserInfoRepository
 import com.lwg.challenge.domain.repository.WithdrawRepository
 import com.lwg.challenge.domain.usecase.CheckBetEligibilityUseCase
+import com.lwg.challenge.domain.usecase.ConfirmSettlementUseCase
 import com.lwg.challenge.domain.usecase.CreateChallengeUseCase
 import com.lwg.challenge.domain.usecase.GetChallengeArchiveUseCase
 import com.lwg.challenge.domain.usecase.GetChallengeDetailDataUseCase
 import com.lwg.challenge.domain.usecase.GetFriendChallengesUseCase
+import com.lwg.challenge.domain.usecase.GetFriendLedgerUseCase
 import com.lwg.challenge.domain.usecase.GetFriendsDataUseCase
 import com.lwg.challenge.domain.usecase.GetHomeDataUseCase
+import com.lwg.challenge.domain.usecase.GetLedgerUseCase
 import com.lwg.challenge.domain.usecase.GetMyPageDataUseCase
 import com.lwg.challenge.domain.usecase.GetNotificationsUseCase
 import com.lwg.challenge.domain.usecase.GetStoredTokensUseCase
+import com.lwg.challenge.domain.usecase.GetWithdrawalCheckUseCase
 import com.lwg.challenge.domain.usecase.LoginWithKakaoUseCase
 import com.lwg.challenge.domain.usecase.LoginWithTestAccountUseCase
 import com.lwg.challenge.domain.usecase.LogoutUseCase
 import com.lwg.challenge.domain.usecase.ObserveThemeModeUseCase
+import com.lwg.challenge.domain.usecase.SendSettlementUseCase
 import com.lwg.challenge.domain.usecase.UpdateThemeModeUseCase
 import com.lwg.challenge.domain.usecase.WithdrawUseCase
 import org.koin.core.annotation.Factory
@@ -72,9 +78,11 @@ class UseCaseModule {
     fun provideGetMyPageDataUseCase(
         recordRepository: RecordRepository,
         userInfoRepository: UserInfoRepository,
+        ledgerRepository: LedgerRepository,
     ): GetMyPageDataUseCase = GetMyPageDataUseCase(
         recordRepository,
         userInfoRepository,
+        ledgerRepository,
     )
 
     @Factory
@@ -103,6 +111,26 @@ class UseCaseModule {
     ): GetNotificationsUseCase = GetNotificationsUseCase(notificationRepository)
 
     @Factory
+    fun provideGetLedgerUseCase(
+        ledgerRepository: LedgerRepository,
+    ): GetLedgerUseCase = GetLedgerUseCase(ledgerRepository)
+
+    @Factory
+    fun provideGetFriendLedgerUseCase(
+        ledgerRepository: LedgerRepository,
+    ): GetFriendLedgerUseCase = GetFriendLedgerUseCase(ledgerRepository)
+
+    @Factory
+    fun provideSendSettlementUseCase(
+        ledgerRepository: LedgerRepository,
+    ): SendSettlementUseCase = SendSettlementUseCase(ledgerRepository)
+
+    @Factory
+    fun provideConfirmSettlementUseCase(
+        ledgerRepository: LedgerRepository,
+    ): ConfirmSettlementUseCase = ConfirmSettlementUseCase(ledgerRepository)
+
+    @Factory
     fun provideCreateChallengeUseCase(
         challengeRepository: ChallengeRepository,
     ): CreateChallengeUseCase = CreateChallengeUseCase(challengeRepository)
@@ -123,6 +151,11 @@ class UseCaseModule {
         withdrawRepository: WithdrawRepository,
         logoutUseCase: LogoutUseCase,
     ): WithdrawUseCase = WithdrawUseCase(withdrawRepository, logoutUseCase)
+
+    @Factory
+    fun provideGetWithdrawalCheckUseCase(
+        withdrawRepository: WithdrawRepository,
+    ): GetWithdrawalCheckUseCase = GetWithdrawalCheckUseCase(withdrawRepository)
 
     @Factory
     fun provideObserveThemeModeUseCase(

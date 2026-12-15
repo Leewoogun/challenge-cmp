@@ -10,6 +10,7 @@ import com.lwg.challenge.domain.model.friend.FriendOngoingChallenge
 import com.lwg.challenge.domain.model.friend.FriendPastChallenge
 import com.lwg.challenge.domain.model.friend.FriendRecord
 import com.lwg.challenge.domain.model.friend.UserBrief
+import com.lwg.challenge.domain.model.ledger.LedgerItem
 import com.lwg.challenge.navigation.Route
 import com.lwg.challenge.ui.components.RESULT_BOTH_LOSE_TEXT
 import com.lwg.challenge.utils.datetime.KST
@@ -37,6 +38,7 @@ sealed interface FriendRecordUiState {
     /**
      * @property pastChallenges 지금까지 받은 지난 챌린지 쪽의 누적. 서버 순서 그대로다
      * @property now 결과를 받을 때 잰 기준 시각. 진행 중 카드의 남은 시간이 이 한 시계로 계산된다
+     * @property ledger 이 친구와의 장부. 0원이거나 조회에 실패하면 null
      */
     @Immutable
     data class Data(
@@ -44,6 +46,7 @@ sealed interface FriendRecordUiState {
         val pastChallenges: List<FriendPastChallenge>,
         val isPageEnd: Boolean,
         val now: LocalDateTime,
+        val ledger: LedgerItem? = null,
     ) : FriendRecordUiState {
 
         val friend: UserBrief get() = record.friend
@@ -63,6 +66,11 @@ sealed interface FriendRecordUiState {
 
         val scoreContentDescription: String
             get() = "나 ${record.score.myWins}승, ${friend.nickname} ${record.score.friendWins}승"
+
+        /** 장부 카드에 그릴 장부. 0원이면 카드를 그리지 않는다. */
+        val ledgerCard: LedgerItem? get() = ledger?.takeIf { it.balance != 0L }
+
+        val ledgerRoute: Route get() = Route.Ledger.Friend(friend.userId)
 
         val hasOngoing: Boolean get() = record.ongoing.isNotEmpty()
         val ongoingCountText: String get() = "${record.ongoing.size}개"

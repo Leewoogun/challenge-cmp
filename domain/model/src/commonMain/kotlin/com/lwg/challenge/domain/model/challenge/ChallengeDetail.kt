@@ -1,5 +1,6 @@
 package com.lwg.challenge.domain.model.challenge
 
+import com.lwg.challenge.domain.model.friend.UserBrief
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.verification.VerificationResult
 import kotlinx.datetime.LocalDate
@@ -17,6 +18,7 @@ import kotlinx.datetime.LocalDateTime
  * @property canStartNow "지금 시작" 가능 여부. 서버가 판정한다
  * @property participants 나 → 신청자 → 초대 순. 거절자 포함 전원이며 서버 순서를 보존한다
  * @property contract soul-oath 도입 이전에 만들어진 챌린지는 계약서가 없어 null 이다
+ * @property myTransfers 이 판에서 나와 돈이 오간 사람, 문서 순서(신청자 → 초대 순). 포인트 판 종료 후에만 차고 그 외는 빈 목록
  */
 data class ChallengeDetail(
     val challengeId: Long,
@@ -30,9 +32,20 @@ data class ChallengeDetail(
     val canStartNow: Boolean,
     val participants: List<ChallengeParticipant>,
     val contract: Contract?,
+    val myTransfers: List<PointTransfer> = emptyList(),
 ) {
     val me: ChallengeParticipant get() = participants.first { it.isMe }
 }
+
+/**
+ * 한 판에서 나와 상대 1명 사이에 오간 돈.
+ *
+ * @property amount 내 관점 ±. 양수 = 내가 받은 돈, 음수 = 내가 준 돈
+ */
+data class PointTransfer(
+    val user: UserBrief,
+    val amount: Long,
+)
 
 /**
  * 상세의 참가자 1명.

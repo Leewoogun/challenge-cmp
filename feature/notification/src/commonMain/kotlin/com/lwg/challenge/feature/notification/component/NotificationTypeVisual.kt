@@ -1,10 +1,12 @@
 package com.lwg.challenge.feature.notification.component
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.SportsKabaddi
 import androidx.compose.runtime.Composable
@@ -51,6 +53,16 @@ internal fun notificationTypeVisualOf(type: String): NotificationTypeVisual = wh
     PushEvent.TYPE_CHALLENGE_FORFEITED -> NotificationTypeVisual(
         icon = Icons.Filled.Flag,
         accent = ChallengeTheme.colorScheme.error,
+    )
+    // 장부의 `보냈대요` 와 같은 표시 — 내가 확인할 차례다.
+    PushEvent.TYPE_SETTLEMENT_SENT -> NotificationTypeVisual(
+        icon = Icons.AutoMirrored.Filled.Send,
+        accent = ChallengeTheme.colorScheme.warning,
+    )
+    // CheckCircle 은 상대 인증이 쓰고 있어 겹치지 않게 악수.
+    PushEvent.TYPE_SETTLEMENT_CONFIRMED -> NotificationTypeVisual(
+        icon = Icons.Filled.Handshake,
+        accent = ChallengeTheme.colorScheme.success,
     )
     // 뜻을 모르는 타입에 의미색을 주지 않는다.
     else -> NotificationTypeVisual(

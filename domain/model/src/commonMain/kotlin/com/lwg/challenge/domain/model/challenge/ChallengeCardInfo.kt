@@ -13,6 +13,7 @@ import kotlinx.datetime.LocalDate
  * @property challengeDate 챌린지 날짜. 보관함 카드에만 있다.
  * @property myVerification 내 인증 상태. 홈 카드에만 있다.
  * @property myPayout 내가 받은 포인트. 텍스트 내기거나 정산 전이면 null
+ * @property myNetTransfer 이 판에서 내 장부 변화 합(+ = 받을 돈이 생김). 텍스트 내기거나 종료 전이면 null, 종료된 포인트 판은 0 포함
  */
 data class ChallengeCardInfo(
     val myMission: String,
@@ -22,6 +23,7 @@ data class ChallengeCardInfo(
     val challengeDate: LocalDate?,
     val myVerification: VerificationStatus?,
     val myPayout: Long?,
+    val myNetTransfer: Long? = null,
 ) {
 
     constructor(challenge: ActiveChallenge) : this(
@@ -32,6 +34,7 @@ data class ChallengeCardInfo(
         challengeDate = null,
         myVerification = challenge.me.verificationStatus,
         myPayout = challenge.myPayout,
+        myNetTransfer = challenge.myNetTransfer,
     )
 
     constructor(history: ChallengeHistory) : this(
@@ -42,6 +45,7 @@ data class ChallengeCardInfo(
         challengeDate = history.challengeDate,
         myVerification = null,
         myPayout = history.myPayout,
+        myNetTransfer = history.myNetTransfer,
     )
 
     val isGroup: Boolean get() = others.size >= 2

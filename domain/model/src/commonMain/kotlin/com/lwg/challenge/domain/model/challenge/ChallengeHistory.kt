@@ -11,6 +11,7 @@ import kotlinx.datetime.LocalDate
  * @property myResult **이미 내 시점**이다 — `ActiveChallenge.outcome` 과 같은 좌표계라
  *   앱이 "내가 challenger 인가" 를 알 필요가 없다.
  * @property myPayout 내가 받은 포인트(0 포함). 텍스트 내기면 null
+ * @property myNetTransfer 이 판에서 내 장부 변화 합(+ = 받을 돈이 생김). 텍스트 내기거나 종료 전이면 null, 종료된 포인트 판은 0 포함
  */
 data class ChallengeHistory(
     val challengeId: Long,
@@ -20,6 +21,7 @@ data class ChallengeHistory(
     val bet: Bet,
     val myResult: ChallengeOutcome,
     val myPayout: Long?,
+    val myNetTransfer: Long? = null,
 )
 
 /**

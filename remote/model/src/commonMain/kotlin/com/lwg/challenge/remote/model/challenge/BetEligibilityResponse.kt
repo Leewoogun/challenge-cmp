@@ -15,6 +15,14 @@ data class BetEligibilityResponse(
 data class BetEligibilityData(
     val betPoint: Long = 0L,
     val items: List<BetEligibilityItemDto> = emptyList(),
+    /** 서로 친구가 아닌 초대자 쌍, 초대 순. 키가 없는 옛 응답도 빈 목록으로 읽는다. */
+    val nonFriendPairs: List<NonFriendPairDto> = emptyList(),
+)
+
+@Serializable
+data class NonFriendPairDto(
+    val userIdA: Long = 0L,
+    val userIdB: Long = 0L,
 )
 
 @Serializable

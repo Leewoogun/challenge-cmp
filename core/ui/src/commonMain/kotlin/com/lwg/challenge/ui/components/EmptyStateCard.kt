@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.SportsKabaddi
@@ -62,13 +63,14 @@ enum class EmptyStateContainer {
 /**
  * 아이콘 + 헤드라인 + 서브라인 + 버튼(0~2개)으로 구성된 빈 상태 카드.
  *
+ * @param subtitle null 이면 서브라인 없이 헤드라인만 둔다.
  * @param primaryAction Filled 버튼. null 이면 그리지 않는다.
  * @param secondaryAction Outlined 버튼. null 이면 그리지 않는다.
  */
 @Composable
 fun EmptyStateCard(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     icon: ImageVector,
     modifier: Modifier = Modifier,
     primaryAction: EmptyStateAction? = null,
@@ -110,7 +112,7 @@ fun EmptyStateCard(
 @Composable
 private fun EmptyStateContent(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     icon: ImageVector,
     primaryAction: EmptyStateAction?,
     secondaryAction: EmptyStateAction?,
@@ -146,13 +148,15 @@ private fun EmptyStateContent(
             color = ChallengeTheme.colorScheme.text.primary,
         )
 
-        VerticalSpacer(4.dp)
+        if (subtitle != null) {
+            VerticalSpacer(4.dp)
 
-        Text(
-            text = subtitle,
-            style = ChallengeTheme.typography.medium12,
-            color = ChallengeTheme.colorScheme.text.secondary,
-        )
+            Text(
+                text = subtitle,
+                style = ChallengeTheme.typography.medium12,
+                color = ChallengeTheme.colorScheme.text.secondary,
+            )
+        }
 
         if (primaryAction != null || secondaryAction != null) {
             VerticalSpacer(20.dp)
@@ -256,6 +260,19 @@ private fun EmptyStateCardPlainPreview() {
             title = "8월엔 끝낸 챌린지가 없어요",
             subtitle = "화살표로 다른 달을 볼 수 있어요",
             icon = Icons.Filled.EventBusy,
+            container = EmptyStateContainer.Plain,
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun EmptyStateCardNoSubtitlePreview() {
+    EmptyStateCardPreviewBox {
+        EmptyStateCard(
+            title = "주고받을 돈이 없어요",
+            subtitle = null,
+            icon = Icons.Filled.Handshake,
             container = EmptyStateContainer.Plain,
         )
     }

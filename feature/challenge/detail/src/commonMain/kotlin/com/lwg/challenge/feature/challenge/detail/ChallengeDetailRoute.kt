@@ -43,6 +43,7 @@ fun ChallengeDetailRoute(
         onVerifyClick = { navigator.navigateTo(Route.Challenge.Verify(challengeId, isReplace)) },
         onForfeitClick = viewModel::requestForfeit,
         onStartNowClick = viewModel::requestStartNow,
+        onLedgerClick = { navigator.navigateTo(Route.Ledger.List) },
     )
 
     ChallengeDetailModalContent(
@@ -69,6 +70,7 @@ private fun ChallengeDetailContent(
     onVerifyClick: () -> Unit,
     onForfeitClick: () -> Unit,
     onStartNowClick: () -> Unit,
+    onLedgerClick: () -> Unit,
 ) {
     ChallengeScaffold(
         statusBarColor = ChallengeTheme.colorScheme.background.card,
@@ -89,6 +91,7 @@ private fun ChallengeDetailContent(
                 onVerifyClick = onVerifyClick,
                 onForfeitClick = onForfeitClick,
                 onStartNowClick = onStartNowClick,
+                onLedgerClick = onLedgerClick,
             )
         }
     }

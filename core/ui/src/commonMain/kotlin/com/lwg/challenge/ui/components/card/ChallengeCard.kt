@@ -15,12 +15,12 @@ import com.lwg.challenge.domain.model.challenge.ChallengeCardInfo
 import com.lwg.challenge.domain.model.challenge.ChallengeCardParticipant
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.ui.components.ChallengePenaltyArea
-import com.lwg.challenge.ui.components.PayoutTrailing
 import com.lwg.challenge.ui.components.card.component.ChallengeCardHeader
 import com.lwg.challenge.ui.components.card.component.ChallengeCardMyMissionRow
 import com.lwg.challenge.ui.components.card.component.ChallengeCardOpponentMissionRow
 import com.lwg.challenge.ui.components.card.component.ChallengeCardOthersNamesRow
 import com.lwg.challenge.ui.components.card.component.ChallengeCardOthersStackRow
+import com.lwg.challenge.ui.components.netTransferTrailing
 import com.lwg.challenge.ui.components.text
 import kotlinx.datetime.LocalDate
 
@@ -50,7 +50,7 @@ fun ChallengeCard(
         }
         ChallengePenaltyArea(
             text = "내기: ${cardInfo.bet.text}",
-            trailing = cardInfo.myPayout?.let { payout -> { PayoutTrailing(payout = payout) } },
+            trailing = netTransferTrailing(cardInfo.myNetTransfer),
         )
     }
 }
@@ -122,7 +122,7 @@ private fun ChallengeCardArchivePreview() {
     }
 }
 
-/** 포인트 내기 결과 — 홈·보관함 모두 띠 오른쪽에 받은 포인트. */
+/** 포인트 내기 결과 — 홈·보관함 모두 띠 오른쪽에 이 판의 장부 변화(원). 0 이면 값 없음. */
 @ThemePreviews
 @Composable
 private fun ChallengeCardPointPayoutPreview() {
@@ -133,7 +133,7 @@ private fun ChallengeCardPointPayoutPreview() {
                 myVerification = VerificationStatus.VERIFIED,
                 opponentVerification = VerificationStatus.FAILED,
                 bet = Bet.Point(10_000),
-                myPayout = 20_000,
+                myNetTransfer = 10_000,
             ),
             onClick = {},
         )
@@ -142,7 +142,16 @@ private fun ChallengeCardPointPayoutPreview() {
                 outcome = ChallengeOutcome.BOTH_LOSE,
                 challengeDate = LocalDate(2026, 8, 14),
                 bet = Bet.Point(10_000),
-                myPayout = 0,
+                myNetTransfer = -10_000,
+            ),
+            onClick = {},
+        )
+        ChallengeCard(
+            cardInfo = previewCardInfo(
+                outcome = ChallengeOutcome.DRAW,
+                challengeDate = LocalDate(2026, 8, 13),
+                bet = Bet.Point(10_000),
+                myNetTransfer = 0,
             ),
             onClick = {},
         )
@@ -211,7 +220,7 @@ private fun previewCardInfo(
     myVerification: VerificationStatus? = null,
     opponentVerification: VerificationStatus? = null,
     bet: Bet = Bet.Text(penalty),
-    myPayout: Long? = null,
+    myNetTransfer: Long? = null,
 ) = ChallengeCardInfo(
     myMission = myMission,
     others = listOf(
@@ -227,7 +236,8 @@ private fun previewCardInfo(
     outcome = outcome,
     challengeDate = challengeDate,
     myVerification = myVerification,
-    myPayout = myPayout,
+    myPayout = null,
+    myNetTransfer = myNetTransfer,
 )
 
 private fun previewGroupCardInfo(

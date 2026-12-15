@@ -322,6 +322,21 @@ class OathViewModelTest {
     }
 
     @Test
+    fun `잔액이 음수면 기존 부족 상태 그대로이고 잔액은 진짜 마이너스 기호로 쓴다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000))
+        fakeUserInfoRepository.points = -20_000
+
+        val viewModel = createViewModel()
+        viewModel.updateMyMission("책 30페이지 읽기")
+        viewModel.updateSignature(sampleSignature())
+
+        val state = viewModel.data()
+        assertTrue(state.isPointShort)
+        assertEquals("−20,000", state.myPointsText)
+        assertFalse(state.canSubmit)
+    }
+
+    @Test
     fun `잔액 조회에 실패하면 부족 판정을 서버에 맡기고 차감 안내만 남긴다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(bet = Bet.Point(10_000))
         fakeUserInfoRepository.points = null

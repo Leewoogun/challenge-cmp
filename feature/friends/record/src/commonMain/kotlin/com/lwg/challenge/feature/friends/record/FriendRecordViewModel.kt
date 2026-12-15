@@ -3,9 +3,11 @@ package com.lwg.challenge.feature.friends.record
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lwg.challenge.domain.model.friend.FriendRecord
+import com.lwg.challenge.domain.model.ledger.LedgerItem
 import com.lwg.challenge.domain.repository.FriendsRepository
 import com.lwg.challenge.domain.usecase.FriendChallengesResult
 import com.lwg.challenge.domain.usecase.GetFriendChallengesUseCase
+import com.lwg.challenge.domain.usecase.GetLedgerUseCase
 import com.lwg.challenge.feature.friends.record.contract.FriendRecordUiEffect
 import com.lwg.challenge.feature.friends.record.contract.FriendRecordUiState
 import com.lwg.challenge.utils.datetime.nowKst
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.launch
 import org.koin.android.annotation.KoinViewModel
 import org.koin.core.annotation.InjectedParam
@@ -30,6 +33,7 @@ class FriendRecordViewModel(
     @InjectedParam private val friendId: Long,
     private val friendsRepository: FriendsRepository,
     private val getFriendChallengesUseCase: GetFriendChallengesUseCase,
+    private val getLedgerUseCase: GetLedgerUseCase,
 ) : ViewModel() {
 
     private val _uiEffect = MutableSharedFlow<FriendRecordUiEffect>()
@@ -66,12 +70,18 @@ class FriendRecordViewModel(
         combine(
             friendsRepository.getFriendRecord(friendId = friendId, onError = onError),
             getFriendChallengesUseCase(friendId = friendId, onError = onError),
-        ) { record, challenges ->
-            toUiState(record, challenges)
+            // 장부는 곁들임이라 실패해도 전적을 막지 않고 카드만 뺀다
+            getLedgerUseCase(friendId = friendId, onError = {}).onEmpty { emit(null) },
+        ) { record, challenges, ledger ->
+            toUiState(record, challenges, ledger)
         }.collect(::send)
     }
 
-    private fun toUiState(record: FriendRecord, challenges: FriendChallengesResult): FriendRecordUiState =
+    private fun toUiState(
+        record: FriendRecord,
+        challenges: FriendChallengesResult,
+        ledger: LedgerItem?,
+    ): FriendRecordUiState =
         if (challenges.challenges.isEmpty() && record.ongoing.isEmpty()) {
             FriendRecordUiState.Empty(friend = record.friend)
         } else {
@@ -80,6 +90,7 @@ class FriendRecordViewModel(
                 pastChallenges = challenges.challenges,
                 isPageEnd = challenges.isPageEnd,
                 now = nowKst(),
+                ledger = ledger,
             )
         }
 

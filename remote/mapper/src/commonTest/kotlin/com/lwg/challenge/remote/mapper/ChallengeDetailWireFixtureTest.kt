@@ -4,7 +4,9 @@ import com.lwg.challenge.domain.model.VerificationStatus
 import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
+import com.lwg.challenge.domain.model.challenge.PointTransfer
 import com.lwg.challenge.domain.model.challenge.SignatureSlotState
+import com.lwg.challenge.domain.model.friend.UserBrief
 import com.lwg.challenge.remote.model.challenge.ChallengeDetailResponse
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -248,5 +250,42 @@ class ChallengeDetailWireFixtureTest {
         val legacy = """{"data":{"challengeId":33,"status":"IN_PROGRESS","myResult":null,"forfeitedBy":null,"challengeDate":"2026-10-07","deadline":"2026-10-08 00:00:00","betType":"TEXT","betContent":"커피","me":{"nickname":"이우건","profileImageUrl":null,"mission":"미션입니다"},"opponent":{"userId":14,"nickname":"테스터1","profileImageUrl":null,"mission":"내 미션"},"contract":null},"error":false,"code":200,"message":""}"""
 
         assertFailsWith<SerializationException> { parse(legacy) }
+    }
+
+    @Test
+    fun `myTransfers 키가 없는 옛 원문은 빈 목록이다`() {
+        assertTrue(detailOf(completedPairWire).myTransfers.isEmpty())
+        assertTrue(detailOf(pendingGroupWire).myTransfers.isEmpty())
+    }
+
+    @Test
+    fun `myTransfers 는 원문 순서와 내 관점 부호 그대로 매핑된다`() {
+        val withTransfers = completedPairWire.replace(
+            "\"contract\": null",
+            """
+            "contract": null,
+            "myTransfers": [
+              { "user": { "userId": 42, "nickname": "민수", "profileImageUrl": "https://cdn/u/42.jpg" }, "amount": 3334 },
+              { "user": { "userId": 43, "nickname": "지연", "profileImageUrl": null }, "amount": -3333 }
+            ]
+            """.trimIndent(),
+        )
+
+        val transfers = detailOf(withTransfers).myTransfers
+
+        assertEquals(
+            listOf(
+                PointTransfer(UserBrief(42L, "민수", "https://cdn/u/42.jpg"), 3_334L),
+                PointTransfer(UserBrief(43L, "지연", null), -3_333L),
+            ),
+            transfers,
+        )
+    }
+
+    @Test
+    fun `myTransfers 가 빈 배열이면 빈 목록이다`() {
+        val empty = completedPairWire.replace("\"contract\": null", "\"contract\": null, \"myTransfers\": []")
+
+        assertTrue(detailOf(empty).myTransfers.isEmpty())
     }
 }

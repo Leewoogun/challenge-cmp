@@ -8,7 +8,9 @@ import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.Contract
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
+import com.lwg.challenge.domain.model.challenge.PointTransfer
 import com.lwg.challenge.domain.model.challenge.SignatureSlotState
+import com.lwg.challenge.domain.model.friend.UserBrief
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
@@ -1620,35 +1622,64 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `텍스트 내기는 판돈과 받은 포인트가 없다`() = runTest {
+    fun `텍스트 내기는 판돈과 이 판에서 오간 돈이 없다`() = runTest {
         val state = createViewModel().data()
 
         assertEquals("커피 사기", state.betText)
         assertNull(state.potText)
-        assertNull(state.myPayoutText)
+        assertFalse(state.isThisGameTransfersVisible)
     }
 
+    /** 결과 헤더의 받은 포인트(payout)는 빼고 서버 myTransfers 만 원으로 보인다 — payout 이 있어도 카드 내용은 바뀌지 않는다. */
     @Test
-    fun `정산 후 내가 받은 포인트는 양수면 부호를 붙이고 0 은 그대로다`() = runTest {
+    fun `끝난 포인트 판은 서버 myTransfers 를 순서와 부호 그대로 보인다`() = runTest {
+        val transfers = listOf(
+            PointTransfer(UserBrief(userId = OPPONENT_USER_ID, nickname = OPPONENT_NICKNAME, profileImageUrl = null), 10_000),
+            PointTransfer(UserBrief(userId = 3, nickname = "소영", profileImageUrl = null), -3_333),
+        )
         fakeChallengeRepository.detail = sampleDetail(
             status = "COMPLETED",
             bet = Bet.Point(10_000),
             pot = 20_000,
             participants = listOf(me(outcome = ChallengeOutcome.WIN).copy(payout = 20_000), opponent().copy(payout = 0)),
-        )
-        val winner = createViewModel().data()
-        assertEquals("+20,000", winner.myPayoutText)
-        assertTrue(winner.isMyPayoutPositive)
+        ).copy(myTransfers = transfers)
 
+        val state = createViewModel().data()
+
+        assertTrue(state.isThisGameTransfersVisible)
+        assertEquals(transfers, state.detail.myTransfers)
+    }
+
+    @Test
+    fun `끝난 포인트 판의 myTransfers 가 비면 카드를 그리고 빈 목록으로 둔다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(
             status = "COMPLETED",
             bet = Bet.Point(10_000),
             pot = 20_000,
-            participants = listOf(me(outcome = ChallengeOutcome.LOSE).copy(payout = 0), opponent().copy(payout = 20_000)),
+            participants = listOf(me(outcome = ChallengeOutcome.DRAW).copy(payout = 10_000), opponent().copy(payout = 10_000)),
         )
-        val loser = createViewModel().data()
-        assertEquals("0", loser.myPayoutText)
-        assertFalse(loser.isMyPayoutPositive)
+
+        val state = createViewModel().data()
+
+        assertTrue(state.isThisGameTransfersVisible)
+        assertTrue(state.detail.myTransfers.isEmpty())
+    }
+
+    @Test
+    fun `끝나기 전 포인트 판은 이 판에서 오간 돈 카드가 없다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(status = "IN_PROGRESS", bet = Bet.Point(10_000), pot = 20_000)
+
+        assertFalse(createViewModel().data().isThisGameTransfersVisible)
+    }
+
+    @Test
+    fun `끝난 텍스트 판은 이 판에서 오간 돈 카드가 없다`() = runTest {
+        fakeChallengeRepository.detail = sampleDetail(
+            status = "COMPLETED",
+            participants = listOf(me(outcome = ChallengeOutcome.WIN), opponent()),
+        )
+
+        assertFalse(createViewModel().data().isThisGameTransfersVisible)
     }
 
     @Test
@@ -1662,7 +1693,7 @@ class ChallengeDetailViewModelTest {
     }
 
     @Test
-    fun `포인트 그룹 결과는 받은 사람마다 서버 금액을 붙이고 띠는 판돈을 나눴다고 말한다`() = runTest {
+    fun `포인트 그룹 결과 띠는 판돈을 나눴다고 말한다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(
             status = "COMPLETED",
             bet = Bet.Point(1_000),
@@ -1679,26 +1710,22 @@ class ChallengeDetailViewModelTest {
         val state = createViewModel().data()
 
         assertEquals("판돈 5,000 포인트를 나눠 가졌어요", state.groupResult?.betText)
-        assertEquals(
-            listOf("+1,668", "+1,666", "+1,666", null, null),
-            state.parties.map(state::groupPayoutTextOf),
-        )
     }
 
     @Test
-    fun `포인트 그룹 결과에 받은 사람이 없으면 판돈이 사라졌다고 말한다`() = runTest {
+    fun `포인트 그룹 전원 패배는 판돈이 사라지지 않고 돌려받았다고 말한다`() = runTest {
         fakeChallengeRepository.detail = sampleDetail(
             status = "COMPLETED",
             bet = Bet.Point(10_000),
             pot = 30_000,
             participants = listOf(
-                me(outcome = ChallengeOutcome.BOTH_LOSE).copy(payout = 0),
-                opponent().copy(outcome = ChallengeOutcome.BOTH_LOSE, payout = 0),
-                participant(userId = 3, nickname = "소영", outcome = ChallengeOutcome.BOTH_LOSE, payout = 0),
+                me(outcome = ChallengeOutcome.BOTH_LOSE).copy(payout = 10_000),
+                opponent().copy(outcome = ChallengeOutcome.BOTH_LOSE, payout = 10_000),
+                participant(userId = 3, nickname = "소영", outcome = ChallengeOutcome.BOTH_LOSE, payout = 10_000),
             ),
         )
 
-        assertEquals("판돈 30,000 포인트가 사라졌어요", createViewModel().data().groupResult?.betText)
+        assertEquals("모두 건 포인트를 돌려받았어요", createViewModel().data().groupResult?.betText)
     }
 
     @Test

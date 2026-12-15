@@ -23,6 +23,7 @@ data class FriendChallengePage(
  * @property challengeDate 표시용 챌린지 날짜(= 마감일). 정렬 키가 아니다
  * @property myResult 나와 이 친구 둘만 놓고 판정한 쌍 결과. `BOTH_LOSE` 는 `LOSE` 와 별개 값이다
  * @property participantCount 그 판의 `SIGNED` 인원
+ * @property myNetTransfer 이 판에서 내 장부 변화 합(+ = 받을 돈이 생김). 텍스트 내기거나 종료 전이면 null, 종료된 포인트 판은 0 포함
  */
 data class FriendPastChallenge(
     val challengeId: Long,
@@ -32,4 +33,5 @@ data class FriendPastChallenge(
     val bet: Bet,
     val myResult: ChallengeOutcome,
     val participantCount: Int,
+    val myNetTransfer: Long? = null,
 )

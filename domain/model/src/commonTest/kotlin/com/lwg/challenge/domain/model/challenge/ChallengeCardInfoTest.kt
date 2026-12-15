@@ -32,6 +32,7 @@ class ChallengeCardInfoTest {
         others: List<OtherChallengeInfo>,
         bet: Bet = Bet.Text("치킨 사기"),
         myPayout: Long? = null,
+        myNetTransfer: Long? = null,
     ) = ActiveChallenge(
         challengeId = 1L,
         me = MyChallengeInfo(mission = "운동 1시간", verificationStatus = VerificationStatus.PENDING),
@@ -41,12 +42,14 @@ class ChallengeCardInfoTest {
         status = ActiveChallengeStatus.IN_PROGRESS,
         outcome = null,
         myPayout = myPayout,
+        myNetTransfer = myNetTransfer,
     )
 
     private fun history(
         nicknames: List<String>,
         bet: Bet = Bet.Text("치킨 사기"),
         myPayout: Long? = null,
+        myNetTransfer: Long? = null,
     ) = ChallengeHistory(
         challengeId = 1L,
         challengeDate = LocalDate(2026, 8, 21),
@@ -55,6 +58,7 @@ class ChallengeCardInfoTest {
         bet = bet,
         myResult = ChallengeOutcome.BOTH_LOSE,
         myPayout = myPayout,
+        myNetTransfer = myNetTransfer,
     )
 
     @Test
@@ -71,6 +75,15 @@ class ChallengeCardInfoTest {
 
         assertEquals(Bet.Point(10_000), info.bet)
         assertEquals(0L, info.myPayout)
+    }
+
+    @Test
+    fun `홈과 보관함 카드는 장부 변화를 그대로 싣는다`() {
+        val home = ChallengeCardInfo(active(listOf(other("민수")), bet = Bet.Point(10_000), myPayout = 20_000, myNetTransfer = 10_000))
+        val archive = ChallengeCardInfo(history(listOf("민수"), bet = Bet.Point(10_000), myPayout = 0, myNetTransfer = -10_000))
+
+        assertEquals(10_000L, home.myNetTransfer)
+        assertEquals(-10_000L, archive.myNetTransfer)
     }
 
     @Test

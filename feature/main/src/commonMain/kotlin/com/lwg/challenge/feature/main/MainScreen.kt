@@ -37,6 +37,8 @@ import com.lwg.challenge.feature.friends.list.FriendsRoute
 import com.lwg.challenge.feature.friends.record.FriendRecordRoute
 import com.lwg.challenge.feature.friends.search.FriendsSearchRoute
 import com.lwg.challenge.feature.home.HomeRoute
+import com.lwg.challenge.feature.ledger.friend.FriendLedgerRoute
+import com.lwg.challenge.feature.ledger.list.LedgerRoute
 import com.lwg.challenge.feature.login.LoginRoute
 import com.lwg.challenge.feature.main.component.BottomNavItem
 import com.lwg.challenge.feature.main.component.ChallengeBottomBar
@@ -221,6 +223,10 @@ private fun MainScreen(
                 entry<Route.Ranking>(clazzContentKey = { it.uniqueContentKey() }) { RankingRoute() }
                 entry<Route.MyPage.Main>(clazzContentKey = { it.uniqueContentKey() }) { MyPageRoute() }
                 entry<Route.MyPage.Archive>(clazzContentKey = { it.uniqueContentKey() }) { ArchiveRoute() }
+                entry<Route.Ledger.List>(clazzContentKey = { it.uniqueContentKey() }) { LedgerRoute() }
+                entry<Route.Ledger.Friend>(clazzContentKey = { it.uniqueContentKey() }) { route ->
+                    FriendLedgerRoute(friendId = route.friendId)
+                }
                 entry<Route.Challenge.Detail>(clazzContentKey = { it.uniqueContentKey() }) { route ->
                     ChallengeDetailRoute(challengeId = route.challengeId)
                 }

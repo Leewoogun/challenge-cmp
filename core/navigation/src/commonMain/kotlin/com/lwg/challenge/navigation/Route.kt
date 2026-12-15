@@ -8,7 +8,7 @@ import kotlinx.serialization.modules.subclass
 
 /**
  * 화면 route 정의. feature 모듈 구조를 미러링한다 —
- * 단일 모듈 feature 는 평탄한 data object, 하위 모듈로 나뉜 feature(friends, challenge, mypage)만
+ * 단일 모듈 feature 는 평탄한 data object, 하위 모듈로 나뉜 feature(friends, challenge, mypage, ledger)만
  * 중첩 sealed interface 로 둔다.
  */
 sealed interface Route : NavKey {
@@ -35,6 +35,18 @@ sealed interface Route : NavKey {
         /** 계약서 보관함 — 종료된 챌린지 목록. 마이페이지 메뉴에서 push 로 들어가는 하위 화면이다. */
         @Serializable
         data object Archive : MyPage
+    }
+
+    @Serializable
+    sealed interface Ledger : Route {
+
+        /** 친구별 포인트 장부 목록. */
+        @Serializable
+        data object List : Ledger
+
+        /** 이 친구와의 장부·정산. 장부 목록 행에서 진입. */
+        @Serializable
+        data class Friend(val friendId: Long) : Ledger
     }
 
     /** 알림 목록. home-feed 헤더 Bell 에서 push 로 들어가는 하위 화면이다. */
@@ -96,6 +108,8 @@ val routeSerializersModule = SerializersModule {
         subclass(Route.Ranking::class)
         subclass(Route.MyPage.Main::class)
         subclass(Route.MyPage.Archive::class)
+        subclass(Route.Ledger.List::class)
+        subclass(Route.Ledger.Friend::class)
         subclass(Route.Notifications::class)
         subclass(Route.Friends.List::class)
         subclass(Route.Friends.Search::class)

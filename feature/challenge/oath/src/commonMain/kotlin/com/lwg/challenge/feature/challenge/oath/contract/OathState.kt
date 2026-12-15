@@ -9,6 +9,7 @@ import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.ui.components.contractText
 import com.lwg.challenge.ui.components.formatPoint
+import com.lwg.challenge.ui.components.formatPointBalance
 import com.lwg.challenge.utils.datetime.toRelativeKoreanString
 import kotlinx.datetime.LocalDateTime
 
@@ -97,7 +98,7 @@ sealed interface OathUiState {
             get() {
                 if (pointBetAmount == null) return null
                 val points = myPoints ?: return null
-                return "내 포인트 ${formatPoint(points)}"
+                return "내 포인트 ${formatPointBalance(points)}"
             }
 
         /** 차감 경고는 잔액과 무관하게 서명 직전에 알아야 해서 잔액 조회에 실패해도 남긴다. */
@@ -106,7 +107,7 @@ sealed interface OathUiState {
 
         val requiredPointsText: String get() = pointBetAmount?.let(::formatPoint).orEmpty()
 
-        val myPointsText: String get() = myPoints?.let(::formatPoint).orEmpty()
+        val myPointsText: String get() = myPoints?.let(::formatPointBalance).orEmpty()
 
         val myMissionCount: Int get() = myMission.trim().length
 

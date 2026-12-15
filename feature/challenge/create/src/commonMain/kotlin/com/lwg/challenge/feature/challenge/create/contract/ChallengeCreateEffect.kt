@@ -44,7 +44,24 @@ sealed interface ChallengeCreateModalEffect {
 
         fun canBet(friend: Friend): Boolean = friend.userId !in ineligibleFriendIds
     }
+
+    /**
+     * 그룹 포인트 판에 서로 친구가 아닌 초대자가 있을 때 시트. 금액을 낮춰도 풀리지 않아 [BetIneligible] 보다 먼저 띄운다.
+     *
+     * @property pairs 서로 친구가 아닌 쌍, 초대 순
+     */
+    @Immutable
+    data class NonFriendPairs(
+        val pairs: List<FriendPair>,
+    ) : ChallengeCreateModalEffect
 }
+
+/** 서로 친구가 아닌 초대자 한 쌍. [first] 가 먼저 초대된 쪽이다. */
+@Immutable
+data class FriendPair(
+    val first: Friend,
+    val second: Friend,
+)
 
 @Stable
 sealed interface ChallengeCreateUiEffect {

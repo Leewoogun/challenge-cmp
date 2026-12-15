@@ -9,6 +9,7 @@ import com.lwg.challenge.domain.model.friend.FriendPastChallenge
 import com.lwg.challenge.domain.model.friend.FriendRecord
 import com.lwg.challenge.domain.model.friend.FriendScore
 import com.lwg.challenge.domain.model.friend.UserBrief
+import com.lwg.challenge.domain.model.ledger.LedgerItem
 import com.lwg.challenge.feature.friends.record.contract.FriendRecordUiState
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -81,14 +82,17 @@ internal fun friendPastPreviewItem(
     myResult: ChallengeOutcome,
     challengeDate: LocalDate = LocalDate(2026, 11, 12),
     participantCount: Int = 2,
+    bet: Bet = Bet.Text("커피 사기 ☕"),
+    myNetTransfer: Long? = null,
 ): FriendPastChallenge = FriendPastChallenge(
     challengeId = challengeId,
     challengeDate = challengeDate,
     myMission = "운동 1시간",
     friendMission = "책 30페이지",
-    bet = Bet.Text("커피 사기 ☕"),
+    bet = bet,
     myResult = myResult,
     participantCount = participantCount,
+    myNetTransfer = myNetTransfer,
 )
 
 /** 3명 판(나·민수 인증, 현우 미인증) — 그룹 결과는 승이지만 민수와의 쌍 결과는 무다. */
@@ -98,6 +102,8 @@ internal val PreviewGroupPastChallenge: FriendPastChallenge =
 /** 결과 4값이 다 나오고 맨 앞은 3명 판이다. 서버 순서(id DESC)라 날짜가 거꾸로 놓인 행도 있다. */
 internal val PreviewPastChallenges: List<FriendPastChallenge> = listOf(
     PreviewGroupPastChallenge,
+    friendPastPreviewItem(21L, ChallengeOutcome.WIN, LocalDate(2026, 11, 13), bet = Bet.Point(10_000), myNetTransfer = 10_000),
+    friendPastPreviewItem(20L, ChallengeOutcome.LOSE, LocalDate(2026, 11, 13), bet = Bet.Point(10_000), myNetTransfer = -10_000),
     friendPastPreviewItem(19L, ChallengeOutcome.WIN, LocalDate(2026, 11, 12)),
     friendPastPreviewItem(17L, ChallengeOutcome.BOTH_LOSE, LocalDate(2026, 11, 14)),
     friendPastPreviewItem(15L, ChallengeOutcome.LOSE, LocalDate(2026, 11, 2)),
@@ -110,9 +116,21 @@ internal fun friendRecordPreviewData(
     ongoing: List<FriendOngoingChallenge> = listOf(PreviewReceivedChallenge, PreviewInProgressChallenge, PreviewSentChallenge),
     pastChallenges: List<FriendPastChallenge> = PreviewPastChallenges,
     isPageEnd: Boolean = true,
+    ledger: LedgerItem? = PreviewLedgerItem,
 ): FriendRecordUiState.Data = FriendRecordUiState.Data(
     record = FriendRecord(friend = PreviewFriend, score = score, ongoing = ongoing),
     pastChallenges = pastChallenges,
     isPageEnd = isPageEnd,
     now = PreviewFriendRecordNow,
+    ledger = ledger,
+)
+
+/** 민수가 25,000원을 보냈다고 알린 받을 돈 30,000원. */
+internal val PreviewLedgerItem: LedgerItem = LedgerItem(
+    friend = PreviewFriend,
+    balance = 30_000,
+    sentAmount = 25_000,
+    sentAt = LocalDateTime(2026, 11, 16, 20, 0),
+    confirmAmount = 25_000,
+    remainingAfterConfirm = 5_000,
 )

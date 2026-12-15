@@ -1,6 +1,7 @@
 package com.lwg.challenge.remote.model.challenge
 
 import com.lwg.challenge.remote.model.BaseResponse
+import com.lwg.challenge.remote.model.friend.FriendRecordFriendDto
 import com.lwg.challenge.remote.model.serializer.WireLocalDateSerializer
 import com.lwg.challenge.remote.model.serializer.WireLocalDateTimeSerializer
 import com.lwg.challenge.remote.model.verification.VerificationResultDto
@@ -42,6 +43,15 @@ data class ChallengeDetailData(
     val participants: List<ParticipantDto>,
     /** soul-oath 도입 이전에 만들어진 챌린지는 계약서가 없다. */
     val contract: ContractDto? = null,
+    /** 포인트 판 종료 후에만 찬다. 키가 없는 옛 응답도 빈 목록으로 읽는다. */
+    val myTransfers: List<PointTransferDto> = emptyList(),
+)
+
+@Serializable
+data class PointTransferDto(
+    val user: FriendRecordFriendDto = FriendRecordFriendDto(),
+    /** 내 관점 ±. */
+    val amount: Long = 0L,
 )
 
 @Serializable
