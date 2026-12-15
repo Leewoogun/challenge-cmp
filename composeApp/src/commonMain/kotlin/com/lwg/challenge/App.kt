@@ -11,8 +11,11 @@ import com.lwg.challenge.feature.challenge.detail.di.ChallengeDetailModule
 import com.lwg.challenge.feature.challenge.oath.di.OathModule
 import com.lwg.challenge.feature.challenge.verify.di.VerifyModule
 import com.lwg.challenge.feature.friends.list.di.FriendsModule
+import com.lwg.challenge.feature.friends.record.di.FriendRecordModule
 import com.lwg.challenge.feature.friends.search.di.FriendsSearchModule
 import com.lwg.challenge.feature.home.di.HomeModule
+import com.lwg.challenge.feature.ledger.friend.di.FriendLedgerModule
+import com.lwg.challenge.feature.ledger.list.di.LedgerModule
 import com.lwg.challenge.feature.login.di.LoginModule
 import com.lwg.challenge.feature.login.di.platformLoginModule
 import com.lwg.challenge.feature.main.di.MainModule
@@ -46,9 +49,12 @@ internal fun challengeAppDeclaration(
         SplashModule().module,
         FriendsModule().module,
         FriendsSearchModule().module,
+        FriendRecordModule().module,
         RankingModule().module,
         MyPageModule().module,
         ArchiveModule().module,
+        LedgerModule().module,
+        FriendLedgerModule().module,
         NotificationModule().module,
         ChallengeCreateModule().module,
         OathModule().module,
@@ -67,7 +73,7 @@ internal fun challengeAppDeclaration(
  */
 @Composable
 internal fun ChallengeApp(content: @Composable () -> Unit) {
-    // 챌린지 인증 사진은 우리 서버의 JWT 보호 경로(GET /api/v1/challenges/{id}/photos/{party}) 라
+    // 챌린지 인증 사진은 우리 서버의 JWT 보호 경로(GET /api/v1/challenges/{id}/photos/{userId}) 라
     // Bearer 가 필요하고, 이 클라이언트의 Auth(bearer) 가 401 이면 토큰을 갱신해 재시도까지 해 준다.
     // 이미지 전용 클라이언트를 새로 만들면 그 갱신 경로를 잃는다.
     // (사진이 서명 URL 이던 예전 계약에선 인증 헤더를 붙이면 안 돼서 전용 클라이언트가 있었지만,

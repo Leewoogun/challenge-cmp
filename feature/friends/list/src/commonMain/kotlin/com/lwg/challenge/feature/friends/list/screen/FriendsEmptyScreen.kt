@@ -6,15 +6,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.ui.components.EmptyStateAction
 import com.lwg.challenge.ui.components.EmptyStateCard
-import org.jetbrains.compose.ui.tooling.preview.Preview
 
-/** 친구 탭 빈 상태 화면 — [EmptyStateCard] 단일 CTA 만 노출한다. */
 @Composable
 internal fun FriendsEmptyScreen(
     onClickAddFriend: () -> Unit,
@@ -23,24 +25,23 @@ internal fun FriendsEmptyScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp, vertical = 24.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         EmptyStateCard(
             title = "아직 친구가 없어요",
-            subtitle = "친구를 추가하고 함께 챌린지를 시작해보세요",
-            ctaLabel = "친구 추가하기",
+            subtitle = "친구를 추가하고 함께 챌린지를 시작해 보세요",
             icon = Icons.Filled.Group,
-            onClickCta = onClickAddFriend,
-            onClickInvite = onClickInvite,
+            primaryAction = EmptyStateAction("친구 추가하기", Icons.Filled.PersonAdd, onClickAddFriend),
+            secondaryAction = EmptyStateAction("카카오톡으로 초대하기", Icons.AutoMirrored.Filled.Send, onClickInvite),
         )
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun FriendsEmptyScreenPreview() {
     ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background)) {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             FriendsEmptyScreen(
                 onClickAddFriend = {},
                 onClickInvite = {},

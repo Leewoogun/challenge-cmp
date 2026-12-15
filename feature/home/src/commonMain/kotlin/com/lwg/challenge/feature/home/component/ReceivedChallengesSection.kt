@@ -13,13 +13,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.Bet
+import com.lwg.challenge.domain.model.challenge.ChallengeMember
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
 import com.lwg.challenge.domain.model.UserRecord
 import com.lwg.challenge.feature.home.contract.HomeUiState
+import com.lwg.challenge.ui.components.card.component.MemberAvatar
 import kotlinx.datetime.LocalDateTime
-import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /**
  * 받은 도전장 섹션.
@@ -29,6 +33,9 @@ internal fun LazyListScope.receivedChallengesSection(
     deadlineTextOf: (ReceivedChallenge) -> String,
     isUrgent: (ReceivedChallenge) -> Boolean,
     isActionable: (ReceivedChallenge) -> Boolean,
+    participantCountLabelOf: (ReceivedChallenge) -> String?,
+    avatarsOf: (ReceivedChallenge) -> List<MemberAvatar>,
+    responseSummaryOf: (ReceivedChallenge) -> String?,
     onAccept: (ReceivedChallenge) -> Unit,
     onReject: (ReceivedChallenge) -> Unit,
 ) {
@@ -46,6 +53,9 @@ internal fun LazyListScope.receivedChallengesSection(
             onAccept = { onAccept(challenge) },
             onReject = { onReject(challenge) },
             actionsEnabled = isActionable(challenge),
+            participantCountLabel = participantCountLabelOf(challenge),
+            memberAvatars = avatarsOf(challenge),
+            responseSummary = responseSummaryOf(challenge),
         )
     }
 }
@@ -59,23 +69,23 @@ internal fun ReceivedChallengesHeader(
         Text(
             text = "받은 도전장 ",
             style = ChallengeTheme.typography.bold14,
-            color = ChallengeTheme.colorScheme.onBackground,
+            color = ChallengeTheme.colorScheme.text.primary,
         )
         Text(
             text = "${count}건",
             style = ChallengeTheme.typography.bold14,
-            color = ChallengeTheme.colorScheme.primary,
+            color = ChallengeTheme.colorScheme.text.point,
         )
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun ReceivedChallengesHeaderPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(20.dp),
         ) {
             ReceivedChallengesHeader(count = 2)
@@ -83,12 +93,12 @@ private fun ReceivedChallengesHeaderPreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun ReceivedChallengesSectionPreview() {
     ChallengeTheme {
         LazyColumn(
-            modifier = Modifier.background(ChallengeTheme.colorScheme.background),
+            modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen),
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -98,6 +108,9 @@ private fun ReceivedChallengesSectionPreview() {
                 deadlineTextOf = state::deadlineTextOf,
                 isUrgent = state::isUrgent,
                 isActionable = state::isActionable,
+                participantCountLabelOf = state::participantCountLabelOf,
+                avatarsOf = state::avatarsOf,
+                responseSummaryOf = state::responseSummaryOf,
                 onAccept = {},
                 onReject = {},
             )
@@ -116,9 +129,14 @@ private fun previewState(): HomeUiState.Data {
                 profileImageUrl = null,
                 mission = "아침 6시 기상하기",
             ),
-            penalty = "치킨 사기 🍗",
+            bet = Bet.Text("치킨 사기 🍗"),
             deadline = LocalDateTime.parse("2026-06-27T14:00:00"),
             createdAt = LocalDateTime.parse("2026-06-27T08:00:00"),
+            participantCount = 4,
+            members = listOf(
+                ChallengeMember(42L, "민수", null, isChallenger = false, response = ParticipantResponse.SIGNED),
+                ChallengeMember(43L, "지연", null, isChallenger = false, response = ParticipantResponse.WAITING),
+            ),
         ),
         ReceivedChallenge(
             challengeId = 502L,
@@ -128,9 +146,11 @@ private fun previewState(): HomeUiState.Data {
                 profileImageUrl = null,
                 mission = "10000보 걷기",
             ),
-            penalty = "커피 사기 ☕",
+            bet = Bet.Text("커피 사기 ☕"),
             deadline = LocalDateTime.parse("2026-06-27T09:42:00"),
             createdAt = LocalDateTime.parse("2026-06-27T07:00:00"),
+            participantCount = 2,
+            members = emptyList(),
         ),
     )
     return HomeUiState.Data(

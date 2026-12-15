@@ -1,54 +1,59 @@
 package com.lwg.challenge.feature.challenge.create.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SportsKabaddi
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.lwg.challenge.designsystem.components.ChallengeScaffold
+import com.lwg.challenge.designsystem.components.ChallengeToolTip
 import com.lwg.challenge.designsystem.components.VerticalSpacer
-import com.lwg.challenge.ui.components.LabeledInputField
-import com.lwg.challenge.ui.components.LoadingIconButton
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
+import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
-import com.lwg.challenge.domain.model.challenge.DeadlineType
 import com.lwg.challenge.feature.challenge.create.component.StepHeader
-import com.lwg.challenge.feature.challenge.create.component.DeadlineSelector
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
-import org.jetbrains.compose.ui.tooling.preview.Preview
+import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
+import com.lwg.challenge.ui.components.LabeledInputField
 
 @Composable
 internal fun MissionInputScreen(
     uiState: ChallengeCreateUiState.MissionInput,
     onMyMissionChange: (String) -> Unit,
-    onPenaltyChange: (String) -> Unit,
-    onDeadlineChange: (DeadlineType) -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .padding(top = 16.dp, bottom = 20.dp),
-    ) {
-        StepHeader(
-            title = "미션을 입력해 ✍️",
-            subtitle = "오늘 반드시 해낼 것을 적어",
-        )
+    val focusRequester = remember { FocusRequester() }
 
-        VerticalSpacer(24.dp)
+    // 입력 하나뿐인 화면이라 들어오자마자 키보드를 올린다
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 20.dp),
+        ) {
+            StepHeader(
+                title = "무엇을 해낼까요? ✍️",
+                subtitle = null,
+            )
+
+            VerticalSpacer(24.dp)
+
             LabeledInputField(
                 label = "나의 미션",
                 value = uiState.myMission,
@@ -56,30 +61,23 @@ internal fun MissionInputScreen(
                 placeholder = "예) 오늘 운동 1시간 하기",
                 counterText = uiState.myMissionCounterText,
                 counterAtMax = uiState.isMyMissionAtMax,
-                imeAction = ImeAction.Next,
-            )
-
-            LabeledInputField(
-                label = "내기 (진 사람이 해야 할 것)",
-                value = uiState.penalty,
-                onValueChange = onPenaltyChange,
-                placeholder = "예) 커피 사기",
-                counterText = uiState.penaltyCounterText,
-                counterAtMax = uiState.isPenaltyAtMax,
                 imeAction = ImeAction.Done,
+                keyboardActions = KeyboardActions(onDone = { if (uiState.canProceed) onNext() }),
+                focusRequester = focusRequester,
+                labelEndContent = {
+                    ChallengeToolTip(
+                        title = "사진으로 인증할 수 있는 미션을 적어 주세요",
+                        text = "금연·금주처럼 안 하는 것을 지키는 미션은 사진으로 증명할 수 없어요",
+                    )
+                },
             )
+        }
 
-            DeadlineSelector(
-                value = uiState.deadlineType,
-                onValueChange = onDeadlineChange,
-                todayHintText = uiState.todayDeadlineHint,
-                tomorrowHintText = uiState.tomorrowDeadlineHint,
-            )
-
+        ChallengeBottomCtaBar {
             LoadingIconButton(
                 text = "다음",
-                icon = Icons.Filled.SportsKabaddi,
-                enabled = uiState.canProceedToOath,
+                icon = Icons.AutoMirrored.Filled.ArrowForward,
+                enabled = uiState.canProceed,
                 loading = false,
                 onClick = onNext,
             )
@@ -87,50 +85,30 @@ internal fun MissionInputScreen(
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun MissionInputScreenEmptyPreview() {
     ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background)) {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             MissionInputScreen(
-                uiState = previewState(),
+                uiState = ChallengeCreateUiState.MissionInput(myMission = ""),
                 onMyMissionChange = {},
-                onPenaltyChange = {},
-                onDeadlineChange = {},
                 onNext = {},
             )
         }
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun MissionInputScreenFilledPreview() {
     ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background)) {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             MissionInputScreen(
-                uiState = previewState(
-                    myMission = "오늘 운동 1시간 하기",
-                    penalty = "커피 사기",
-                    deadlineType = DeadlineType.TOMORROW,
-                ),
+                uiState = ChallengeCreateUiState.MissionInput(myMission = "오늘 운동 1시간 하기"),
                 onMyMissionChange = {},
-                onPenaltyChange = {},
-                onDeadlineChange = {},
                 onNext = {},
             )
         }
     }
 }
-
-private fun previewState(
-    myMission: String = "",
-    penalty: String = "",
-    deadlineType: DeadlineType = DeadlineType.TODAY,
-) = ChallengeCreateUiState.MissionInput(
-    myMission = myMission,
-    penalty = penalty,
-    deadlineType = deadlineType,
-    todayDeadlineHint = "7/28 24:00",
-    tomorrowDeadlineHint = "7/29 24:00",
-)

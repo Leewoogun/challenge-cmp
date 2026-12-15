@@ -2,6 +2,7 @@ package com.lwg.challenge.remote.api
 
 import com.lwg.challenge.remote.model.challenge.AcceptChallengeBody
 import com.lwg.challenge.remote.model.challenge.AcceptChallengeResponse
+import com.lwg.challenge.remote.model.challenge.BetEligibilityResponse
 import com.lwg.challenge.remote.model.challenge.CancelChallengeResponse
 import com.lwg.challenge.remote.model.challenge.ChallengeCreateBody
 import com.lwg.challenge.remote.model.challenge.ChallengeCreateResponse
@@ -10,6 +11,8 @@ import com.lwg.challenge.remote.model.challenge.ChallengeHistoryResponse
 import com.lwg.challenge.remote.model.challenge.ForfeitChallengeResponse
 import com.lwg.challenge.remote.model.challenge.ReceivedChallengesResponse
 import com.lwg.challenge.remote.model.challenge.RejectChallengeResponse
+import com.lwg.challenge.remote.model.challenge.StartChallengeResponse
+import com.lwg.challenge.remote.model.challenge.WaitingChallengesResponse
 import com.lwg.challenge.remote.network.util.ApiResult
 import de.jensklingenberg.ktorfit.http.Body
 import de.jensklingenberg.ktorfit.http.DELETE
@@ -19,7 +22,7 @@ import de.jensklingenberg.ktorfit.http.Path
 import de.jensklingenberg.ktorfit.http.Query
 
 /**
- * 챌린지 신청 / 응답 API (신청 / 받은 도전장 / 수락 / 거절 / 취소).
+ * 챌린지 신청 / 응답 API (신청 / 받은 도전장 / 시작 대기 / 수락 / 거절 / 지금 시작 / 취소).
  *
  * 진행 중 챌린지 조회는 [ActiveChallengeApi] 담당.
  */
@@ -31,7 +34,18 @@ interface ChallengeApi {
         @Body body: ChallengeCreateBody,
     ): ApiResult<ChallengeCreateResponse>
 
-    /** GET /api/v1/challenges/{id} — 챌린지 상세 + 계약서 + 양측 서명. */
+    /**
+     * GET /api/v1/challenges/bet-eligibility — 초대할 친구들이 [betPoint] 를 걸 수 있는지.
+     *
+     * @param userIds 쉼표 구분 (`12,15`). `encoded` 를 빼면 쉼표가 `%2C` 로 나간다.
+     */
+    @GET("api/v1/challenges/bet-eligibility")
+    suspend fun getBetEligibility(
+        @Query("betPoint") betPoint: Long,
+        @Query("userIds", encoded = true) userIds: String,
+    ): ApiResult<BetEligibilityResponse>
+
+    /** GET /api/v1/challenges/{id} — 챌린지 상세 + 계약서 + 참가자별 서명·인증. */
     @GET("api/v1/challenges/{id}")
     suspend fun getChallengeDetail(
         @Path("id") challengeId: Long,
@@ -52,21 +66,31 @@ interface ChallengeApi {
     @GET("api/v1/challenges/received")
     suspend fun getReceivedChallenges(): ApiResult<ReceivedChallengesResponse>
 
-    /** POST /api/v1/challenges/{id}/accept — 받은 도전장 수락 + 내 미션 입력 → IN_PROGRESS. */
+    /** GET /api/v1/challenges/waiting — 내가 서명한 시작 대기 목록 (PENDING, 마감 전). `id DESC`, 페이지네이션 없음. */
+    @GET("api/v1/challenges/waiting")
+    suspend fun getWaitingChallenges(): ApiResult<WaitingChallengesResponse>
+
+    /** POST /api/v1/challenges/{id}/accept — 받은 도전장 수락 + 내 미션 입력. 마지막 응답이면 IN_PROGRESS. */
     @POST("api/v1/challenges/{id}/accept")
     suspend fun acceptChallenge(
         @Path("id") challengeId: Long,
         @Body body: AcceptChallengeBody,
     ): ApiResult<AcceptChallengeResponse>
 
-    /** POST /api/v1/challenges/{id}/reject — 받은 도전장 거절 → REJECTED. row 보존. */
+    /** POST /api/v1/challenges/{id}/reject — 받은 도전장 거절. 결과 상태는 거절 규칙·남은 응답에 따라 서버가 정한다. */
     @POST("api/v1/challenges/{id}/reject")
     suspend fun rejectChallenge(
         @Path("id") challengeId: Long,
     ): ApiResult<RejectChallengeResponse>
 
+    /** POST /api/v1/challenges/{id}/start — 지금 시작. 대기 중인 사람을 빼고 서명자끼리 IN_PROGRESS. 본문 없음. */
+    @POST("api/v1/challenges/{id}/start")
+    suspend fun startChallenge(
+        @Path("id") challengeId: Long,
+    ): ApiResult<StartChallengeResponse>
+
     /**
-     * POST /api/v1/challenges/{id}/forfeit — 기권. 즉시 COMPLETED 확정, 상대 승. 본문 없음.
+     * POST /api/v1/challenges/{id}/forfeit — 기권. 남은 사람이 1명이면 즉시 COMPLETED, 2명 이상이면 진행 계속. 본문 없음.
      *
      * 기권자는 JWT 주체다 — `userId` 를 body/query 로 받지 않는다. 받으면 남의 챌린지를 기권시킬
      * 문을 여는 것이다.

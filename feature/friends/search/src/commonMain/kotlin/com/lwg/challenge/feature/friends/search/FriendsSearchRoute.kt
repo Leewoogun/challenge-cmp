@@ -11,6 +11,7 @@ import com.lwg.challenge.feature.friends.search.component.FriendsSearchTopBar
 import com.lwg.challenge.feature.friends.search.contract.FriendsSearchUiEffect
 import com.lwg.challenge.feature.friends.search.contract.FriendsSearchUiState
 import com.lwg.challenge.feature.friends.search.screen.FriendsSearchEmptyScreen
+import com.lwg.challenge.feature.friends.search.screen.FriendsSearchErrorScreen
 import com.lwg.challenge.feature.friends.search.screen.FriendsSearchIdleScreen
 import com.lwg.challenge.feature.friends.search.screen.FriendsSearchLoadingScreen
 import com.lwg.challenge.feature.friends.search.screen.FriendsSearchScreen
@@ -42,6 +43,7 @@ fun FriendsSearchRoute(
         onBack = { navigator.popBackStack() },
         onClickAction = viewModel::clickAction,
         onClickCancel = viewModel::cancelRequest,
+        onRetryClick = viewModel::retrySearch,
     )
 }
 
@@ -53,9 +55,10 @@ private fun FriendsSearchContent(
     onBack: () -> Unit,
     onClickAction: (UserSearchResult) -> Unit,
     onClickCancel: (UserSearchResult) -> Unit,
+    onRetryClick: () -> Unit,
 ) {
     ChallengeScaffold(
-        statusBarColor = ChallengeTheme.colorScheme.surface,
+        statusBarColor = ChallengeTheme.colorScheme.background.card,
         topBar = {
             FriendsSearchTopBar(
                 query = query,
@@ -70,6 +73,8 @@ private fun FriendsSearchContent(
             FriendsSearchUiState.Searching -> FriendsSearchLoadingScreen()
 
             FriendsSearchUiState.Empty -> FriendsSearchEmptyScreen()
+
+            FriendsSearchUiState.Error -> FriendsSearchErrorScreen(onRetryClick = onRetryClick)
 
             is FriendsSearchUiState.Result -> FriendsSearchScreen(
                 uiState = uiState,

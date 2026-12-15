@@ -9,46 +9,62 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
-import org.jetbrains.compose.ui.tooling.preview.Preview
 
-/** 위저드 각 단계 상단의 제목 + 서브 문구. design.md §1.2 / §1.3. */
+/** 위저드 각 단계 상단의 질문 하나 + 답하는 법 한 줄. [subtitle] 이 null 이면 제목만 그린다. */
 @Composable
 internal fun StepHeader(
     title: String,
-    subtitle: String,
+    subtitle: String?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
         Text(
             text = title,
             style = ChallengeTheme.typography.bold20,
-            color = ChallengeTheme.colorScheme.onBackground,
+            color = ChallengeTheme.colorScheme.text.primary,
         )
 
-        VerticalSpacer(4.dp)
+        if (subtitle != null) {
+            VerticalSpacer(4.dp)
 
-        Text(
-            text = subtitle,
-            style = ChallengeTheme.typography.medium14,
-            color = ChallengeTheme.colorScheme.onSurfaceVariant,
-        )
+            Text(
+                text = subtitle,
+                style = ChallengeTheme.typography.medium14,
+                color = ChallengeTheme.colorScheme.text.secondary,
+            )
+        }
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun StepHeaderPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(24.dp),
         ) {
             StepHeader(
-                title = "누구에게 걸래? 🔥",
-                subtitle = "대결 상대를 선택하세요",
+                title = "누구에게 걸까요? 🔥",
+                subtitle = "최대 4명까지 골라요",
             )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun StepHeaderNoSubtitlePreview() {
+    ChallengeTheme {
+        Box(
+            modifier = Modifier
+                .background(ChallengeTheme.colorScheme.background.screen)
+                .padding(24.dp),
+        ) {
+            StepHeader(title = "진 사람은 뭘 할까요? 😈", subtitle = null)
         }
     }
 }

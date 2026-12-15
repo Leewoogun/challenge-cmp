@@ -1,22 +1,15 @@
 package com.lwg.challenge.remote.datasource
 
 import com.lwg.challenge.data.datasource.remote.VerificationRemoteDataSource
-import com.lwg.challenge.domain.model.verification.ChallengeVerifications
 import com.lwg.challenge.domain.model.verification.VerificationSubmitOutcome
 import com.lwg.challenge.remote.api.VerificationApi
-import com.lwg.challenge.remote.mapper.toChallengeVerifications
 import com.lwg.challenge.remote.mapper.toSubmitResult
 import com.lwg.challenge.remote.network.util.ApiResult
-import com.lwg.challenge.remote.network.util.suspendOnFailureWithErrorHandling
-import com.lwg.challenge.remote.network.util.suspendOnSuccess
-import com.lwg.challenge.utils.Constants
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import org.koin.core.annotation.Single
 
 @Single(binds = [VerificationRemoteDataSource::class])
@@ -56,14 +49,5 @@ class VerificationRemoteDataSourceImpl(
             is ApiResult.Failure.HttpError -> VerificationSubmitOutcome.Unreachable(result.message)
             is ApiResult.Failure.UnknownApiError -> VerificationSubmitOutcome.Unreachable("요청을 처리하지 못했어요")
         }
-    }
-
-    override fun getVerifications(
-        challengeId: Long,
-        onError: (String) -> Unit,
-    ): Flow<ChallengeVerifications> = flow {
-        verificationApi.getVerifications(challengeId)
-            .suspendOnSuccess { this@flow.emit(response.toChallengeVerifications(Constants.BASE_URL)) }
-            .suspendOnFailureWithErrorHandling(onError)
     }
 }

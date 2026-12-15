@@ -1,10 +1,12 @@
 package com.lwg.challenge.data.repository
 
 import com.lwg.challenge.data.datasource.remote.ChallengeRemoteDataSource
+import com.lwg.challenge.domain.model.challenge.BetEligibility
 import com.lwg.challenge.domain.model.challenge.ChallengeArchive
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.challenge.ChallengeDetail
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
+import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.repository.ChallengeRepository
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +22,10 @@ class ChallengeRepositoryImpl(
         onError: (String) -> Unit,
     ): Flow<List<ReceivedChallenge>> = challengeRemoteDataSource.getReceivedChallenges(onError)
 
+    override fun getWaitingChallenges(
+        onError: (String) -> Unit,
+    ): Flow<List<WaitingChallenge>> = challengeRemoteDataSource.getWaitingChallenges(onError)
+
     override fun getChallengeArchive(
         month: YearMonth,
         onError: (String) -> Unit,
@@ -32,6 +38,12 @@ class ChallengeRepositoryImpl(
     ) {
         challengeRemoteDataSource.createChallenge(input, onSuccess, onError)
     }
+
+    override fun getBetEligibility(
+        betPoint: Long,
+        userIds: List<Long>,
+        onError: (String) -> Unit,
+    ): Flow<BetEligibility> = challengeRemoteDataSource.getBetEligibility(betPoint, userIds, onError)
 
     override fun getChallengeDetail(
         challengeId: Long,
@@ -54,6 +66,14 @@ class ChallengeRepositoryImpl(
         onError: (String) -> Unit,
     ) {
         challengeRemoteDataSource.rejectChallenge(challengeId, onSuccess, onError)
+    }
+
+    override suspend fun startChallenge(
+        challengeId: Long,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        challengeRemoteDataSource.startChallenge(challengeId, onSuccess, onError)
     }
 
     override suspend fun forfeitChallenge(

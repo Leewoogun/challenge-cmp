@@ -22,14 +22,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
-import org.jetbrains.compose.ui.tooling.preview.Preview
 
 object SelectedButtonDefaults {
     val MinHeight = 60.dp
@@ -43,6 +44,8 @@ object SelectedButtonDefaults {
     const val SelectedContainerAlpha = 0.10f
     const val SelectedSupportingAlpha = 0.80f
     const val UnselectedSupportingAlpha = 0.70f
+    const val DisabledContainerAlpha = 0.6f
+    const val DisabledContentAlpha = 0.4f
 }
 
 /**
@@ -60,31 +63,33 @@ fun SelectedButton(
     role: Role = Role.RadioButton,
     contentPadding: PaddingValues = SelectedButtonDefaults.ContentPadding,
 ) {
-    val primary = ChallengeTheme.colorScheme.primary
-    val contentColor = if (selected) primary else ChallengeTheme.colorScheme.onSurfaceVariant
+    val primary = ChallengeTheme.colorScheme.point
+    val contentAlpha = if (enabled) 1f else SelectedButtonDefaults.DisabledContentAlpha
+    val containerAlpha = if (enabled) 1f else SelectedButtonDefaults.DisabledContainerAlpha
+    val contentColor = (if (selected) primary else ChallengeTheme.colorScheme.text.secondary)
+        .timesAlpha(contentAlpha)
     val supportingColor = if (selected) {
         primary.copy(alpha = SelectedButtonDefaults.SelectedSupportingAlpha)
     } else {
-        ChallengeTheme.colorScheme.onSurfaceVariant.copy(
+        ChallengeTheme.colorScheme.text.secondary.copy(
             alpha = SelectedButtonDefaults.UnselectedSupportingAlpha,
         )
-    }
+    }.timesAlpha(contentAlpha)
+    val containerColor = if (selected) {
+        primary.copy(alpha = SelectedButtonDefaults.SelectedContainerAlpha)
+    } else {
+        ChallengeTheme.colorScheme.background.field
+    }.timesAlpha(containerAlpha)
 
     Box(
         modifier = modifier
             .heightIn(min = SelectedButtonDefaults.MinHeight)
             .clip(SelectedButtonDefaults.Shape)
-            .background(
-                if (selected) {
-                    primary.copy(alpha = SelectedButtonDefaults.SelectedContainerAlpha)
-                } else {
-                    ChallengeTheme.colorScheme.secondary
-                },
-            )
+            .background(containerColor)
             .then(
                 if (selected) {
                     Modifier.border(
-                        border = BorderStroke(1.dp, primary),
+                        border = BorderStroke(1.dp, primary.timesAlpha(contentAlpha)),
                         shape = SelectedButtonDefaults.Shape,
                     )
                 } else {
@@ -134,13 +139,15 @@ fun SelectedButton(
     }
 }
 
-@Preview
+private fun Color.timesAlpha(factor: Float): Color = copy(alpha = alpha * factor)
+
+@ThemePreviews
 @Composable
 private fun SelectedButtonSelectedPreview() {
     ChallengeTheme {
         Row(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(24.dp)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -165,13 +172,13 @@ private fun SelectedButtonSelectedPreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun SelectedButtonTextOnlyPreview() {
     ChallengeTheme {
         Row(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(24.dp)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,13 +199,13 @@ private fun SelectedButtonTextOnlyPreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun SelectedButtonDisabledPreview() {
     ChallengeTheme {
         Row(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(24.dp)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -208,6 +215,15 @@ private fun SelectedButtonDisabledPreview() {
                 supportingText = "7/28 24:00",
                 leadingIcon = Icons.Filled.Schedule,
                 selected = true,
+                enabled = false,
+                onClick = {},
+                modifier = Modifier.weight(1f),
+            )
+            SelectedButton(
+                text = "내일",
+                supportingText = "7/29 24:00",
+                leadingIcon = Icons.Filled.Schedule,
+                selected = false,
                 enabled = false,
                 onClick = {},
                 modifier = Modifier.weight(1f),

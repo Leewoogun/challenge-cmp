@@ -1,23 +1,27 @@
 package com.lwg.challenge.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.ChallengeInputField
+import com.lwg.challenge.designsystem.components.ChallengeToolTip
 import com.lwg.challenge.designsystem.components.InputFieldType
 import com.lwg.challenge.designsystem.components.VerticalSpacer
+import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
-import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /** 라벨 + 입력 필드 + 글자 수 카운터 한 세트. */
 @Composable
@@ -36,13 +40,21 @@ fun LabeledInputField(
     imeAction: ImeAction = ImeAction.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     focusRequester: FocusRequester? = null,
+    labelEndContent: @Composable (() -> Unit)? = null,
 ) {
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = ChallengeTheme.typography.medium12,
-            color = ChallengeTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = label,
+                style = ChallengeTheme.typography.medium12,
+                color = ChallengeTheme.colorScheme.text.secondary,
+            )
+
+            labelEndContent?.invoke()
+        }
 
         VerticalSpacer(6.dp)
 
@@ -68,7 +80,7 @@ fun LabeledInputField(
                 color = if (counterAtMax) {
                     ChallengeTheme.colorScheme.warning
                 } else {
-                    ChallengeTheme.colorScheme.onSurfaceVariant
+                    ChallengeTheme.colorScheme.text.secondary
                 },
                 textAlign = TextAlign.End,
                 modifier = Modifier.fillMaxWidth(),
@@ -77,13 +89,13 @@ fun LabeledInputField(
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun LabeledInputFieldEmptyPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(24.dp),
         ) {
             LabeledInputField(
@@ -98,13 +110,13 @@ private fun LabeledInputFieldEmptyPreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun LabeledInputFieldFilledPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(24.dp),
         ) {
             LabeledInputField(
@@ -119,13 +131,13 @@ private fun LabeledInputFieldFilledPreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun LabeledInputFieldAtMaxPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(24.dp),
         ) {
             LabeledInputField(
@@ -139,19 +151,42 @@ private fun LabeledInputFieldAtMaxPreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun LabeledInputFieldNoCounterPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(24.dp),
         ) {
             LabeledInputField(
                 label = "닉네임",
                 value = "우건",
                 onValueChange = {},
+            )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun LabeledInputFieldWithToolTipPreview() {
+    ChallengeTheme {
+        Box(
+            modifier = Modifier
+                .background(ChallengeTheme.colorScheme.background.screen)
+                .padding(24.dp),
+        ) {
+            LabeledInputField(
+                label = "나의 미션",
+                value = "",
+                onValueChange = {},
+                placeholder = "예) 오늘 운동 1시간 하기",
+                counterText = "0/100",
+                labelEndContent = {
+                    ChallengeToolTip(text = "사진으로 인증할 수 있는 미션을 적어줘")
+                },
             )
         }
     }

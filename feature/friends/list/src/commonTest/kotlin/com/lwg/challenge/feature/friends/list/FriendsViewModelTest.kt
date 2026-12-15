@@ -8,12 +8,14 @@ import com.lwg.challenge.domain.model.user.UserInfo
 import com.lwg.challenge.domain.usecase.GetFriendsDataUseCase
 import com.lwg.challenge.feature.friends.list.contract.FriendsUiEffect
 import com.lwg.challenge.feature.friends.list.contract.FriendsUiState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDateTime
@@ -102,6 +104,64 @@ class FriendsViewModelTest {
         assertEquals(10L, state.receivedRequests.first().requestId)
         assertEquals(2, state.friends.size)
         assertEquals(listOf(100L, 101L), state.friends.map { it.userId })
+    }
+
+    @Test
+    fun `첫 조회가 실패하면 Error 로 전이하고 스낵바는 내지 않는다`() = runTest {
+        fakeRepository.friendListError = "친구 목록 조회 실패"
+
+        val viewModel = createViewModel()
+
+        viewModel.uiEffect.test {
+            subscribeUiState(viewModel)
+            expectNoEvents()
+        }
+        assertIs<FriendsUiState.Error>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun `Error 에서 다시 시도하면 Loading 을 거쳐 Data 가 된다`() = runTest {
+        fakeRepository.friendListError = "친구 목록 조회 실패"
+        fakeRepository.friendsFlow.value = listOf(sampleFriend(100))
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        assertIs<FriendsUiState.Error>(viewModel.uiState.value)
+
+        fakeRepository.friendListError = null
+        val gate = CompletableDeferred<Unit>()
+        fakeRepository.friendListGate = gate
+        viewModel.retry()
+        runCurrent()
+
+        assertIs<FriendsUiState.Loading>(viewModel.uiState.value)
+
+        gate.complete(Unit)
+        runCurrent()
+
+        val state = assertIs<FriendsUiState.Data>(viewModel.uiState.value)
+        assertEquals(listOf(100L), state.friends.map { it.userId })
+    }
+
+    @Test
+    fun `Data 가 보인 뒤 재조회가 실패하면 화면을 유지하고 스낵바를 낸다`() = runTest {
+        fakeRepository.receivedRequestsFlow.value = listOf(sampleRequest(10))
+        fakeRepository.friendsFlow.value = listOf(sampleFriend(100))
+
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        val item = assertIs<FriendsUiState.Data>(viewModel.uiState.value).receivedRequests.first()
+
+        fakeRepository.friendListError = "친구 목록 조회 실패"
+
+        viewModel.uiEffect.test {
+            viewModel.acceptRequest(item)
+            val effect = assertIs<FriendsUiEffect.ShowMessage>(awaitItem())
+            assertEquals("친구 목록 조회 실패", effect.message)
+            cancelAndIgnoreRemainingEvents()
+        }
+        val state = assertIs<FriendsUiState.Data>(viewModel.uiState.value)
+        assertEquals(listOf(100L), state.friends.map { it.userId })
     }
 
     @Test

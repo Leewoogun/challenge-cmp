@@ -8,7 +8,7 @@ import kotlinx.serialization.modules.subclass
 
 /**
  * 화면 route 정의. feature 모듈 구조를 미러링한다 —
- * 단일 모듈 feature 는 평탄한 data object, 하위 모듈로 나뉜 feature(friends, challenge, mypage)만
+ * 단일 모듈 feature 는 평탄한 data object, 하위 모듈로 나뉜 feature(friends, challenge, mypage, ledger)만
  * 중첩 sealed interface 로 둔다.
  */
 sealed interface Route : NavKey {
@@ -37,6 +37,18 @@ sealed interface Route : NavKey {
         data object Archive : MyPage
     }
 
+    @Serializable
+    sealed interface Ledger : Route {
+
+        /** 친구별 포인트 장부 목록. */
+        @Serializable
+        data object List : Ledger
+
+        /** 이 친구와의 장부·정산. 장부 목록 행에서 진입. */
+        @Serializable
+        data class Friend(val friendId: Long) : Ledger
+    }
+
     /** 알림 목록. home-feed 헤더 Bell 에서 push 로 들어가는 하위 화면이다. */
     @Serializable
     data object Notifications : Route
@@ -49,21 +61,29 @@ sealed interface Route : NavKey {
 
         @Serializable
         data object Search : Friends
+
+        /** 이 친구와의 전적. 친구 목록 행 탭 진입. */
+        @Serializable
+        data class Record(val friendId: Long) : Friends
     }
 
     @Serializable
     sealed interface Challenge : Route {
 
-        /** 챌린지 생성. home-feed FAB / 빈 상태 "챌린지 만들기" CTA 진입. */
+        /**
+         * 챌린지 생성. 홈 FAB·빈 상태 / 보관함 / 친구 전적 빈 상태 CTA 진입.
+         *
+         * @property preselectedFriendId 친구 선택 단계에서 미리 골라 둘 친구. 단계를 건너뛰지 않는다.
+         */
         @Serializable
-        data object Create : Challenge
+        data class Create(val preselectedFriendId: Long? = null) : Challenge
 
         /** 챌린지 상세(계약서 + 양측 서명). home-feed 카드 탭 시 진입. */
         @Serializable
         data class Detail(val challengeId: Long) : Challenge
 
         /**
-         * 상대방 맹세 화면. 홈 '받은 도전장' 수락 탭 진입.
+         * 상대방 맹세 화면. 홈 '받은 도전장' 수락 · 친구 전적 · 도전장 알림(푸시·목록) 진입.
          * 수락+서명이 단일 원자 요청이라 이 화면을 통과해야 챌린지가 시작된다.
          */
         @Serializable
@@ -88,9 +108,12 @@ val routeSerializersModule = SerializersModule {
         subclass(Route.Ranking::class)
         subclass(Route.MyPage.Main::class)
         subclass(Route.MyPage.Archive::class)
+        subclass(Route.Ledger.List::class)
+        subclass(Route.Ledger.Friend::class)
         subclass(Route.Notifications::class)
         subclass(Route.Friends.List::class)
         subclass(Route.Friends.Search::class)
+        subclass(Route.Friends.Record::class)
         subclass(Route.Challenge.Create::class)
         subclass(Route.Challenge.Detail::class)
         subclass(Route.Challenge.Oath::class)

@@ -1,7 +1,9 @@
 package com.lwg.challenge.feature.mypage.archive
 
+import com.lwg.challenge.domain.model.challenge.Bet
 import com.lwg.challenge.domain.model.challenge.ChallengeHistory
 import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
+import com.lwg.challenge.domain.model.challenge.HistoryParticipant
 import kotlinx.datetime.LocalDate
 
 /** 보관함 카드 프리뷰 픽스처. */
@@ -16,11 +18,11 @@ internal fun archivePreviewItem(
 ): ChallengeHistory = ChallengeHistory(
     challengeId = challengeId,
     challengeDate = challengeDate,
-    opponentNickname = opponentNickname,
     myMission = myMission,
-    opponentMission = opponentMission,
-    bet = bet,
+    others = listOf(HistoryParticipant(nickname = opponentNickname, mission = opponentMission)),
+    bet = Bet.Text(bet),
     myResult = myResult,
+    myPayout = null,
 )
 
 /** 2026년 8월 한 달치. 결과 4종, 탈퇴한 상대, 말일(8/31) 건이 모두 들어 있다. */
@@ -30,6 +32,36 @@ internal val PreviewArchiveHistories: List<ChallengeHistory> = listOf(
     archivePreviewItem(3L, LocalDate(2026, 8, 9), "도윤", "아침 6시 기상하기", "영어 단어 30개 외우기", "치킨 사기 🍗", ChallengeOutcome.DRAW),
     archivePreviewItem(4L, LocalDate(2026, 8, 3), "지훈", "야식 참기", "일기 쓰기", "떡볶이 사기 🍢", ChallengeOutcome.BOTH_LOSE),
     archivePreviewItem(5L, LocalDate(2026, 8, 1), "탈퇴한 사용자", "코딩 2시간", "러닝 5km", "아이스크림 사기 🍦", ChallengeOutcome.WIN),
+)
+
+/** 그룹 판 — 3명은 전원 패배, 5명은 승리. 상대 미션 행 대신 `함께한 사람` 으로 그린다. */
+internal val PreviewGroupArchiveHistories: List<ChallengeHistory> = listOf(
+    ChallengeHistory(
+        challengeId = 11L,
+        challengeDate = LocalDate(2026, 8, 21),
+        myMission = "물 2L 마시기",
+        others = listOf(
+            HistoryParticipant(nickname = "지연", mission = "책 30페이지"),
+            HistoryParticipant(nickname = "현우", mission = "러닝 5km"),
+        ),
+        bet = Bet.Text("커피 사기 ☕"),
+        myResult = ChallengeOutcome.BOTH_LOSE,
+        myPayout = null,
+    ),
+    ChallengeHistory(
+        challengeId = 12L,
+        challengeDate = LocalDate(2026, 8, 17),
+        myMission = "아침 6시 기상하기",
+        others = listOf(
+            HistoryParticipant(nickname = "민수", mission = "헬스장 가기"),
+            HistoryParticipant(nickname = "지연", mission = "일기 쓰기"),
+            HistoryParticipant(nickname = "현우", mission = "금주"),
+            HistoryParticipant(nickname = "소영", mission = "야식 참기"),
+        ),
+        bet = Bet.Text("치킨 사기 🍗"),
+        myResult = ChallengeOutcome.WIN,
+        myPayout = null,
+    ),
 )
 
 /** 닉네임·미션·내기가 전부 긴 경우. 카드 헤더에서 날짜가 밀리지 않는지 본다. */

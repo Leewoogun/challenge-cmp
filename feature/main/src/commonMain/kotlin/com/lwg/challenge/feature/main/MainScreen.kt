@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -33,8 +34,11 @@ import com.lwg.challenge.feature.challenge.detail.ChallengeDetailRoute
 import com.lwg.challenge.feature.challenge.oath.OathRoute
 import com.lwg.challenge.feature.challenge.verify.VerifyRoute
 import com.lwg.challenge.feature.friends.list.FriendsRoute
+import com.lwg.challenge.feature.friends.record.FriendRecordRoute
 import com.lwg.challenge.feature.friends.search.FriendsSearchRoute
 import com.lwg.challenge.feature.home.HomeRoute
+import com.lwg.challenge.feature.ledger.friend.FriendLedgerRoute
+import com.lwg.challenge.feature.ledger.list.LedgerRoute
 import com.lwg.challenge.feature.login.LoginRoute
 import com.lwg.challenge.feature.main.component.BottomNavItem
 import com.lwg.challenge.feature.main.component.ChallengeBottomBar
@@ -121,15 +125,16 @@ fun MainRoute(
                     val route = effect.route
                     if (backStack.lastOrNull() == route) return@collect
 
-                    // 탭 루트가 목적지면 백스택을 정리한다 — 뒤로가기가 알림 전 화면으로 돌아가면 혼란스럽다.
-                    if (BottomNavItem.find(route) != null) navigator.switchTab(route)
-                    else navigator.navigateTo(route)
+                    // 알림 목적지는 탭 루트가 아니라서 위에 쌓는다 — switchTab 은 작성 중인 스택을 비운다.
+                    navigator.navigateTo(route)
                 }
             }
         }
     }
 
-    ChallengeTheme {
+    val isDarkTheme by viewModel.isDarkTheme.collectAsStateWithLifecycle()
+
+    ChallengeTheme(darkTheme = isDarkTheme) {
         CompositionLocalProvider(
             LocalNavigateAction provides navigator,
             LocalMainAction provides mainAction,
@@ -212,14 +217,21 @@ private fun MainScreen(
                 entry<Route.Home>(clazzContentKey = { it.uniqueContentKey() }) { HomeRoute() }
                 entry<Route.Friends.List>(clazzContentKey = { it.uniqueContentKey() }) { FriendsRoute() }
                 entry<Route.Friends.Search>(clazzContentKey = { it.uniqueContentKey() }) { FriendsSearchRoute() }
+                entry<Route.Friends.Record>(clazzContentKey = { it.uniqueContentKey() }) { route ->
+                    FriendRecordRoute(friendId = route.friendId)
+                }
                 entry<Route.Ranking>(clazzContentKey = { it.uniqueContentKey() }) { RankingRoute() }
                 entry<Route.MyPage.Main>(clazzContentKey = { it.uniqueContentKey() }) { MyPageRoute() }
                 entry<Route.MyPage.Archive>(clazzContentKey = { it.uniqueContentKey() }) { ArchiveRoute() }
+                entry<Route.Ledger.List>(clazzContentKey = { it.uniqueContentKey() }) { LedgerRoute() }
+                entry<Route.Ledger.Friend>(clazzContentKey = { it.uniqueContentKey() }) { route ->
+                    FriendLedgerRoute(friendId = route.friendId)
+                }
                 entry<Route.Challenge.Detail>(clazzContentKey = { it.uniqueContentKey() }) { route ->
                     ChallengeDetailRoute(challengeId = route.challengeId)
                 }
-                entry<Route.Challenge.Create>(clazzContentKey = { it.uniqueContentKey() }) {
-                    ChallengeCreateRoute()
+                entry<Route.Challenge.Create>(clazzContentKey = { it.uniqueContentKey() }) { route ->
+                    ChallengeCreateRoute(preselectedFriendId = route.preselectedFriendId)
                 }
                 entry<Route.Challenge.Oath>(clazzContentKey = { it.uniqueContentKey() }) { route ->
                     OathRoute(challengeId = route.challengeId)

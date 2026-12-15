@@ -22,7 +22,7 @@ data class FriendListData(
 
 @Serializable
 data class FriendDto(
-    /** 친구(상대)의 user id. 챌린지 신청 시 `opponentId` 로 그대로 넘긴다. */
+    /** 친구(상대)의 user id. 챌린지 신청 시 `opponentIds` 에 그대로 넘긴다. */
     val id: Long = 0L,
     val nickname: String = "",
     val profileImageUrl: String? = null,

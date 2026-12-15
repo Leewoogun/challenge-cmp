@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -18,9 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.VerticalSpacer
-import com.lwg.challenge.designsystem.components.button.NormalButton
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
+import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
-import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /** 촬영 전 안내. 갤러리 진입점은 없다 — 실시간 촬영만 허용한다. */
 @Composable
@@ -39,7 +38,7 @@ internal fun VerifyCaptureScreen(
             imageVector = Icons.Filled.PhotoCamera,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = ChallengeTheme.colorScheme.primary,
+            tint = ChallengeTheme.colorScheme.icon.point,
         )
 
         VerticalSpacer(20.dp)
@@ -47,36 +46,35 @@ internal fun VerifyCaptureScreen(
         Text(
             text = "오늘의 미션을 인증해요",
             style = ChallengeTheme.typography.bold20,
-            color = ChallengeTheme.colorScheme.onBackground,
+            color = ChallengeTheme.colorScheme.text.primary,
         )
 
         VerticalSpacer(8.dp)
 
         Text(
-            text = "인증 사진은 실시간 촬영으로만 올릴 수 있어요.\n촬영한 사진을 확인한 뒤 제출을 확정해요.",
+            text = "실시간 촬영 사진만 올릴 수 있어요",
             style = ChallengeTheme.typography.medium14,
-            color = ChallengeTheme.colorScheme.onSurfaceVariant,
+            color = ChallengeTheme.colorScheme.text.secondary,
             textAlign = TextAlign.Center,
         )
 
         VerticalSpacer(28.dp)
 
-        NormalButton(
+        LoadingIconButton(
             text = "촬영하기",
+            icon = null,
+            enabled = true,
+            loading = false,
             onClick = onCaptureClick,
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = ChallengeTheme.colorScheme.primary,
-            contentColor = ChallengeTheme.colorScheme.onPrimary,
-            textStyle = ChallengeTheme.typography.bold16,
         )
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun VerifyCaptureScreenPreview() {
     ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background)) {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             VerifyCaptureScreen(onCaptureClick = {})
         }
     }

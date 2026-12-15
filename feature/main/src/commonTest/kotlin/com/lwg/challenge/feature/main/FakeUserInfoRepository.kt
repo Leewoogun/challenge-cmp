@@ -17,6 +17,8 @@ class FakeUserInfoRepository : UserInfoRepository {
         cacheStrategy: CacheStrategy,
     ): Flow<UserInfo> = emptyFlow()
 
+    override fun getMyPoints(onError: (String) -> Unit): Flow<Long> = emptyFlow()
+
     override suspend fun clearUserInfoCache() {
         clearUserInfoCacheCalled = true
     }

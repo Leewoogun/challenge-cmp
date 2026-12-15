@@ -31,7 +31,7 @@ class UserInfoRepositoryImplTest {
     )
 
     @Test
-    fun `CACHE_FIRST + 캐시 있음 - 캐시값 emit, 원격 호출 0건`() = runTest {
+    fun `CACHE_FIRST + 캐시 있음 - 캐시값 emit · 원격 호출 0건`() = runTest {
         val remote = FakeUserInfoRemoteDataSource(result = remoteUserInfo)
         val local = FakeUserInfoLocalDataSource(initial = cachedUserInfo)
         val repository = UserInfoRepositoryImpl(remote, local)
@@ -44,7 +44,7 @@ class UserInfoRepositoryImplTest {
     }
 
     @Test
-    fun `CACHE_FIRST + 캐시 없음 - 원격 1회 호출, save 1회, 원격값 emit`() = runTest {
+    fun `CACHE_FIRST + 캐시 없음 - 원격 1회 호출 · save 1회 · 원격값 emit`() = runTest {
         val remote = FakeUserInfoRemoteDataSource(result = remoteUserInfo)
         val local = FakeUserInfoLocalDataSource(initial = null)
         val repository = UserInfoRepositoryImpl(remote, local)
@@ -58,7 +58,7 @@ class UserInfoRepositoryImplTest {
     }
 
     @Test
-    fun `NETWORK_ONLY - 캐시 있어도 원격 1회 호출, save 1회, 원격값 emit`() = runTest {
+    fun `NETWORK_ONLY - 캐시 있어도 원격 1회 호출 · save 1회 · 원격값 emit`() = runTest {
         val remote = FakeUserInfoRemoteDataSource(result = remoteUserInfo)
         val local = FakeUserInfoLocalDataSource(initial = cachedUserInfo)
         val repository = UserInfoRepositoryImpl(remote, local)
@@ -71,7 +71,7 @@ class UserInfoRepositoryImplTest {
     }
 
     @Test
-    fun `원격 실패 - onError 1회 호출, emit 0건, save 0건`() = runTest {
+    fun `원격 실패 - onError 1회 호출 · emit 0건 · save 0건`() = runTest {
         val remote = FakeUserInfoRemoteDataSource(result = null, errorMessage = "Unauthorized")
         val local = FakeUserInfoLocalDataSource(initial = null)
         val repository = UserInfoRepositoryImpl(remote, local)
@@ -88,7 +88,33 @@ class UserInfoRepositoryImplTest {
     }
 
     @Test
-    fun `clearUserInfoCache - local clear 호출, 캐시 null`() = runTest {
+    fun `getMyPoints - 캐시가 있어도 매번 원격에서 받고 캐시는 건드리지 않는다`() = runTest {
+        val remote = FakeUserInfoRemoteDataSource(result = remoteUserInfo, points = 1_000_000L)
+        val local = FakeUserInfoLocalDataSource(initial = cachedUserInfo)
+        val repository = UserInfoRepositoryImpl(remote, local)
+
+        assertEquals(listOf(1_000_000L), repository.getMyPoints(onError = {}).toList())
+        assertEquals(listOf(1_000_000L), repository.getMyPoints(onError = {}).toList())
+
+        assertEquals(2, remote.pointsCallCount)
+        assertEquals(0, local.saveCallCount)
+        assertEquals(cachedUserInfo, local.getUserInfo())
+    }
+
+    @Test
+    fun `getMyPoints 실패 - onError 만 부르고 emit 없음`() = runTest {
+        val remote = FakeUserInfoRemoteDataSource(result = remoteUserInfo, errorMessage = "포인트를 불러오지 못했어요")
+        val repository = UserInfoRepositoryImpl(remote, FakeUserInfoLocalDataSource(initial = null))
+        var error: String? = null
+
+        val emitted = repository.getMyPoints(onError = { error = it }).toList()
+
+        assertEquals(emptyList(), emitted)
+        assertEquals("포인트를 불러오지 못했어요", error)
+    }
+
+    @Test
+    fun `clearUserInfoCache - local clear 호출 · 캐시 null`() = runTest {
         val remote = FakeUserInfoRemoteDataSource(result = remoteUserInfo)
         val local = FakeUserInfoLocalDataSource(initial = cachedUserInfo)
         val repository = UserInfoRepositoryImpl(remote, local)
@@ -104,14 +130,23 @@ class UserInfoRepositoryImplTest {
 private class FakeUserInfoRemoteDataSource(
     private val result: UserInfo?,
     private val errorMessage: String = "",
+    private val points: Long? = null,
 ) : UserInfoRemoteDataSource {
 
     var callCount = 0
         private set
 
+    var pointsCallCount = 0
+        private set
+
     override fun getUserInfo(onError: (String) -> Unit): Flow<UserInfo> = flow {
         callCount++
         if (result == null) onError(errorMessage) else emit(result)
+    }
+
+    override fun getMyPoints(onError: (String) -> Unit): Flow<Long> = flow {
+        pointsCallCount++
+        if (points == null) onError(errorMessage) else emit(points)
     }
 }
 

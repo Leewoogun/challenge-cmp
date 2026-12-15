@@ -7,17 +7,16 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class ChallengeCreateBody(
-    val opponentId: Long,
+    /** 초대할 친구 1~4명. 순서가 계약서·상세의 참가자 순서가 된다. */
+    val opponentIds: List<Long>,
     val myMission: String,
-    val betContent: String,
-    val deadlineType: DeadlineTypeDto,
+    val betType: BetTypeDto,
+    /** `TEXT` 일 때만 값이 있다. */
+    val betContent: String?,
+    /** `POINT` 일 때만 값이 있다. */
+    val betPoint: Long?,
+    /** "yyyy-MM-dd" */
+    val challengeDate: String,
     /** 챌린저 서명. `SignatureCodec.encode` 출력 문자열 그대로다. */
     val signature: String,
 )
-
-/** 마감 기준. 실제 마감 시각 환산은 서버(KST 고정)가 한다. */
-@Serializable
-enum class DeadlineTypeDto {
-    TODAY,
-    TOMORROW,
-}

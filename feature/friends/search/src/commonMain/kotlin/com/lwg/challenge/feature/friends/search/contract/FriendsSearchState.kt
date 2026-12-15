@@ -26,4 +26,8 @@ sealed interface FriendsSearchUiState {
 
     @Immutable
     data object Empty : FriendsSearchUiState
+
+    /** 검색 실패. 검색어를 바꾸면 해제된다. */
+    @Immutable
+    data object Error : FriendsSearchUiState
 }

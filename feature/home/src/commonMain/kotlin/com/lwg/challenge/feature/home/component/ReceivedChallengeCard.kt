@@ -25,13 +25,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.designsystem.components.button.IconTextButton
 import com.lwg.challenge.designsystem.components.button.IconTextButtonStyle
+import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
+import com.lwg.challenge.domain.model.challenge.Bet
+import com.lwg.challenge.domain.model.challenge.ChallengeMember
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
 import com.lwg.challenge.domain.model.challenge.ReceivedOpponentInfo
 import com.lwg.challenge.ui.components.ChallengePenaltyArea
 import com.lwg.challenge.ui.components.ProfileImage
+import com.lwg.challenge.ui.components.card.component.MemberAvatar
+import com.lwg.challenge.ui.components.card.component.MemberAvatarDot
+import com.lwg.challenge.ui.components.card.component.MemberAvatarStackWithSummary
+import com.lwg.challenge.ui.components.text
 import kotlinx.datetime.LocalDateTime
-import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /**
  * 받은 도전장 카드.
@@ -39,6 +46,8 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * @param deadlineText 마감까지 남은 시간. `now` 가 필요해 State 가 계산해서 넘긴다.
  * @param isUrgent 잔여 1시간 이하. true 면 남은 시간을 `error`, 아니면 `warning` 으로 렌더한다.
  * @param actionsEnabled 수락/거절 in-flight 동안 false. 해당 카드의 두 버튼만 비활성화된다.
+ * @param participantCountLabel 3명 이상일 때 제목 옆 `나 포함 n명`. 1:1 과 첫눈에 가른다.
+ * @param responseSummary 다른 초대자 응답 요약. 1:1 이면 null 이고 줄째 그리지 않는다.
  */
 @Composable
 internal fun ReceivedChallengeCard(
@@ -49,12 +58,15 @@ internal fun ReceivedChallengeCard(
     onReject: () -> Unit,
     modifier: Modifier = Modifier,
     actionsEnabled: Boolean = true,
+    participantCountLabel: String? = null,
+    memberAvatars: List<MemberAvatar> = emptyList(),
+    responseSummary: String? = null,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = ChallengeTheme.colorScheme.surface,
-        border = BorderStroke(width = 1.dp, color = ChallengeTheme.colorScheme.outline),
+        color = ChallengeTheme.colorScheme.background.card,
+        border = BorderStroke(width = 1.dp, color = ChallengeTheme.colorScheme.line.border),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             HeaderRow(
@@ -62,6 +74,7 @@ internal fun ReceivedChallengeCard(
                 opponentProfileImageUrl = challenge.opponent.profileImageUrl,
                 deadlineText = deadlineText,
                 isUrgent = isUrgent,
+                participantCountLabel = participantCountLabel,
             )
 
             Column(
@@ -71,19 +84,27 @@ internal fun ReceivedChallengeCard(
                 Text(
                     text = "${challenge.opponent.nickname}의 미션",
                     style = ChallengeTheme.typography.medium12,
-                    color = ChallengeTheme.colorScheme.onSurfaceVariant,
+                    color = ChallengeTheme.colorScheme.text.secondary,
                 )
                 Text(
                     text = challenge.opponent.mission,
                     style = ChallengeTheme.typography.bold14,
-                    color = ChallengeTheme.colorScheme.onBackground,
+                    color = ChallengeTheme.colorScheme.text.primary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
+            if (responseSummary != null) {
+                MemberAvatarStackWithSummary(
+                    avatars = memberAvatars,
+                    summaryText = responseSummary,
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+
             ChallengePenaltyArea(
-                text = "내기: ${challenge.penalty}",
+                text = "내기: ${challenge.bet.text}",
                 modifier = Modifier.padding(top = 10.dp),
             )
 
@@ -103,6 +124,7 @@ private fun HeaderRow(
     opponentProfileImageUrl: String?,
     deadlineText: String,
     isUrgent: Boolean,
+    participantCountLabel: String?,
 ) {
     val deadlineColor = if (isUrgent) {
         ChallengeTheme.colorScheme.error
@@ -121,13 +143,27 @@ private fun HeaderRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = "${opponentNickname}의 도전장",
-                style = ChallengeTheme.typography.bold14,
-                color = ChallengeTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "${opponentNickname}의 도전장",
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = ChallengeTheme.typography.bold14,
+                    color = ChallengeTheme.colorScheme.text.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (participantCountLabel != null) {
+                    Text(
+                        text = participantCountLabel,
+                        style = ChallengeTheme.typography.medium12,
+                        color = ChallengeTheme.colorScheme.text.secondary,
+                        maxLines = 1,
+                    )
+                }
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -168,7 +204,7 @@ private fun ActionRow(
             enabled = enabled,
             textStyle = ChallengeTheme.typography.bold14,
             shape = RoundedCornerShape(12.dp),
-            height = 36.dp,
+            minHeight = 48.dp,
             contentPadding = PaddingValues(horizontal = 12.dp),
         )
         IconTextButton(
@@ -180,19 +216,19 @@ private fun ActionRow(
             enabled = enabled,
             textStyle = ChallengeTheme.typography.bold14,
             shape = RoundedCornerShape(12.dp),
-            height = 36.dp,
+            minHeight = 48.dp,
             contentPadding = PaddingValues(horizontal = 12.dp),
         )
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun ReceivedChallengeCardPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(20.dp),
         ) {
             ReceivedChallengeCard(
@@ -206,13 +242,13 @@ private fun ReceivedChallengeCardPreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun ReceivedChallengeCardLongMissionPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(20.dp),
         ) {
             ReceivedChallengeCard(
@@ -227,13 +263,13 @@ private fun ReceivedChallengeCardLongMissionPreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun ReceivedChallengeCardActionsDisabledPreview() {
     ChallengeTheme {
         Box(
             modifier = Modifier
-                .background(ChallengeTheme.colorScheme.background)
+                .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(20.dp),
         ) {
             ReceivedChallengeCard(
@@ -248,6 +284,47 @@ private fun ReceivedChallengeCardActionsDisabledPreview() {
     }
 }
 
+/** 4명 · 파기 규칙 — 인원 라벨과 다른 초대자 응답 줄이 붙는다. */
+@ThemePreviews
+@Composable
+private fun ReceivedChallengeCardGroupPreview() {
+    ChallengeTheme {
+        Box(
+            modifier = Modifier
+                .background(ChallengeTheme.colorScheme.background.screen)
+                .padding(20.dp),
+        ) {
+            ReceivedChallengeCard(
+                challenge = previewReceivedChallenge(mission = "아침 6시 기상하기").copy(
+                    participantCount = 4,
+                    members = listOf(
+                        previewMember(42L, "민수", ParticipantResponse.SIGNED),
+                        previewMember(43L, "지연", ParticipantResponse.WAITING),
+                    ),
+                ),
+                deadlineText = "42분",
+                isUrgent = true,
+                onAccept = {},
+                onReject = {},
+                participantCountLabel = "나 포함 4명",
+                memberAvatars = listOf(
+                    MemberAvatar(nickname = "민수", profileImageUrl = null, dot = MemberAvatarDot.SUCCESS),
+                    MemberAvatar(nickname = "지연", profileImageUrl = null, dot = MemberAvatarDot.WARNING),
+                ),
+                responseSummary = "지연 응답 대기",
+            )
+        }
+    }
+}
+
+private fun previewMember(userId: Long, nickname: String, response: ParticipantResponse) = ChallengeMember(
+    userId = userId,
+    nickname = nickname,
+    profileImageUrl = null,
+    isChallenger = false,
+    response = response,
+)
+
 private fun previewReceivedChallenge(mission: String) = ReceivedChallenge(
     challengeId = 501L,
     opponent = ReceivedOpponentInfo(
@@ -256,7 +333,9 @@ private fun previewReceivedChallenge(mission: String) = ReceivedChallenge(
         profileImageUrl = null,
         mission = mission,
     ),
-    penalty = "치킨 사기 🍗",
+    bet = Bet.Text("치킨 사기 🍗"),
     deadline = LocalDateTime.parse("2026-06-27T14:00:00"),
     createdAt = null,
+    participantCount = 2,
+    members = emptyList(),
 )

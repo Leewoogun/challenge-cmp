@@ -7,8 +7,13 @@ import androidx.compose.runtime.Stable
 import com.lwg.challenge.domain.model.ActiveChallenge
 import com.lwg.challenge.domain.model.ActiveChallengeStatus
 import com.lwg.challenge.domain.model.UserRecord
+import com.lwg.challenge.domain.model.challenge.ChallengeMember
+import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.challenge.ReceivedChallenge
+import com.lwg.challenge.domain.model.challenge.WaitingChallenge
 import com.lwg.challenge.domain.model.user.UserInfo
+import com.lwg.challenge.ui.components.card.component.MemberAvatar
+import com.lwg.challenge.ui.components.card.component.MemberAvatarDot
 import com.lwg.challenge.utils.datetime.KST
 import com.lwg.challenge.utils.datetime.toRelativeKoreanString
 import com.lwg.challenge.utils.isDebug
@@ -24,8 +29,16 @@ sealed interface HomeUiState {
     /** debug 빌드에서만 노출하는 현재 로그인 계정 표기. release 에서는 null. */
     val debugAccountLabel: String? get() = null
 
+    val isFabVisible: Boolean get() = true
+
     @Immutable
     data object Loading : HomeUiState
+
+    /** 첫 조회 실패. 남길 목록이 없어 스낵바 대신 화면이 재시도 수단을 준다. */
+    @Immutable
+    data object Error : HomeUiState {
+        override val isFabVisible: Boolean get() = false
+    }
 
     @Immutable
     data class Data(
@@ -34,9 +47,16 @@ sealed interface HomeUiState {
         val now: LocalDateTime,
         val userInfo: UserInfo? = null,
         val receivedChallenges: List<ReceivedChallenge> = emptyList(),
+        val waitingChallenges: List<WaitingChallenge> = emptyList(),
         val unreadCount: Int = 0,
         val inFlightIds: Set<Long> = emptySet(),
     ) : HomeUiState {
+
+        private val receivedAvatars: Map<Long, List<MemberAvatar>> =
+            receivedChallenges.associate { it.challengeId to it.members.map(::responseAvatarOf) }
+
+        private val waitingAvatars: Map<Long, List<MemberAvatar>> =
+            waitingChallenges.associate { it.challengeId to it.members.map(::responseAvatarOf) }
 
         val inProgressChallenges: List<ActiveChallenge> =
             challenges.filter { it.status == ActiveChallengeStatus.IN_PROGRESS }
@@ -65,6 +85,74 @@ sealed interface HomeUiState {
         fun isActionable(challenge: ReceivedChallenge): Boolean =
             challenge.challengeId !in inFlightIds
 
+        fun participantCountLabelOf(challenge: ReceivedChallenge): String? =
+            if (challenge.participantCount >= 3) "나 포함 ${challenge.participantCount}명" else null
+
+        fun avatarsOf(challenge: ReceivedChallenge): List<MemberAvatar> =
+            receivedAvatars[challenge.challengeId].orEmpty()
+
+        /** 수락은 아바타 스택이 보여 주므로 대기자만 말한다. 2명까지면 이름, 그보다 많으면 수. 1:1 은 줄째 없다. */
+        fun responseSummaryOf(challenge: ReceivedChallenge): String? {
+            val members = challenge.members
+            if (members.isEmpty()) return null
+            val waiting = members.filter { it.response == ParticipantResponse.WAITING }
+            return when {
+                waiting.isEmpty() -> "모두 수락했어요"
+                members.size <= 2 -> "${waiting.joinToString("·") { it.nickname }} 응답 대기"
+                else -> "${waiting.size}명 응답 대기"
+            }
+        }
+
+        val isWaitingSectionVisible: Boolean get() = waitingChallenges.isNotEmpty()
+
+        fun deadlineTextOf(challenge: WaitingChallenge): String =
+            challenge.deadline.toRelativeKoreanString(now)
+
+        /** 인원은 거절자까지 센다 — 카드 스택도 거절자를 흐리게 남긴다. */
+        fun waitingTitleOf(challenge: WaitingChallenge): String {
+            val total = challenge.members.size + 1
+            return if (challenge.sentByMe) {
+                val first = challenge.members.first().nickname
+                if (total == 2) "vs $first" else "vs $first 외 ${total - 2}명"
+            } else {
+                val challenger = challenge.members.firstOrNull { it.isChallenger } ?: challenge.members.first()
+                "${challenger.nickname}의 도전장"
+            }
+        }
+
+        /** 서명 수에는 나(항상 서명)를 더한다. */
+        fun waitingSummaryOf(challenge: WaitingChallenge): String {
+            val members = challenge.members
+            val total = members.size + 1
+            if (total == 2) return "${members.first().nickname}의 응답을 기다리는 중"
+            val signed = members.count { it.response == ParticipantResponse.SIGNED } + 1
+            return "$signed/${total}명 서명"
+        }
+
+        /** 요약 뒤 꼬리 표식. 1:1 이거나 거절자가 없으면 null. */
+        fun waitingRejectedTagOf(challenge: WaitingChallenge): String? {
+            if (challenge.members.size < 2) return null
+            val rejected = challenge.members.count { it.response == ParticipantResponse.REJECTED }
+            return if (rejected > 0) "거절 $rejected" else null
+        }
+
+        fun avatarsOf(challenge: WaitingChallenge): List<MemberAvatar> =
+            waitingAvatars[challenge.challengeId].orEmpty()
+
+        /** 버튼은 상세에만 둔다. 홈은 가능하다는 사실만 알린다. 신청자 조건은 서버 판정에 이미 들어 있다. */
+        fun isStartNowHintVisible(challenge: WaitingChallenge): Boolean = challenge.canStartNow
+
         override val debugAccountLabel: String? get() = if (isDebug) userInfo?.nickname else null
     }
 }
+
+private fun responseAvatarOf(member: ChallengeMember): MemberAvatar = MemberAvatar(
+    nickname = member.nickname,
+    profileImageUrl = member.profileImageUrl,
+    dot = when (member.response) {
+        ParticipantResponse.SIGNED -> MemberAvatarDot.SUCCESS
+        ParticipantResponse.WAITING -> MemberAvatarDot.WARNING
+        ParticipantResponse.REJECTED -> MemberAvatarDot.ERROR
+    },
+    dimmed = member.response == ParticipantResponse.REJECTED,
+)

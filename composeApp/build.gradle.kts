@@ -36,7 +36,7 @@ kotlin {
 
     sourceSets {
         androidMain.dependencies {
-            implementation(compose.preview)
+            implementation(libs.compose.ui.tooling.preview)
             implementation(libs.androidx.activity.compose)
             // KakaoSdk.init 호출용. (feature:login 의 v2-user 가 transitively 가져오지만
             // composeApp 의 ChallengeApplication 에서 직접 import 하므로 명시적으로 추가)
@@ -87,6 +87,7 @@ kotlin {
             implementation(projects.feature.splash)
             implementation(projects.feature.friends.list)
             implementation(projects.feature.friends.search)
+            implementation(projects.feature.friends.record)
             implementation(projects.feature.challenge.create)
             implementation(projects.feature.challenge.oath)
             implementation(projects.feature.challenge.detail)
@@ -94,6 +95,8 @@ kotlin {
             implementation(projects.feature.ranking)
             implementation(projects.feature.mypage.mypage)
             implementation(projects.feature.mypage.archive)
+            implementation(projects.feature.ledger.list)
+            implementation(projects.feature.ledger.friend)
             implementation(projects.feature.notification)
         }
 
@@ -124,7 +127,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // CI 가 -PversionCode=<run_number> 로 올려야 App Distribution 에서 업데이트로 설치된다.
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
-        versionName = "1.0.0"
+        versionName = "1.0.1"
         manifestPlaceholders["kakaoNativeAppKey"] = kakaoNativeAppKey
     }
 
@@ -143,6 +146,6 @@ android {
 }
 
 dependencies {
-    debugImplementation(compose.uiTooling)
+    debugImplementation(libs.compose.ui.tooling)
 }
 

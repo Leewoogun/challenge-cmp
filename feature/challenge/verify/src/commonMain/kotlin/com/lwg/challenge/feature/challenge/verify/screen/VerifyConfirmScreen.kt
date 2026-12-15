@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,14 +17,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lwg.challenge.camera.CapturedPhoto
 import com.lwg.challenge.designsystem.components.VerticalSpacer
-import com.lwg.challenge.designsystem.components.button.NormalButton
+import com.lwg.challenge.designsystem.components.button.IconTextButton
+import com.lwg.challenge.designsystem.components.button.IconTextButtonStyle
+import com.lwg.challenge.designsystem.components.button.LoadingIconButton
+import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.feature.challenge.verify.component.CapturedPhotoImage
 import com.lwg.challenge.feature.challenge.verify.contract.SubmitFailure
 import com.lwg.challenge.feature.challenge.verify.contract.VerifyUiState
-import org.jetbrains.compose.ui.tooling.preview.Preview
 
-/** 미리보기 + 제출 확인. 제출은 되돌릴 수 없어 이 단계에서 재촬영 기회를 보장한다. */
+/** 미리보기 + 제출 확인. 제출한 사진은 곧바로 상대에게 보여 이 단계에서 재촬영 기회를 준다. */
 @Composable
 internal fun VerifyConfirmScreen(
     uiState: VerifyUiState.Confirm,
@@ -42,15 +43,7 @@ internal fun VerifyConfirmScreen(
         Text(
             text = "이 사진으로 인증할까요?",
             style = ChallengeTheme.typography.bold20,
-            color = ChallengeTheme.colorScheme.onBackground,
-        )
-
-        VerticalSpacer(8.dp)
-
-        Text(
-            text = "제출을 확정하면 사진을 바꿀 수 없어요.",
-            style = ChallengeTheme.typography.medium14,
-            color = ChallengeTheme.colorScheme.onSurfaceVariant,
+            color = ChallengeTheme.colorScheme.text.primary,
         )
 
         VerticalSpacer(20.dp)
@@ -67,10 +60,6 @@ internal fun VerifyConfirmScreen(
                     .fillMaxWidth()
                     .aspectRatio(uiState.photoAspectRatio),
             )
-
-            if (uiState.isSubmitting) {
-                CircularProgressIndicator(color = ChallengeTheme.colorScheme.primary)
-            }
         }
 
         uiState.failure?.let { failure ->
@@ -90,22 +79,23 @@ internal fun VerifyConfirmScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            NormalButton(
+            IconTextButton(
                 text = "다시 촬영",
+                icon = null,
                 onClick = onRetakeClick,
                 modifier = Modifier.weight(1f),
+                style = IconTextButtonStyle.Outlined,
                 enabled = uiState.canRetake,
                 textStyle = ChallengeTheme.typography.bold16,
             )
 
-            NormalButton(
+            LoadingIconButton(
                 text = uiState.submitButtonText,
+                icon = null,
+                enabled = uiState.canSubmit,
+                loading = uiState.isSubmitting,
                 onClick = onSubmitClick,
                 modifier = Modifier.weight(1f),
-                enabled = uiState.canSubmit,
-                containerColor = ChallengeTheme.colorScheme.primary,
-                contentColor = ChallengeTheme.colorScheme.onPrimary,
-                textStyle = ChallengeTheme.typography.bold16,
             )
         }
     }
@@ -120,11 +110,11 @@ private fun previewConfirm(
     failure = failure,
 )
 
-@Preview
+@ThemePreviews
 @Composable
 private fun VerifyConfirmScreenPreview() {
     ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background)) {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             VerifyConfirmScreen(
                 uiState = previewConfirm(),
                 onRetakeClick = {},
@@ -134,11 +124,11 @@ private fun VerifyConfirmScreenPreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun VerifyConfirmScreenSubmittingPreview() {
     ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background)) {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             VerifyConfirmScreen(
                 uiState = previewConfirm(isSubmitting = true),
                 onRetakeClick = {},
@@ -148,11 +138,11 @@ private fun VerifyConfirmScreenSubmittingPreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun VerifyConfirmScreenFailurePreview() {
     ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background)) {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             VerifyConfirmScreen(
                 uiState = previewConfirm(
                     failure = SubmitFailure(
@@ -167,11 +157,11 @@ private fun VerifyConfirmScreenFailurePreview() {
     }
 }
 
-@Preview
+@ThemePreviews
 @Composable
 private fun VerifyConfirmScreenNotRetryablePreview() {
     ChallengeTheme {
-        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background)) {
+        Box(modifier = Modifier.background(ChallengeTheme.colorScheme.background.screen)) {
             VerifyConfirmScreen(
                 uiState = previewConfirm(
                     failure = SubmitFailure(
