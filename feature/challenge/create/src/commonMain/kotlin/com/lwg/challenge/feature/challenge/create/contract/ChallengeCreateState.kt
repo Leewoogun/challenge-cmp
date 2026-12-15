@@ -9,6 +9,7 @@ import com.lwg.challenge.ui.components.CtaNotice
 import com.lwg.challenge.ui.components.CtaNoticeTone
 import com.lwg.challenge.ui.components.contractText
 import com.lwg.challenge.ui.components.formatPoint
+import com.lwg.challenge.ui.components.formatPointBalance
 import com.lwg.challenge.utils.datetime.kstDeadlineHintText
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -107,7 +108,10 @@ sealed interface ChallengeCreateUiState {
         val title: String get() = if (isPointBet) "얼마씩 걸까요? 😈" else "진 사람은 뭘 할까요? 😈"
 
         // 조회에 실패하면 상한 검사를 서버(700)에 맡기고 `—` 로 둔다
-        val myPointsText: String get() = myPoints?.let(::formatPoint) ?: "—"
+        val myPointsText: String get() = myPoints?.let(::formatPointBalance) ?: "—"
+
+        // 0 이하면 걸 수 있는 금액이 없어 키패드 대신 부족 카드를 보인다
+        val isPointBalanceExhausted: Boolean get() = isPointBet && myPoints != null && myPoints <= 0
 
         val betPointAmount: Long get() = betPointInput.toLongOrNull() ?: 0L
 

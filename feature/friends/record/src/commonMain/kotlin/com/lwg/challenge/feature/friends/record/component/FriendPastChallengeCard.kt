@@ -16,6 +16,7 @@ import com.lwg.challenge.ui.components.ChallengePenaltyArea
 import com.lwg.challenge.ui.components.card.ChallengeCardContainer
 import com.lwg.challenge.ui.components.card.component.ChallengeCardHeader
 import com.lwg.challenge.ui.components.card.component.ChallengeCardMissionRow
+import com.lwg.challenge.ui.components.netTransferTrailing
 import com.lwg.challenge.ui.components.text
 
 /**
@@ -46,7 +47,10 @@ internal fun FriendPastChallengeCard(
             isMine = false,
             verificationStatus = null,
         )
-        ChallengePenaltyArea(text = "내기: ${challenge.bet.text}")
+        ChallengePenaltyArea(
+            text = "내기: ${challenge.bet.text}",
+            trailing = netTransferTrailing(challenge.myNetTransfer),
+        )
     }
 }
 

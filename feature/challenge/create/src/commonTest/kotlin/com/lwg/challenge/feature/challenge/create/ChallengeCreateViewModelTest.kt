@@ -1592,4 +1592,191 @@ class ChallengeCreateViewModelTest {
         assertTrue(fakeChallengeRepository.betEligibilityCalls.isEmpty())
         assertEquals(1, fakeChallengeRepository.createCalls.size)
     }
+
+    private fun ChallengeCreateViewModel.nonFriendPairsSheet(): ChallengeCreateModalEffect.NonFriendPairs =
+        assertIs<ChallengeCreateModalEffect.NonFriendPairs>(modalEffect.value)
+
+    private fun nonFriendPairs(
+        vararg pairs: Pair<Long, Long>,
+        ineligible: List<Long> = emptyList(),
+    ): (Long, List<Long>) -> BetEligibility = { betPoint, ids ->
+        BetEligibility(
+            betPoint = betPoint,
+            items = ids.map { BetEligibility.Item(userId = it, canBet = it !in ineligible) },
+            nonFriendPairs = pairs.map { (a, b) -> BetEligibility.NonFriendPair(firstUserId = a, secondUserId = b) },
+        )
+    }
+
+    @Test
+    fun `서로 친구가 아닌 쌍이 있으면 쌍 시트를 띄우고 금액 단계에 머문다`() = runTest {
+        fakeChallengeRepository.betEligibility = nonFriendPairs(2L to 3L)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2, "현우"), sampleFriend(3, "지연")))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.goToNextStep()
+
+        val pair = viewModel.nonFriendPairsSheet().pairs.single()
+        assertEquals("현우" to "지연", pair.first.nickname to pair.second.nickname)
+        viewModel.betInput()
+    }
+
+    @Test
+    fun `서로 친구가 아닌 쌍이 없으면 쌍 시트 없이 마감 단계로 넘어간다`() = runTest {
+        fakeChallengeRepository.betEligibility = nonFriendPairs()
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2)))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.goToNextStep()
+
+        viewModel.deadlineInput()
+        assertIs<ChallengeCreateModalEffect.Hidden>(viewModel.modalEffect.value)
+    }
+
+    @Test
+    fun `쌍 시트는 포인트 부족 시트보다 먼저 뜬다`() = runTest {
+        fakeChallengeRepository.betEligibility = nonFriendPairs(1L to 2L, ineligible = listOf(2L))
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2)))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.goToNextStep()
+
+        viewModel.nonFriendPairsSheet()
+    }
+
+    @Test
+    fun `쌍 시트는 서버가 준 초대 순서대로 쌍을 보인다`() = runTest {
+        fakeChallengeRepository.betEligibility = nonFriendPairs(3L to 1L, 2L to 3L)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(3), sampleFriend(1), sampleFriend(2)))
+        viewModel.typeBetPoint("10000")
+
+        viewModel.goToNextStep()
+
+        val pairs = viewModel.nonFriendPairsSheet().pairs.map { it.first.userId to it.second.userId }
+        assertEquals(listOf(3L to 1L, 2L to 3L), pairs)
+    }
+
+    @Test
+    fun `직접 적기로 걸기는 시트를 닫고 내기 종류를 직접 적기로 바꿔 금액 단계에 머문다`() = runTest {
+        fakeChallengeRepository.betEligibility = nonFriendPairs(1L to 2L)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2)))
+        viewModel.typeBetPoint("10000")
+        viewModel.goToNextStep()
+
+        viewModel.switchToTextBet()
+
+        assertIs<ChallengeCreateModalEffect.Hidden>(viewModel.modalEffect.value)
+        assertEquals(BetType.TEXT, viewModel.betInput().betType)
+    }
+
+    @Test
+    fun `계약서 단계에서 뜬 쌍 시트의 직접 적기로 걸기는 금액 단계로 돌려보내고 신청하지 않는다`() = runTest {
+        fakeChallengeRepository.betEligibilityError = "네트워크 오류가 발생하였습니다."
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToPointOathStep(listOf(sampleFriend(1), sampleFriend(2)))
+        fakeChallengeRepository.betEligibilityError = null
+        fakeChallengeRepository.betEligibility = nonFriendPairs(1L to 2L)
+
+        viewModel.submit()
+        viewModel.nonFriendPairsSheet()
+        viewModel.switchToTextBet()
+
+        assertTrue(fakeChallengeRepository.createCalls.isEmpty())
+        assertEquals(BetType.TEXT, viewModel.betInput().betType)
+    }
+
+    @Test
+    fun `친구 다시 고르기는 시트를 닫고 고른 친구를 둔 채 친구 선택 단계로 간다`() = runTest {
+        fakeChallengeRepository.betEligibility = nonFriendPairs(1L to 2L)
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2)))
+        viewModel.typeBetPoint("10000")
+        viewModel.goToNextStep()
+
+        viewModel.reselectFriends()
+
+        assertIs<ChallengeCreateModalEffect.Hidden>(viewModel.modalEffect.value)
+        assertEquals(listOf(1L, 2L), viewModel.friendPick().selectedFriendIds)
+    }
+
+    @Test
+    fun `쌍 조회 중 금액을 바꾸면 늦게 온 쌍 응답은 버린다`() = runTest {
+        fakeChallengeRepository.betEligibility = nonFriendPairs(1L to 2L)
+        val gate = CompletableDeferred<Unit>()
+        fakeChallengeRepository.betEligibilityGate = gate
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep(listOf(sampleFriend(1), sampleFriend(2)))
+        viewModel.typeBetPoint("10000")
+        viewModel.goToNextStep()
+
+        viewModel.typeBetPoint("5000")
+        gate.complete(Unit)
+
+        assertIs<ChallengeCreateModalEffect.Hidden>(viewModel.modalEffect.value)
+        viewModel.betInput()
+    }
+
+    @Test
+    fun `잔액이 0 이면 포인트 걸기에서 부족 카드 상태이고 다음이 비활성이다`() = runTest {
+        fakeUserInfoRepository.points = 0
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep()
+
+        val state = viewModel.betInput()
+        assertTrue(state.isPointBalanceExhausted)
+        assertEquals("0", state.myPointsText)
+        assertFalse(state.canProceed)
+    }
+
+    @Test
+    fun `잔액이 음수면 부족 카드에 진짜 마이너스 기호로 잔액을 쓰고 다음이 비활성이다`() = runTest {
+        fakeUserInfoRepository.points = -20_000
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep()
+
+        viewModel.typeBetPoint("1000")
+
+        val state = viewModel.betInput()
+        assertTrue(state.isPointBalanceExhausted)
+        assertEquals("\u221220,000", state.myPointsText)
+        assertFalse(state.canProceed)
+        viewModel.goToNextStep()
+        viewModel.betInput()
+    }
+
+    @Test
+    fun `잔액이 1 이상이면 부족 카드 없이 기존 키패드 상태다`() = runTest {
+        fakeUserInfoRepository.points = 1
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep()
+
+        assertFalse(viewModel.betInput().isPointBalanceExhausted)
+    }
+
+    @Test
+    fun `잔액이 0 이하여도 직접 적기를 고르면 부족 카드가 아니다`() = runTest {
+        fakeUserInfoRepository.points = -20_000
+        val viewModel = createViewModel()
+        subscribeUiState(viewModel)
+        viewModel.goToBetStep()
+
+        viewModel.selectBetType(BetType.TEXT)
+
+        assertFalse(viewModel.betInput().isPointBalanceExhausted)
+    }
 }

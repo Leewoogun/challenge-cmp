@@ -45,6 +45,8 @@ class NotificationUiStateDataTest {
             PushEvent.TYPE_OPPONENT_VERIFIED to Route.Challenge.Detail(1005L),
             PushEvent.TYPE_CHALLENGE_STARTED to Route.Challenge.Detail(1005L),
             PushEvent.TYPE_CHALLENGE_FORFEITED to null,
+            PushEvent.TYPE_SETTLEMENT_SENT to Route.Ledger.Friend(1005L),
+            PushEvent.TYPE_SETTLEMENT_CONFIRMED to Route.Ledger.Friend(1005L),
         )
 
         expected.forEach { (type, route) ->

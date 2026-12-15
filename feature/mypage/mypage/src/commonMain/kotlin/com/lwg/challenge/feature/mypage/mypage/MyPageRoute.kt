@@ -8,9 +8,12 @@ import com.lwg.challenge.designsystem.components.ChallengeScaffold
 import com.lwg.challenge.designsystem.components.ChallengeTabTopBar
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 import com.lwg.challenge.domain.model.ThemeMode
+import com.lwg.challenge.feature.mypage.mypage.component.ForfeitReceivablesDialog
+import com.lwg.challenge.feature.mypage.mypage.component.WithdrawBlockedDialog
 import com.lwg.challenge.feature.mypage.mypage.contract.MyPageModalEffect
 import com.lwg.challenge.feature.mypage.mypage.contract.MyPageUiEffect
 import com.lwg.challenge.feature.mypage.mypage.contract.MyPageUiState
+import com.lwg.challenge.feature.mypage.mypage.contract.WithdrawBlockedAction
 import com.lwg.challenge.feature.mypage.mypage.screen.MyPageLoadingScreen
 import com.lwg.challenge.feature.mypage.mypage.screen.MyPageScreen
 import com.lwg.challenge.navigation.LocalMainAction
@@ -36,6 +39,7 @@ fun MyPageRoute(
 
     MyPageContent(
         uiState = uiState,
+        onPointsClick = viewModel::openLedger,
         onArchiveClick = { navigator.navigateTo(Route.MyPage.Archive) },
         onLogoutClick = mainAction::logout,
         onWithdrawClick = viewModel::requestWithdraw,
@@ -45,7 +49,9 @@ fun MyPageRoute(
 
     MyPageModalContent(
         modalEffect = modalEffect,
-        onConfirmWithdraw = viewModel::withdraw,
+        onConfirmWithdraw = { viewModel.withdraw() },
+        onConfirmForfeitAndWithdraw = { viewModel.withdraw(forfeitReceivables = true) },
+        onBlockedActionClick = viewModel::selectWithdrawBlockedAction,
         onDismiss = viewModel::dismiss,
     )
 
@@ -54,6 +60,8 @@ fun MyPageRoute(
             when (effect) {
                 is MyPageUiEffect.ShowMessage -> mainAction.showSnackBar(effect.message)
                 MyPageUiEffect.Withdrawn -> mainAction.withdrawn()
+                MyPageUiEffect.NavigateToLedger -> navigator.navigateTo(Route.Ledger.List)
+                MyPageUiEffect.NavigateToHome -> navigator.switchTab(Route.Home)
             }
         }
     }
@@ -62,6 +70,7 @@ fun MyPageRoute(
 @Composable
 private fun MyPageContent(
     uiState: MyPageUiState,
+    onPointsClick: () -> Unit,
     onArchiveClick: () -> Unit,
     onLogoutClick: () -> Unit,
     onWithdrawClick: () -> Unit,
@@ -77,6 +86,7 @@ private fun MyPageContent(
 
             is MyPageUiState.Data -> MyPageScreen(
                 uiState = uiState,
+                onPointsClick = onPointsClick,
                 onArchiveClick = onArchiveClick,
                 onLogoutClick = onLogoutClick,
                 onWithdrawClick = onWithdrawClick,
@@ -91,6 +101,8 @@ private fun MyPageContent(
 private fun MyPageModalContent(
     modalEffect: MyPageModalEffect,
     onConfirmWithdraw: () -> Unit,
+    onConfirmForfeitAndWithdraw: () -> Unit,
+    onBlockedActionClick: (WithdrawBlockedAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
     when (modalEffect) {
@@ -103,6 +115,18 @@ private fun MyPageModalContent(
             onConfirm = onConfirmWithdraw,
             onDismiss = onDismiss,
             destructive = true,
+        )
+
+        is MyPageModalEffect.ConfirmForfeitReceivables -> ForfeitReceivablesDialog(
+            modal = modalEffect,
+            onConfirm = onConfirmForfeitAndWithdraw,
+            onDismiss = onDismiss,
+        )
+
+        is MyPageModalEffect.WithdrawBlocked -> WithdrawBlockedDialog(
+            modal = modalEffect,
+            onNextActionClick = { onBlockedActionClick(modalEffect.nextAction) },
+            onDismiss = onDismiss,
         )
     }
 }

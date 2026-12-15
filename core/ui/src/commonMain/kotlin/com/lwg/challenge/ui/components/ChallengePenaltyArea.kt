@@ -25,7 +25,7 @@ import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
 /**
- * @param trailing 오른쪽 끝 값(보관함·홈 결과 카드의 `받은 포인트 +n`). 왼쪽 문구는 1줄 말줄임
+ * @param trailing 오른쪽 끝 값(홈·보관함·친구 전적 결과 카드의 `+10,000원`). 왼쪽 문구는 1줄 말줄임
  * @param caption [text] 아래 보조 줄(그룹 결과의 `지연·현우 → 나·민수`). 있으면 [text] 를 굵게 올린다
  */
 @Composable
@@ -79,14 +79,21 @@ fun ChallengePenaltyArea(
     }
 }
 
-/** 띠 오른쪽 끝 `받은 포인트 +20,000`. 0 이면 보조색. */
-@Composable
-fun PayoutTrailing(payout: Long) {
-    Text(
-        text = "받은 포인트 ${payoutText(payout)}",
-        style = ChallengeTheme.typography.bold12,
-        color = if (payout > 0) ChallengeTheme.colorScheme.text.point else ChallengeTheme.colorScheme.text.secondary,
-    )
+/** 띠 오른쪽 끝 값. 라벨이 없는 자리라 부호를 붙이고, 0·null(텍스트 판·종료 전)이면 값을 두지 않는다. */
+fun netTransferText(myNetTransfer: Long?): String? =
+    myNetTransfer?.takeIf { it != 0L }?.let(::formatSignedWon)
+
+/** 띠 오른쪽 끝 `+10,000원` / `−10,000원`. 값이 없으면 null 이라 [ChallengePenaltyArea] 의 trailing 을 비운다. */
+fun netTransferTrailing(myNetTransfer: Long?): (@Composable () -> Unit)? {
+    val text = netTransferText(myNetTransfer) ?: return null
+    val isReceivable = (myNetTransfer ?: 0L) > 0L
+    return {
+        Text(
+            text = text,
+            style = ChallengeTheme.typography.bold12,
+            color = if (isReceivable) ChallengeTheme.colorScheme.text.point else ChallengeTheme.colorScheme.text.primary,
+        )
+    }
 }
 
 @ThemePreviews
@@ -105,7 +112,7 @@ private fun BetStripPreview() {
 
 @ThemePreviews
 @Composable
-private fun BetStripPayoutPreview() {
+private fun BetStripNetTransferPreview() {
     ChallengeTheme {
         Column(
             modifier = Modifier
@@ -113,8 +120,9 @@ private fun BetStripPayoutPreview() {
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ChallengePenaltyArea(text = "내기: 10,000 포인트", trailing = { PayoutTrailing(payout = 20_000) })
-            ChallengePenaltyArea(text = "내기: 10,000 포인트", trailing = { PayoutTrailing(payout = 0) })
+            ChallengePenaltyArea(text = "내기: 10,000 포인트", trailing = netTransferTrailing(10_000))
+            ChallengePenaltyArea(text = "내기: 10,000 포인트", trailing = netTransferTrailing(-10_000))
+            ChallengePenaltyArea(text = "내기: 10,000 포인트", trailing = netTransferTrailing(0))
         }
     }
 }

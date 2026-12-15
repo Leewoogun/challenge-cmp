@@ -1,7 +1,9 @@
 package com.lwg.challenge.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
@@ -25,11 +27,13 @@ import com.lwg.challenge.designsystem.theme.ChallengeTheme
  * @param destructive 되돌릴 수 없는 행위인지. 색을 개별 파라미터로 열지 않고 이 플래그 하나로 묶는다 —
  *   열어 두면 호출부마다 다른 색 조합을 넘길 수 있게 되어 위계 규칙이 컴포넌트 밖으로 새어 나간다.
  * @param confirmLoading 확인 요청이 진행 중인지. 결과를 모른 채 닫히지 않게 두 버튼·바깥 탭·뒤로를 모두 잠근다.
+ * @param message null 이면 본문 문장 없이 [content] 만 그린다
+ * @param content 본문 문장 아래 붙는 내용(목록 등)
  */
 @Composable
 fun ConfirmDialog(
     title: String,
-    message: String,
+    message: String?,
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -37,6 +41,7 @@ fun ConfirmDialog(
     dismissLabel: String = "취소",
     destructive: Boolean = false,
     confirmLoading: Boolean = false,
+    content: (@Composable () -> Unit)? = null,
 ) {
     // 파괴적일 때 확인=error / 취소=primary 로 뒤집는다. PermissionSettingsDialog 와 반대인 것이 의도다 —
     // 안전한 쪽이 먼저 눈에 들어와야 하는데 Material3 AlertDialog 는 confirmButton 이 오른쪽(강조 위치)에
@@ -68,11 +73,16 @@ fun ConfirmDialog(
             )
         },
         text = {
-            Text(
-                text = message,
-                style = ChallengeTheme.typography.medium14,
-                color = ChallengeTheme.colorScheme.text.secondary,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                message?.let {
+                    Text(
+                        text = it,
+                        style = ChallengeTheme.typography.medium14,
+                        color = ChallengeTheme.colorScheme.text.secondary,
+                    )
+                }
+                content?.invoke()
+            }
         },
         confirmButton = {
             TextButton(onClick = onConfirm, enabled = !confirmLoading) {
@@ -169,6 +179,33 @@ private fun ConfirmDialogLoadingPreview() {
                 destructive = true,
                 confirmLoading = true,
             )
+        }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun ConfirmDialogContentPreview() {
+    ChallengeTheme {
+        Box(
+            modifier = Modifier
+                .background(ChallengeTheme.colorScheme.background.screen)
+                .padding(24.dp),
+        ) {
+            ConfirmDialog(
+                title = "정산한 뒤 탈퇴할 수 있어요",
+                message = "친구에게 줄 돈이 남아 있어요.",
+                confirmLabel = "장부 보기",
+                onConfirm = {},
+                onDismiss = {},
+                dismissLabel = "닫기",
+            ) {
+                Text(
+                    text = "민수 5,000원",
+                    style = ChallengeTheme.typography.medium14,
+                    color = ChallengeTheme.colorScheme.text.primary,
+                )
+            }
         }
     }
 }

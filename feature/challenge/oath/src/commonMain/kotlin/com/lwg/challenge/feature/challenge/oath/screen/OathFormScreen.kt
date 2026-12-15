@@ -39,7 +39,6 @@ import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
-import com.lwg.challenge.feature.challenge.oath.component.InsufficientPointsCard
 import com.lwg.challenge.feature.challenge.oath.contract.OathUiState
 import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
 import com.lwg.challenge.ui.components.ChallengeRulesEntryButton
@@ -47,6 +46,7 @@ import com.lwg.challenge.ui.components.ChallengeRulesSheet
 import com.lwg.challenge.ui.components.ContractCard
 import com.lwg.challenge.ui.components.CtaNotice
 import com.lwg.challenge.ui.components.CtaNoticeTone
+import com.lwg.challenge.ui.components.InsufficientPointsCard
 import com.lwg.challenge.ui.components.LabeledInputField
 import com.lwg.challenge.ui.components.SignerList
 import com.lwg.challenge.ui.components.signature.SignatureField
@@ -129,6 +129,7 @@ internal fun OathFormScreen(
 
             if (uiState.isPointShort) {
                 InsufficientPointsCard(
+                    title = "포인트가 부족해 맹세할 수 없어요",
                     requiredPointsText = uiState.requiredPointsText,
                     myPointsText = uiState.myPointsText,
                 )
@@ -267,6 +268,14 @@ private fun OathFormScreenPointPreview() {
 private fun OathFormScreenPointShortPreview() {
     OathFormPreviewBox(
         uiState = previewOathData(bet = Bet.Point(10_000), myPoints = 5_000),
+    )
+}
+
+@ThemePreviews
+@Composable
+private fun OathFormScreenPointNegativeBalancePreview() {
+    OathFormPreviewBox(
+        uiState = previewOathData(bet = Bet.Point(10_000), myPoints = -20_000),
     )
 }
 
@@ -429,4 +438,4 @@ private fun previewOathData(
 )
 
 private const val PREVIEW_SETTLEMENT_SENTENCE =
-    "판돈은 이기거나 비긴 사람이 나눠 갖고, 그런 사람이 없으면 사라진다. 기권하면 건 포인트를 돌려받지 못한다."
+    "판돈은 이기거나 비긴 사람이 나눠 갖고, 그런 사람이 없으면 기권하지 않은 사람끼리 돌려받는다. 기권하면 건 포인트를 돌려받지 못한다."

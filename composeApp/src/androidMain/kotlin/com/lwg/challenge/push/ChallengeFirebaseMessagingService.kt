@@ -74,8 +74,9 @@ class ChallengeFirebaseMessagingService : FirebaseMessagingService(), KoinCompon
     }
 
     private fun showNotification(title: String, body: String, data: Map<String, String>) {
-        // FCM data 는 값이 전부 문자열로 도착한다. 서버가 숫자로 보내도 여기선 "7" 이다.
-        val notificationId = buildNotificationId(data[PushEvent.KEY_CHALLENGE_ID]?.toLongOrNull())
+        val trayTag = PushEvent.from(data)?.trayTag
+        // PendingIntent requestCode 로도 쓰여 태그마다 달라야 다른 알림의 extras 를 덮지 않는다
+        val notificationId = trayTag?.hashCode() ?: buildNotificationId(data[PushEvent.KEY_CHALLENGE_ID]?.toLongOrNull())
 
         val notification = NotificationCompat.Builder(this, notificationChannelId(this))
             .setSmallIcon(R.drawable.ic_notification)
@@ -94,7 +95,7 @@ class ChallengeFirebaseMessagingService : FirebaseMessagingService(), KoinCompon
         ) {
             return
         }
-        NotificationManagerCompat.from(this).notify(notificationId, notification)
+        NotificationManagerCompat.from(this).notify(trayTag, notificationId, notification)
     }
 
     /** data 를 키·타입 그대로 실어 FCM 이 백그라운드에서 만드는 런처 인텐트와 extras 모양을 맞춘다. */

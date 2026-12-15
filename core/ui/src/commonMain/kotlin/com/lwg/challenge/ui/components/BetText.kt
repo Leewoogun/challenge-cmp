@@ -22,6 +22,3 @@ val Bet.contractText: String
         is Bet.Text -> content
         is Bet.Point -> "1인당 ${formatPoint(amount)} 포인트"
     }
-
-/** 받은 포인트. 0 은 부호 없이 `0`. */
-fun payoutText(payout: Long): String = if (payout > 0) "+${formatPoint(payout)}" else formatPoint(payout)

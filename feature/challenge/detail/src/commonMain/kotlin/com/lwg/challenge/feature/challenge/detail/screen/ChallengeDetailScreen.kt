@@ -36,6 +36,8 @@ import com.lwg.challenge.domain.model.challenge.ChallengeOutcome
 import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.Contract
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
+import com.lwg.challenge.domain.model.challenge.PointTransfer
+import com.lwg.challenge.domain.model.friend.UserBrief
 import com.lwg.challenge.domain.model.signature.Signature
 import com.lwg.challenge.domain.model.signature.SignaturePoint
 import com.lwg.challenge.domain.model.signature.SignatureStroke
@@ -61,6 +63,7 @@ import com.lwg.challenge.feature.challenge.detail.contract.HeadlineTone
 import com.lwg.challenge.feature.challenge.detail.contract.MY_MISSION_LABEL
 import com.lwg.challenge.ui.components.ChallengeRulesEntryButton
 import com.lwg.challenge.ui.components.ChallengeRulesSheet
+import com.lwg.challenge.ui.components.ledger.ThisGameTransfersCard
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 
@@ -79,6 +82,7 @@ internal fun ChallengeDetailScreen(
     onVerifyClick: () -> Unit,
     onForfeitClick: () -> Unit,
     onStartNowClick: () -> Unit,
+    onLedgerClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -109,7 +113,15 @@ internal fun ChallengeDetailScreen(
                     GroupResultCard(
                         result = result,
                         nameOf = uiState::displayNameOf,
-                        payoutOf = uiState::groupPayoutTextOf,
+                    )
+                }
+            }
+
+            if (uiState.isThisGameTransfersVisible) {
+                item(key = "thisGameTransfers") {
+                    ThisGameTransfersCard(
+                        transfers = uiState.detail.myTransfers,
+                        onLedgerClick = onLedgerClick,
                     )
                 }
             }
@@ -241,8 +253,6 @@ private fun DetailHeroBlock(uiState: ChallengeDetailUiState.Data) {
         DetailHeroPhase.RESULT -> VsHeaderCard(
             headlineText = uiState.headline.text,
             headlineTone = uiState.headline.tone,
-            payoutText = uiState.myPayoutText,
-            isPayoutPositive = uiState.isMyPayoutPositive,
             forfeitText = uiState.forfeitNoticeText,
         ) {
             if (uiState.isGroupLayout) {
@@ -411,7 +421,7 @@ private fun ChallengeDetailScreenStartNowPreview() {
     )
 }
 
-/** 1:1 포인트 완료 · 승리 — 결과 헤더(불꽃 배지 + 받은 포인트) 그대로. */
+/** 1:1 포인트 완료 · 승리 — 결과 헤더엔 받은 포인트가 없고 바로 아래 "이 판에서 오간 돈"(원). */
 @ThemePreviews
 @Composable
 private fun ChallengeDetailScreenPointWinPreview() {
@@ -424,6 +434,22 @@ private fun ChallengeDetailScreenPointWinPreview() {
                 myOutcome = ChallengeOutcome.WIN,
                 myPayout = 20_000,
             ),
+            status = "COMPLETED",
+            bet = Bet.Point(10_000),
+            pot = 20_000,
+            myTransfers = listOf(PointTransfer(UserBrief(userId = 2, nickname = "우건", profileImageUrl = null), 10_000)),
+        ),
+    )
+}
+
+/** 1:1 포인트 완료 · 무승부 — 오간 돈이 없어 카드에 `주고받을 돈이 없어요` 한 줄. */
+@ThemePreviews
+@Composable
+private fun ChallengeDetailScreenPointDrawNoTransfersPreview() {
+    PreviewScreen(
+        uiState = previewData(
+            headline = HeadlineDisplay(text = "무승부", tone = HeadlineTone.DRAW, isDeadlinePassed = true),
+            participants = previewPair(myOutcome = ChallengeOutcome.DRAW),
             status = "COMPLETED",
             bet = Bet.Point(10_000),
             pot = 20_000,
@@ -477,7 +503,7 @@ private fun ChallengeDetailScreenCompletedAwaitingPreview() {
     )
 }
 
-/** 그룹 포인트 완료 · 승패 갈림 — 결과 헤더 → 결과 카드 → 계약서 → 내 카드 → 행. */
+/** 그룹 포인트 완료 · 승패 갈림 — 결과 헤더 → 결과 카드 → 이 판에서 오간 돈 → 계약서 → 내 카드 → 행. */
 @ThemePreviews
 @Composable
 private fun ChallengeDetailScreenGroupWinLosePreview() {
@@ -515,6 +541,10 @@ private fun ChallengeDetailScreenGroupWinLosePreview() {
             status = "COMPLETED",
             bet = Bet.Point(10_000),
             pot = 40_000,
+            myTransfers = listOf(
+                PointTransfer(UserBrief(userId = 3, nickname = "지연", profileImageUrl = null), 5_000),
+                PointTransfer(UserBrief(userId = 4, nickname = "현우", profileImageUrl = null), 5_000),
+            ),
         ),
     )
 }
@@ -656,6 +686,7 @@ private fun PreviewScreen(
                     onVerifyClick = {},
                     onForfeitClick = {},
                     onStartNowClick = {},
+                    onLedgerClick = {},
                 )
             }
         }
@@ -801,6 +832,7 @@ private fun previewData(
     canStartNow: Boolean = false,
     bet: Bet = Bet.Text("커피 사기"),
     pot: Long? = null,
+    myTransfers: List<PointTransfer> = emptyList(),
 ) = ChallengeDetailUiState.Data(
     detail = ChallengeDetail(
         challengeId = 1L,
@@ -814,6 +846,7 @@ private fun previewData(
         canStartNow = canStartNow,
         participants = participants,
         contract = contract,
+        myTransfers = myTransfers,
     ),
     headline = headline,
     isForfeiting = isForfeiting,

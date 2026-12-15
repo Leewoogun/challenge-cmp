@@ -1,4 +1,4 @@
-package com.lwg.challenge.feature.challenge.oath.component
+package com.lwg.challenge.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,12 +26,14 @@ import com.lwg.challenge.designsystem.preview.ThemePreviews
 import com.lwg.challenge.designsystem.theme.ChallengeTheme
 
 /**
- * 잔액이 1인당 금액보다 적을 때 미션 입력·서명 자리를 대신하는 안내 카드.
- * 보낼 수 없는 입력을 먼저 받으면 서명까지 하고 나서 거부당한다.
+ * 포인트가 모자라 입력 자리(맹세의 미션·서명, 만들기의 금액 키패드)를 대신하는 안내 카드.
+ *
+ * @param requiredPointsText null 이면 `필요한 포인트` 행을 그리지 않는다 — 금액을 아직 정하지 않은 자리
  */
 @Composable
-internal fun InsufficientPointsCard(
-    requiredPointsText: String,
+fun InsufficientPointsCard(
+    title: String,
+    requiredPointsText: String?,
     myPointsText: String,
     modifier: Modifier = Modifier,
 ) {
@@ -63,7 +65,7 @@ internal fun InsufficientPointsCard(
             VerticalSpacer(12.dp)
 
             Text(
-                text = "포인트가 부족해 맹세할 수 없어요",
+                text = title,
                 style = ChallengeTheme.typography.bold16,
                 color = ChallengeTheme.colorScheme.text.primary,
             )
@@ -78,7 +80,9 @@ internal fun InsufficientPointsCard(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PointRow(label = "필요한 포인트", value = requiredPointsText, valueColor = ChallengeTheme.colorScheme.text.primary)
+                if (requiredPointsText != null) {
+                    PointRow(label = "필요한 포인트", value = requiredPointsText, valueColor = ChallengeTheme.colorScheme.text.primary)
+                }
                 PointRow(label = "내 포인트", value = myPointsText, valueColor = ChallengeTheme.colorScheme.error)
             }
         }
@@ -105,16 +109,39 @@ private fun PointRow(label: String, value: String, valueColor: Color) {
     }
 }
 
-@ThemePreviews
 @Composable
-private fun InsufficientPointsCardPreview() {
+private fun InsufficientPointsCardPreviewBox(content: @Composable () -> Unit) {
     ChallengeTheme {
         Box(
             modifier = Modifier
                 .background(ChallengeTheme.colorScheme.background.screen)
                 .padding(24.dp),
         ) {
-            InsufficientPointsCard(requiredPointsText = "10,000", myPointsText = "5,000")
+            content()
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun InsufficientPointsCardPreview() {
+    InsufficientPointsCardPreviewBox {
+        InsufficientPointsCard(
+            title = "포인트가 부족해 맹세할 수 없어요",
+            requiredPointsText = "10,000",
+            myPointsText = formatPointBalance(-20_000),
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun InsufficientPointsCardBalanceOnlyPreview() {
+    InsufficientPointsCardPreviewBox {
+        InsufficientPointsCard(
+            title = "포인트가 부족해 걸 수 없어요",
+            requiredPointsText = null,
+            myPointsText = formatPointBalance(-20_000),
+        )
     }
 }

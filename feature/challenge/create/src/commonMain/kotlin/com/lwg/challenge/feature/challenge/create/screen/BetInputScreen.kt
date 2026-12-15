@@ -44,6 +44,7 @@ import com.lwg.challenge.feature.challenge.create.component.computeKeyHeight
 import com.lwg.challenge.feature.challenge.create.contract.BetType
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
 import com.lwg.challenge.ui.components.ChallengeBottomCtaBar
+import com.lwg.challenge.ui.components.InsufficientPointsCard
 import com.lwg.challenge.ui.components.LabeledInputField
 
 /** 화면 높이 < 700dp 이거나 금액이 8자리 이상이면 작은 금액 타이포를 쓴다. */
@@ -130,43 +131,64 @@ private fun PointBetContent(
 
             BetTypeChips(selected = uiState.betType, onSelect = onBetTypeSelect)
 
-            // 금액 블록을 남는 공간 세로 가운데에 배치
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                AmountBlock(
-                    uiState = uiState,
-                    screenHeightDp = screenHeightDp,
+            if (uiState.isPointBalanceExhausted) {
+                VerticalSpacer(20.dp)
+
+                InsufficientPointsCard(
+                    title = "포인트가 부족해 걸 수 없어요",
+                    requiredPointsText = null,
+                    myPointsText = uiState.myPointsText,
                 )
+            } else {
+                // 금액 블록을 남는 공간 세로 가운데에 배치
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AmountBlock(
+                        uiState = uiState,
+                        screenHeightDp = screenHeightDp,
+                    )
+                }
             }
         }
 
-        // 키패드 패널 — 스크롤 밖, 하단에 고정
-        PointKeypadPanel(
-            keyHeight = keyHeight,
-            onDigit = onPointDigit,
-            onDelete = onPointDelete,
-            onClear = onPointClear,
-            onAdd = onPointAdd,
-        )
-
-        // 하단 CTA 바 — 패널과 같은 card 면, 구분선 없음, 안내 없음
-        ChallengeBottomCtaBar(
-            backgroundColor = ChallengeTheme.colorScheme.background.card,
-            showDivider = false,
-        ) {
-            LoadingIconButton(
-                text = "다음",
-                icon = Icons.AutoMirrored.Filled.ArrowForward,
-                enabled = uiState.canProceed,
-                loading = uiState.isCheckingEligibility,
-                onClick = onNext,
+        if (uiState.isPointBalanceExhausted) {
+            ChallengeBottomCtaBar {
+                BetNextButton(uiState = uiState, onNext = onNext)
+            }
+        } else {
+            // 키패드 패널 — 스크롤 밖, 하단에 고정
+            PointKeypadPanel(
+                keyHeight = keyHeight,
+                onDigit = onPointDigit,
+                onDelete = onPointDelete,
+                onClear = onPointClear,
+                onAdd = onPointAdd,
             )
+
+            // 하단 CTA 바 — 패널과 같은 card 면, 구분선 없음, 안내 없음
+            ChallengeBottomCtaBar(
+                backgroundColor = ChallengeTheme.colorScheme.background.card,
+                showDivider = false,
+            ) {
+                BetNextButton(uiState = uiState, onNext = onNext)
+            }
         }
     }
+}
+
+@Composable
+private fun BetNextButton(uiState: ChallengeCreateUiState.BetInput, onNext: () -> Unit) {
+    LoadingIconButton(
+        text = "다음",
+        icon = Icons.AutoMirrored.Filled.ArrowForward,
+        enabled = uiState.canProceed,
+        loading = uiState.isCheckingEligibility,
+        onClick = onNext,
+    )
 }
 
 @Composable
@@ -409,6 +431,18 @@ private fun BetInputScreenPointCheckingEligibilityPreview() {
 @Composable
 private fun BetInputScreenPointBalanceFailedPreview() {
     BetInputScreenPreviewBox(uiState = previewState(betPointInput = "10000", myPoints = null))
+}
+
+@ThemePreviews
+@Composable
+private fun BetInputScreenPointZeroBalancePreview() {
+    BetInputScreenPreviewBox(uiState = previewState(myPoints = 0))
+}
+
+@ThemePreviews
+@Composable
+private fun BetInputScreenPointNegativeBalancePreview() {
+    BetInputScreenPreviewBox(uiState = previewState(myPoints = -20_000))
 }
 
 @ThemePreviews

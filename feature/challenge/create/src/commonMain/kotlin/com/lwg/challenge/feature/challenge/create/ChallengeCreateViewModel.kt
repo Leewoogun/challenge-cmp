@@ -3,6 +3,7 @@ package com.lwg.challenge.feature.challenge.create
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lwg.challenge.domain.model.challenge.Bet
+import com.lwg.challenge.domain.model.challenge.BetEligibility
 import com.lwg.challenge.domain.model.challenge.ChallengeCreateInput
 import com.lwg.challenge.domain.model.friend.Friend
 import com.lwg.challenge.domain.model.signature.Signature
@@ -15,6 +16,7 @@ import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateModalE
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateStep
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiEffect
 import com.lwg.challenge.feature.challenge.create.contract.ChallengeCreateUiState
+import com.lwg.challenge.feature.challenge.create.contract.FriendPair
 import com.lwg.challenge.feature.challenge.create.contract.MAX_INPUT_LENGTH
 import com.lwg.challenge.feature.challenge.create.contract.MAX_INVITEES
 import com.lwg.challenge.feature.challenge.create.contract.MAX_POINT_AMOUNT
@@ -24,6 +26,7 @@ import com.lwg.challenge.feature.challenge.create.contract.selectableDatesFrom
 import com.lwg.challenge.ui.components.CtaNotice
 import com.lwg.challenge.ui.components.CtaNoticeTone
 import com.lwg.challenge.ui.components.formatPoint
+import com.lwg.challenge.ui.components.formatPointBalance
 import com.lwg.challenge.utils.datetime.endOfDayText
 import com.lwg.challenge.utils.datetime.nowKst
 import com.lwg.challenge.utils.flow.TriggerStateFlow
@@ -232,6 +235,18 @@ class ChallengeCreateViewModel(
         checkBetEligibility(onPass = onPass)
     }
 
+    // 텍스트 판은 서로 친구가 아니어도 만들 수 있다. 계약서 단계에서 열렸으면 내기를 적을 금액 단계로 돌려보낸다
+    fun switchToTextBet() {
+        _modalEffect.update { ChallengeCreateModalEffect.Hidden }
+        _userInputForm.update { it.copy(betType = BetType.TEXT) }
+        moveStep { form -> form.copy(step = ChallengeCreateStep.BET) }
+    }
+
+    fun reselectFriends() {
+        _modalEffect.update { ChallengeCreateModalEffect.Hidden }
+        moveStep { form -> form.copy(step = ChallengeCreateStep.FRIEND_PICK) }
+    }
+
     fun updateSignature(value: Signature) {
         _userInputForm.update { it.copy(signature = value) }
     }
@@ -314,6 +329,12 @@ class ChallengeCreateViewModel(
             // 기다리는 사이 금액·친구·단계가 바뀌었으면 지금 입력에 대한 판정이 아니다
             if (current.step != requestedStep || current.eligibilityRequest() != request) return@launch
             if (result != null && result.betPoint != request.betPoint) return@launch
+
+            val nonFriendPairs = result?.nonFriendPairs.orEmpty().mapNotNull { current.friendPairOf(it) }
+            if (nonFriendPairs.isNotEmpty()) {
+                _modalEffect.update { ChallengeCreateModalEffect.NonFriendPairs(nonFriendPairs) }
+                return@launch
+            }
 
             val ineligibleIds = result?.items.orEmpty().filterNot { it.canBet }.map { it.userId }
             val ineligibleFriends = current.selectedFriends.filter { it.userId in ineligibleIds }
@@ -434,11 +455,17 @@ class ChallengeCreateViewModel(
     }
 }
 
+private fun UserInputState.friendPairOf(pair: BetEligibility.NonFriendPair): FriendPair? {
+    val first = selectedFriends.find { it.userId == pair.firstUserId } ?: return null
+    val second = selectedFriends.find { it.userId == pair.secondUserId } ?: return null
+    return FriendPair(first, second)
+}
+
 /** 계약서 단계 하단 안내. 포인트 내기일 때만, 잔액 조회 실패면 잔액 줄 생략. */
 private fun buildOathNotices(bet: Bet, myPoints: Long?): List<CtaNotice> {
     if (bet !is Bet.Point) return emptyList()
     return listOfNotNull(
-        myPoints?.let { CtaNotice("내 포인트 ${formatPoint(it)}", CtaNoticeTone.SECONDARY) },
+        myPoints?.let { CtaNotice("내 포인트 ${formatPointBalance(it)}", CtaNoticeTone.SECONDARY) },
         CtaNotice("신청하면 ${formatPoint(bet.amount)} 포인트가 바로 빠져요", CtaNoticeTone.SECONDARY),
     )
 }

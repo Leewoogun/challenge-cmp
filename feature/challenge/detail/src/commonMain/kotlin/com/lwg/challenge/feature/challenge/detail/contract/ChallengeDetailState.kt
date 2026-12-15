@@ -10,7 +10,6 @@ import com.lwg.challenge.domain.model.challenge.ChallengeParticipant
 import com.lwg.challenge.domain.model.challenge.ParticipantResponse
 import com.lwg.challenge.ui.components.contractText
 import com.lwg.challenge.ui.components.formatPoint
-import com.lwg.challenge.ui.components.payoutText
 import com.lwg.challenge.utils.datetime.deadlineAbsoluteText
 import kotlinx.datetime.LocalDateTime
 
@@ -56,6 +55,8 @@ internal const val VERIFICATION_REJECTED_PREFIX = "반려 이유: "
 internal const val START_CONDITION_CHALLENGER_TEXT = "모두 응답하면 시작돼요."
 
 internal const val NO_WINNER_BET_TEXT = "내기는 주고받지 않아요"
+
+internal const val ALL_LOSE_POINT_BET_TEXT = "모두 건 포인트를 돌려받았어요"
 
 internal const val PENDING_MISSION_TEXT = "수락하면 정해져요"
 
@@ -152,14 +153,8 @@ sealed interface ChallengeDetailUiState {
 
         val potText: String? get() = detail.pot?.let { "${formatPoint(it)} 포인트" }
 
-        /** 정산 후에만 non-null. 진 사람에게 잃은 액수를 쓰지 않는다 — 건 포인트는 서명 때 이미 빠졌다. */
-        val myPayoutText: String? get() = me.payout?.let(::payoutText)
-
-        val isMyPayoutPositive: Boolean get() = (me.payout ?: 0) > 0
-
-        /** 받은 사람만 이름 옆에 붙인다. 0 을 붙이면 진 사람 칸이 `0` 으로 도배된다. */
-        fun groupPayoutTextOf(participant: ChallengeParticipant): String? =
-            participant.payout?.takeIf { it > 0 }?.let(::payoutText)
+        /** 끝난 포인트 판이면 오간 돈이 없어도(무승부·모두 짐) 카드를 그려 빈 문구로 말한다. */
+        val isThisGameTransfersVisible: Boolean get() = isPointBet && detail.status == STATUS_COMPLETED
 
         val isPending: Boolean get() = detail.status == STATUS_PENDING
 
@@ -436,14 +431,11 @@ private fun groupResultOf(parties: List<ChallengeParticipant>, bet: Bet, pot: Lo
     }
     val betText = when (bet) {
         is Bet.Text -> if (winners.isNotEmpty()) bet.content else NO_WINNER_BET_TEXT
-        // 받은 사람이 있는지는 서버 payout 만 본다 — outcome 으로 정산 규칙을 다시 세우지 않는다
-        is Bet.Point -> pot?.let { amount ->
-            val potText = "${formatPoint(amount)} 포인트"
-            if (parties.any { (it.payout ?: 0L) > 0L }) {
-                "판돈 ${potText}를 나눠 가졌어요"
-            } else {
-                "판돈 ${potText}가 사라졌어요"
-            }
+        // 전원 패배면 판돈이 사라지지 않고 기권하지 않은 사람끼리 돌려받는다(L4)
+        is Bet.Point -> if (split is GroupResultSplit.AllLose) {
+            ALL_LOSE_POINT_BET_TEXT
+        } else {
+            pot?.let { "판돈 ${formatPoint(it)} 포인트를 나눠 가졌어요" }
         }
     }
     val betDirectionText = if (bet is Bet.Text && winners.isNotEmpty()) {
